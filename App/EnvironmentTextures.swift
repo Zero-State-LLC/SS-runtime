@@ -37,7 +37,9 @@ final class EnvironmentTextures {
         self.library = library
         let entries = (try? AssetCatalog.bundled().entries) ?? []
         self.catalogDimensions = Dictionary(
-            uniqueKeysWithValues: entries.map { ($0.record.assetId, $0.record.dimensions) }
+            uniqueKeysWithValues: entries.compactMap { entry in
+                entry.record.dimensions.map { (entry.record.assetId, $0) }
+            }
         )
         coverage = library.coverage
     }
