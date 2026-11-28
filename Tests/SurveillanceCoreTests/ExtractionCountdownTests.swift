@@ -158,9 +158,10 @@ struct ExtractionCountdownTests {
         // 2. Authority Court seals both gate-mc-forward and gate-elite-forward once Player clears into Z-06.
         var court = try Simulation.make(seed: 1)
         court.testing_completeMobAndEliteGraph()
-        if let eliteGate = court.state.gates.firstIndex(where: { $0.id == "gate-elite-forward" }) {
-            court.state.gates[eliteGate].closed = false
-        }
+        court.testing_setGateClosed(id: "gate-mc-forward", closed: false)
+        court.testing_setGateClosed(id: "gate-elite-forward", closed: false)
+        #expect(court.state.gates.first { $0.id == "gate-mc-forward" }?.closed == false)
+        #expect(court.state.gates.first { $0.id == "gate-elite-forward" }?.closed == false)
         court.testing_setPlayerPosition(VecI(x: 1984, y: 640))
         _ = court.step(command: .neutral(tick: 1))
         #expect(court.state.gates.first { $0.id == "gate-mc-forward" }?.closed == true)
