@@ -56,32 +56,12 @@ public enum CaptainPath {
 
     /// Squared distance from a point to a box; 0 inside.
     static func pointBox(_ p: Point, _ box: AABB) -> Int64 {
-        let dx = max(Int64(box.minX) - p.0, 0, p.0 - Int64(box.maxX))
-        let dy = max(Int64(box.minY) - p.1, 0, p.1 - Int64(box.maxY))
-        return dx * dx + dy * dy
+        Collision.pointBoxDistanceSquared(p, box: box)
     }
 
     /// Squared distance from segment a→b to a box, rounded up; 0 when they meet.
     static func segmentBox(_ a: Point, _ b: Point, _ box: AABB) -> Int64 {
-        if Collision.segmentIntersects(
-            VecI(x: Int(a.0), y: Int(a.1)).asQ8, VecI(x: Int(b.0), y: Int(b.1)).asQ8, box: box
-        ) { return 0 }
-        func pointSegment(_ p: Point) -> Int64 {
-            let dx = b.0 - a.0, dy = b.1 - a.1
-            let len2 = dx * dx + dy * dy
-            let ax = p.0 - a.0, ay = p.1 - a.1
-            if len2 == 0 { return ax * ax + ay * ay }
-            let dot = ax * dx + ay * dy
-            if dot <= 0 { return ax * ax + ay * ay }
-            if dot >= len2 { return (p.0 - b.0) * (p.0 - b.0) + (p.1 - b.1) * (p.1 - b.1) }
-            let cross = dx * ay - dy * ax
-            return (cross * cross + len2 - 1) / len2
-        }
-        let corners: [Point] = [
-            (Int64(box.minX), Int64(box.minY)), (Int64(box.maxX), Int64(box.minY)),
-            (Int64(box.minX), Int64(box.maxY)), (Int64(box.maxX), Int64(box.maxY)),
-        ]
-        return ([pointBox(a, box), pointBox(b, box)] + corners.map(pointSegment)).min()!
+        Collision.segmentBoxDistanceSquared(a, b, box: box)
     }
 
     static func length(_ a: Point, _ b: Point) -> Int64 {

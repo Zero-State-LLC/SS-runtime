@@ -224,6 +224,15 @@ final class WorldRenderer {
     /// on every frame.
     private var activeClips: [String: String] = [:]
     private var cameraPaths: [String: (CameraFieldGeometry.Key, CGPath)] = [:]
+    private var patrolConePaths: [EntityID: (outline: [VecI], fill: CGPath, dashed: CGPath)] = [:]
+    private struct TelegraphPathKey: Equatable {
+        var kind: TelegraphKind
+        var rangeUnits: Int
+        var headingMilli: Int
+        var halfAngleMilli: Int
+        var widthUnits: Int
+    }
+    private var telegraphPaths: [String: (TelegraphPathKey, CGPath)] = [:]
     private var layers: [Layer: SKNode] = [:]
     /// Live nodes by layer and stable key, so a key that disappears from the
     /// snapshot has its node removed rather than left on screen.
@@ -266,6 +275,8 @@ final class WorldRenderer {
         fogThinning.reset()
         activeClips = [:]
         cameraPaths = [:]
+        patrolConePaths = [:]
+        telegraphPaths = [:]
         decorationsBuilt = false
         fogBuilt = false
         // reset() empties every layer, ground included, so the build flag has to
@@ -360,7 +371,7 @@ final class WorldRenderer {
     }
 
     private func beginLayer(_ layer: Layer) {
-        seen[layer] = []
+        seen[layer, default: []].removeAll(keepingCapacity: true)
     }
 
     /// Removes nodes whose key was not emitted this frame.
@@ -1202,6 +1213,10 @@ final class WorldRenderer {
     nonisolated static let patrolEdgeName = "patrol-cone-edge"
 
     private func renderPatrolCones(_ snap: PresentationSnapshot) {
+        let liveIds = Set(snap.patrolCones.map(\.id))
+        for id in patrolConePaths.keys where !liveIds.contains(id) {
+            patrolConePaths.removeValue(forKey: id)
+        }
         for cone in snap.patrolCones {
             let fillNode = node(.cameraFields, "patrol-cone-\(cone.id.raw)") {
                 let shape = SKShapeNode()
@@ -1213,14 +1228,22 @@ final class WorldRenderer {
                 shape.name = Self.patrolEdgeName
                 return shape
             }
-            let path = Geometry.polygonPath(cone.outline)
+            let cachedPaths: (fill: CGPath, dashed: CGPath)
+            if let existing = patrolConePaths[cone.id], existing.outline == cone.outline {
+                cachedPaths = (existing.fill, existing.dashed)
+            } else {
+                let fillPath = Geometry.polygonPath(cone.outline)
+                let dashedPath = fillPath.copy(dashingWithPhase: 0, lengths: Palette.patrolConeDash)
+                patrolConePaths[cone.id] = (cone.outline, fillPath, dashedPath)
+                cachedPaths = (fillPath, dashedPath)
+            }
             if let fill = fillNode as? SKShapeNode {
-                fill.path = path
+                if fill.path !== cachedPaths.fill { fill.path = cachedPaths.fill }
                 fill.fillColor = Palette.patrolCone
                 fill.strokeColor = .clear
             }
             if let edge = edgeNode as? SKShapeNode {
-                edge.path = path.copy(dashingWithPhase: 0, lengths: Palette.patrolConeDash)
+                if edge.path !== cachedPaths.dashed { edge.path = cachedPaths.dashed }
                 edge.fillColor = .clear
                 edge.strokeColor = Palette.patrolConeEdge
                 edge.lineWidth = 2
@@ -1232,22 +1255,42 @@ final class WorldRenderer {
     /// Reduced Flash setting can drop the fill without losing the warning.
     private func renderTelegraphs(_ snap: PresentationSnapshot) {
         beginLayer(.telegraphs)
+        let liveKeys = Set(snap.telegraphs.map(\.key))
+        for key in telegraphPaths.keys where !liveKeys.contains(key) {
+            telegraphPaths.removeValue(forKey: key)
+        }
         for telegraph in snap.telegraphs {
             let shapeNode = node(.telegraphs, telegraph.key) { SKShapeNode() }
             guard let shape = shapeNode as? SKShapeNode else { continue }
-            switch telegraph.kind {
-            case .cone, .emitterField:
-                shape.path = Geometry.conePath(
-                    range: telegraph.rangeUnits,
-                    headingMilli: telegraph.headingMilli,
-                    fieldAngleMilli: telegraph.halfAngleMilli * 2
-                )
-            case .lane:
-                shape.path = Geometry.lanePath(
-                    range: telegraph.rangeUnits,
-                    headingMilli: telegraph.headingMilli,
-                    width: telegraph.widthUnits
-                )
+            let pathKey = TelegraphPathKey(
+                kind: telegraph.kind,
+                rangeUnits: telegraph.rangeUnits,
+                headingMilli: telegraph.headingMilli,
+                halfAngleMilli: telegraph.halfAngleMilli,
+                widthUnits: telegraph.widthUnits
+            )
+            let path: CGPath
+            if let existing = telegraphPaths[telegraph.key], existing.0 == pathKey {
+                path = existing.1
+            } else {
+                switch telegraph.kind {
+                case .cone, .emitterField:
+                    path = Geometry.conePath(
+                        range: telegraph.rangeUnits,
+                        headingMilli: telegraph.headingMilli,
+                        fieldAngleMilli: telegraph.halfAngleMilli * 2
+                    )
+                case .lane:
+                    path = Geometry.lanePath(
+                        range: telegraph.rangeUnits,
+                        headingMilli: telegraph.headingMilli,
+                        width: telegraph.widthUnits
+                    )
+                }
+                telegraphPaths[telegraph.key] = (pathKey, path)
+            }
+            if shape.path !== path {
+                shape.path = path
             }
             shape.position = CGPoint(x: telegraph.x, y: telegraph.y)
             // Fill deepens as the resolve approaches; the outline is always
@@ -1396,7 +1439,7 @@ final class WorldRenderer {
             shape.alpha = Self.ghostAlpha * ghost.fade
         }
         beginLayer(.actorShadows)
-        outlineTargets = []
+        outlineTargets.removeAll(keepingCapacity: true)
         if !playerDrawn {
             let player = node(.actors, "player") {
                 let shape = SKShapeNode(path: Geometry.silhouettePath(snap.player.silhouette))

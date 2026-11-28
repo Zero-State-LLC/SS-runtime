@@ -17,12 +17,7 @@ public enum BossPhase: String, Equatable, Sendable {
     }
 
     public var sequence: [BossAttackID] {
-        switch self {
-        case .publicSafety: [.safetyRationale, .narrowTailoring]
-        case .civilLiberties: [.narrowTailoring, .safetyRationale, .temporaryOrder]
-        case .temporarySafeguard: [.temporaryOrder, .narrowTailoring, .safetyRationale]
-        case .independentReview: [.independentReview, .narrowTailoring, .temporaryOrder]
-        }
+        CombatContent.bundled().bossSpec.phases[self]?.sequence ?? []
     }
 }
 
@@ -47,48 +42,28 @@ public struct BossRuntime: Equatable, Sendable {
     public var activeEmitter: CaptainEmitter?
     /// The health bands from content (`boss.phases[].minHp`, bosses.md).
     public var bands: BossPhaseBands
+    /// Authoritative Captain phase and attack parameters (`boss`, `ADR-001`).
+    public var spec: BossSpec
 
-    public var observationNumerator: Int {
-        switch phase {
-        case .publicSafety: 105
-        case .civilLiberties: 108
-        case .temporarySafeguard: 112
-        case .independentReview: 116
-        }
+    public var currentPhaseSpec: BossPhaseSpec {
+        spec.phases[phase]!
     }
 
-    public var speedNumerator: Int {
-        switch phase {
-        case .publicSafety: 100
-        case .civilLiberties: 90
-        case .temporarySafeguard: 118
-        case .independentReview: 104
-        }
-    }
+    public var observationNumerator: Int { currentPhaseSpec.observation.numerator }
+    public var speedNumerator: Int { currentPhaseSpec.speed.numerator }
+    public var contactNumerator: Int { currentPhaseSpec.contact.numerator }
+    public var orbitNumerator: Int { currentPhaseSpec.orbit.numerator }
 
-    public var contactNumerator: Int {
-        switch phase {
-        case .publicSafety: 100
-        case .civilLiberties: 104
-        case .temporarySafeguard: 110
-        case .independentReview: 116
-        }
-    }
-
-    public var orbitNumerator: Int {
-        switch phase {
-        case .publicSafety: 0
-        case .civilLiberties: 72
-        case .temporarySafeguard: 18
-        case .independentReview: -55
-        }
-    }
-
-    public init(phase: BossPhase = .publicSafety, bands: BossPhaseBands) {
+    public init(
+        phase: BossPhase = .publicSafety,
+        bands: BossPhaseBands,
+        spec: BossSpec = CombatContent.bundled().bossSpec
+    ) {
         self.phase = phase
         self.bands = bands
+        self.spec = spec
         sequenceIndex = 0
-        recoveryRemaining = 90
+        recoveryRemaining = spec.initialDelay
         telegraphRemaining = 0
         attackRemaining = 0
         cooldownRemaining = 0
@@ -105,7 +80,7 @@ public struct BossRuntime: Equatable, Sendable {
         guard next != before else { return nil }
         phase = next
         sequenceIndex = 0
-        recoveryRemaining = 45
+        recoveryRemaining = spec.transitionRecovery
         telegraphRemaining = 0
         attackRemaining = 0
         cooldownRemaining = 0
@@ -159,14 +134,16 @@ public enum BossSystem {
         }
 
         applyLocomotion(boss: &boss, runtime: runtime, player: player, baseSpeed: baseSpeed, bounds: bounds, solids: solids)
-        boss.contactDps = Int(IntMath.divHalfAway(Int64(baseContact) * Int64(runtime.contactNumerator), 100))
+        boss.contactDps = runtime.currentPhaseSpec.contact.scale(baseContact)
 
+        let tempOrder = runtime.spec.attacks.temporaryOrder
         if runtime.fieldRemaining > 0 {
             runtime.fieldRemaining -= 1
-            if runtime.fieldRemaining % 30 == 0, let emitter = runtime.activeEmitter,
+            if runtime.fieldRemaining % tempOrder.pulseInterval == 0,
+               let emitter = runtime.activeEmitter,
                playerInField(emitter, player: player, solids: solids)
             {
-                exposurePulse = 10
+                exposurePulse = tempOrder.exposure
             }
             if runtime.fieldRemaining == 0 {
                 runtime.activeEmitter = nil
@@ -218,19 +195,20 @@ public enum BossSystem {
             runtime.cooldownRemaining = max(0, runtime.cooldownRemaining - step)
             return
         }
-        let sequence = runtime.phase.sequence
+        let sequence = runtime.currentPhaseSpec.sequence
         let attack = sequence[runtime.sequenceIndex % sequence.count]
         runtime.currentAttack = attack
         runtime.sequenceIndex += 1
+        let attacks = runtime.spec.attacks
         switch attack {
         case .safetyRationale:
-            runtime.telegraphRemaining = 45
+            runtime.telegraphRemaining = attacks.safetyRationale.telegraph
         case .narrowTailoring:
-            runtime.telegraphRemaining = 30
+            runtime.telegraphRemaining = attacks.narrowTailoring.telegraph
         case .temporaryOrder:
-            runtime.telegraphRemaining = 48
+            runtime.telegraphRemaining = attacks.temporaryOrder.telegraph
         case .independentReview:
-            runtime.telegraphRemaining = 60
+            runtime.telegraphRemaining = attacks.independentReview.telegraph
         }
     }
 
@@ -238,7 +216,15 @@ public enum BossSystem {
     public static let courtLockdownCooldownStep = 2
 
     public static func observationAmount(base: Int, numerator: Int, signalJammer: Bool) -> Int {
-        var amount = IntMath.divHalfAway(Int64(base) * Int64(numerator), 100)
+        observationAmount(
+            base: base,
+            ratio: BossRatio(numerator: numerator, denominator: 100),
+            signalJammer: signalJammer
+        )
+    }
+
+    public static func observationAmount(base: Int, ratio: BossRatio, signalJammer: Bool) -> Int {
+        var amount = Int64(ratio.scale(base))
         if signalJammer {
             amount = IntMath.divHalfAway(
                 amount * Int64(ExposureState.jammerPulseRatio.numerator),
@@ -248,8 +234,10 @@ public enum BossSystem {
         return Int(amount)
     }
 
-    public static func independentReviewLanes(toPlayerMilli: Int) -> [Int] {
-        var lanes = (0..<6).map { MilliDeg.normalize($0 * 60_000) }
+    public static func independentReviewLanes(toPlayerMilli: Int, laneCount: Int = 6) -> [Int] {
+        let count = max(2, laneCount)
+        let stepMilli = 360_000 / count
+        var lanes = (0..<count).map { MilliDeg.normalize($0 * stepMilli) }
         let nearest = lanes.enumerated().min { lhs, rhs in
             let ld = MilliDeg.absDelta(lhs.element, toPlayerMilli)
             let rd = MilliDeg.absDelta(rhs.element, toPlayerMilli)
@@ -280,6 +268,16 @@ public enum BossSystem {
         }
     }
 
+    /// Canonical velocity vector for a boss bolt fired along `headingMilli` at `speed` units/s.
+    public static func boltVelocity(headingMilli: Int, speed: Int) -> VecQ8 {
+        let unit = Cordic.headingUnit(milliDegrees: headingMilli)
+        let speedQ8 = Steering.speedQ8(speed)
+        return VecQ8(
+            x: Q8(raw: IntMath.mulDivHalfAway(Int64(unit.x), speedQ8, Int64(Cordic.q15))),
+            y: Q8(raw: IntMath.mulDivHalfAway(Int64(unit.y), speedQ8, Int64(Cordic.q15)))
+        )
+    }
+
     private static func applyLocomotion(
         boss: inout EnemyBody,
         runtime: BossRuntime,
@@ -288,7 +286,8 @@ public enum BossSystem {
         bounds: AABB,
         solids: [(id: String, box: AABB)]
     ) {
-        let speedUnits = Int(IntMath.divHalfAway(Int64(baseSpeed) * Int64(runtime.speedNumerator), 100))
+        let phaseSpec = runtime.currentPhaseSpec
+        let speedUnits = phaseSpec.speed.scale(baseSpeed)
         let speed = Steering.speedQ8(speedUnits)
         // D-118: without a body-clear line to the Player, the Captain follows
         // the shortest clear path round the solids, and drops its orbit while
@@ -305,7 +304,7 @@ public enum BossSystem {
         }
         var cx = IntMath.mulDivHalfAway(dx, Q8.scale, mag)
         var cy = IntMath.mulDivHalfAway(dy, Q8.scale, mag)
-        let orbit = routing ? 0 : runtime.orbitNumerator
+        let orbit = routing ? 0 : phaseSpec.orbit.numerator
         if orbit != 0 {
             let even = boss.id.raw.isMultiple(of: 2)
             var px = even ? cy : 0 &- cy
@@ -315,8 +314,9 @@ public enum BossSystem {
                 py = 0 &- py
             }
             let ratio = Int64(orbit < 0 ? -orbit : orbit)
-            cx += IntMath.divHalfAway(px * ratio, 100)
-            cy += IntMath.divHalfAway(py * ratio, 100)
+            let denom = Int64(phaseSpec.orbit.denominator)
+            cx += IntMath.divHalfAway(px * ratio, denom)
+            cy += IntMath.divHalfAway(py * ratio, denom)
         }
         let combined = IntMath.isqrt(cx * cx + cy * cy)
         if combined == 0 {
@@ -341,69 +341,74 @@ public enum BossSystem {
         exposurePulse: inout Int?,
         playerDamage: inout Int
     ) {
+        let attacks = runtime.spec.attacks
         switch attack {
         case .safetyRationale:
+            let spec = attacks.safetyRationale
             let heading = Cordic.atan2Milli(
                 y: player.position.y.raw - boss.position.y.raw,
                 x: player.position.x.raw - boss.position.x.raw
             )
             runtime.lockedHeadingMilli = heading
-            runtime.cooldownRemaining = 90
+            runtime.cooldownRemaining = spec.cooldown
             if Collision.pointInCone(
                 origin: boss.position,
                 point: player.position,
                 headingMilli: heading,
-                halfFieldMilli: 35_000,
-                rangeUnits: 260
+                halfFieldMilli: spec.halfAngleMilli,
+                rangeUnits: spec.range
             ) && Collision.lineOfFireClear(from: boss.position, to: player.position, solids: solids) {
-                playerDamage = 18
+                playerDamage = spec.damage
             }
         case .narrowTailoring:
+            let spec = attacks.narrowTailoring
             let heading = Cordic.atan2Milli(
                 y: player.position.y.raw - boss.position.y.raw,
                 x: player.position.x.raw - boss.position.x.raw
             )
-            for offset in [-12_000, 0, 12_000] {
+            for offset in spec.angles {
                 fire(
                     from: boss.position,
                     headingMilli: MilliDeg.normalize(heading + offset),
-                    speed: 420,
-                    radius: 7,
-                    lifetime: 72,
-                    damage: 9,
+                    speed: spec.speed,
+                    radius: spec.radius,
+                    lifetime: spec.lifetime,
+                    damage: spec.damage,
                     owner: boss.id,
                     allocator: &allocator,
                     projectiles: &projectiles
                 )
             }
-            runtime.cooldownRemaining = 75
+            runtime.cooldownRemaining = spec.cooldown
         case .temporaryOrder:
+            let spec = attacks.temporaryOrder
             if !emitters.isEmpty {
                 let emitter = emitters[runtime.emitterIndex % emitters.count]
                 runtime.emitterIndex = (runtime.emitterIndex + 1) % emitters.count
                 runtime.activeEmitter = emitter
-                runtime.fieldRemaining = 180
+                runtime.fieldRemaining = spec.active
             }
-            runtime.cooldownRemaining = 120
+            runtime.cooldownRemaining = spec.cooldown
         case .independentReview:
+            let spec = attacks.independentReview
             let toPlayer = Cordic.atan2Milli(
                 y: player.position.y.raw - boss.position.y.raw,
                 x: player.position.x.raw - boss.position.x.raw
             )
-            for lane in independentReviewLanes(toPlayerMilli: toPlayer) {
+            for lane in independentReviewLanes(toPlayerMilli: toPlayer, laneCount: spec.lanes) {
                 fire(
                     from: boss.position,
                     headingMilli: lane,
-                    speed: 360,
-                    radius: 7,
-                    lifetime: 90,
-                    damage: 8,
+                    speed: spec.speed,
+                    radius: spec.radius,
+                    lifetime: spec.lifetime,
+                    damage: spec.damage,
                     owner: boss.id,
                     allocator: &allocator,
                     projectiles: &projectiles
                 )
             }
-            runtime.cooldownRemaining = 105
+            runtime.cooldownRemaining = spec.cooldown
         }
     }
 
@@ -418,12 +423,7 @@ public enum BossSystem {
         allocator: inout EntityAllocator,
         projectiles: inout [ProjectileBody]
     ) {
-        let unit = Cordic.headingUnit(milliDegrees: headingMilli)
-        let speedQ8 = Steering.speedQ8(speed)
-        let velocity = VecQ8(
-            x: Q8(raw: IntMath.mulDivHalfAway(Int64(unit.x), speedQ8, Int64(Cordic.q15))),
-            y: Q8(raw: IntMath.mulDivHalfAway(Int64(unit.y), speedQ8, Int64(Cordic.q15)))
-        )
+        let velocity = boltVelocity(headingMilli: headingMilli, speed: speed)
         projectiles.append(
             ProjectileBody(
                 id: allocator.next(),

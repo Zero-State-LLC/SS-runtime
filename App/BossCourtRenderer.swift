@@ -36,6 +36,7 @@ final class BossCourtRenderer {
     private let centerUniform = SKUniform(name: "u_center", vectorFloat3: SIMD3<Float>(1, 1, 1))
     private let edgeUniform = SKUniform(name: "u_edge", vectorFloat3: SIMD3<Float>(1, 1, 1))
     private var rings: [String: SKShapeNode] = [:]
+    private var ringRadii: [String: Double] = [:]
 
     /// The light drawn this frame. For tests.
     private(set) var palette: CourtPalette = .neutral
@@ -100,10 +101,13 @@ final class BossCourtRenderer {
             )
             frames[telegraph.key] = frame
             let ring = rings[telegraph.key] ?? makeRing(key: telegraph.key)
-            ring.path = CGPath(
-                ellipseIn: CGRect(x: -frame.radius, y: -frame.radius, width: frame.radius * 2, height: frame.radius * 2),
-                transform: nil
-            )
+            if ringRadii[telegraph.key] != frame.radius || ring.path == nil {
+                ring.path = CGPath(
+                    ellipseIn: CGRect(x: -frame.radius, y: -frame.radius, width: frame.radius * 2, height: frame.radius * 2),
+                    transform: nil
+                )
+                ringRadii[telegraph.key] = frame.radius
+            }
             ring.position = CGPoint(x: telegraph.x, y: telegraph.y)
             ring.lineWidth = CGFloat(frame.lineWidth)
             ring.strokeColor = Self.ringColour.withAlphaComponent(CGFloat(frame.alpha))
@@ -111,6 +115,7 @@ final class BossCourtRenderer {
         for (key, ring) in rings where frames[key] == nil {
             ring.removeFromParent()
             rings.removeValue(forKey: key)
+            ringRadii.removeValue(forKey: key)
         }
         ringFrames = frames
     }
@@ -131,6 +136,7 @@ final class BossCourtRenderer {
         lightNode.isHidden = true
         for ring in rings.values { ring.removeFromParent() }
         rings.removeAll()
+        ringRadii.removeAll()
         ringFrames = [:]
     }
 

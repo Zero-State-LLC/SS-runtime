@@ -64,7 +64,13 @@ final class OutlineTextures {
         self.maxBytes = max(0, maxBytes)
     }
 
-    func outline(for texture: SKTexture, faction: ActorContrast.Faction, logicalSize: CGSize, samplingScale: Int = 1, sourceImage: CGImage? = nil) -> Entry? {
+    func outline(
+        for texture: SKTexture,
+        faction: ActorContrast.Faction,
+        logicalSize: CGSize,
+        samplingScale: Int = 1,
+        sourceImage: @autoclosure () -> CGImage? = nil
+    ) -> Entry? {
         guard let size = Self.maskDimensions(logicalSize, samplingScale: samplingScale) else { return nil }
         let key = Key(texture: ObjectIdentifier(texture), faction: faction, width: size.width, height: size.height, samplingScale: samplingScale)
         if let hit = cache[key] {
@@ -75,7 +81,7 @@ final class OutlineTextures {
         metrics.misses += 1
         let began = CFAbsoluteTimeGetCurrent()
         let image: CGImage
-        if let sourceImage { image = sourceImage }
+        if let supplied = sourceImage() { image = supplied }
         else { metrics.readbacks += 1; image = texture.cgImage() }
         let made = Self.make(from: image, faction: faction, logicalSize: logicalSize, samplingScale: samplingScale)
         metrics.buildSeconds += CFAbsoluteTimeGetCurrent() - began
