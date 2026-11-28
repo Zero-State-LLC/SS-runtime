@@ -385,7 +385,7 @@ public enum EnemySystem {
             enemy.stateTicks = cycle.dashTicks
             enemy.velocity = Steering.toward(
                 enemy.position,
-                player: player,
+                player.position,
                 speedPerTickQ8: Steering.speedQ8(EliteCycleSpec.dashSpeedUnitsPerSecond)
             )
         case .dash:
