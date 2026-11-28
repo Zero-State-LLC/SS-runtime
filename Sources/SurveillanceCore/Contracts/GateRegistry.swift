@@ -70,6 +70,7 @@ public enum GateRegistry {
         GateEvidence(gateId: "A-011", kind: .automatedTest, testReference: "TerminalPrecedenceTests"),
         GateEvidence(gateId: "A-012", kind: .automatedTest, testReference: "CombatAuthorityReceiptTests,CameraDestructionReceiptTests"),
         GateEvidence(gateId: "A-013", kind: .automatedTest, testReference: "CameraPlacementTests"),
+        GateEvidence(gateId: "A-013A", kind: .automatedTest, testReference: "CameraDestructionOrderTests,ContractVectorTests"),
         GateEvidence(gateId: "A-019", kind: .automatedTest, testReference: "CameraDestructionReceiptTests"),
         GateEvidence(gateId: "A-020", kind: .automatedTest, testReference: "ExtractionCountdownTests"),
         GateEvidence(gateId: "A-021", kind: .automatedTest, testReference: "ExtractionCountdownTests"),
@@ -86,6 +87,7 @@ public enum GateRegistry {
         GateEvidence(gateId: "F-015", kind: .automatedTest, testReference: "HUDPresentationTests,CameraHUDTests,GrayscaleSystemsTests"),
         GateEvidence(gateId: "F-016", kind: .automatedTest, testReference: "AudioProjectorTests"),
         GateEvidence(gateId: "F-017", kind: .automatedTest, testReference: "ReplayTests,TerminalPrecedenceTests,CameraDestructionReceiptTests"),
+        GateEvidence(gateId: "F-018", kind: .automatedTest, testReference: "ReceiptArchiveCompatibilityTests,scripts/test_run_receipt_schema.py"),
 
         // Gate D — visual (partial automated)
         GateEvidence(gateId: "D-010", kind: .automatedTest, testReference: "RuntimeBundleTests,AssetIntakeTests"),
@@ -95,7 +97,12 @@ public enum GateRegistry {
 
         // Gate G — playtest (T903/T904)
         GateEvidence(gateId: "G-001", kind: .playtest, note: "T903 onboarding playtests"),
+        GateEvidence(gateId: "G-002", kind: .playtest, note: "T903 Exposure comprehension playtests"),
+        GateEvidence(gateId: "G-003", kind: .playtest, note: "T903/T904 unresolved-confusion playtest audit"),
         GateEvidence(gateId: "G-004", kind: .playtest, note: "T904 voluntary-replay playtests"),
+        GateEvidence(gateId: "G-005", kind: .playtest, note: "T305/T904 competent 5-8 min pacing median"),
+        GateEvidence(gateId: "G-006", kind: .playtest, note: "T904 surveillance-pressure identity feedback"),
+        GateEvidence(gateId: "G-007", kind: .playtest, note: "T903/T904 unassisted role/field/objective recognition"),
     ]
 
     public static func evidence(for gateId: String) -> GateEvidence? {

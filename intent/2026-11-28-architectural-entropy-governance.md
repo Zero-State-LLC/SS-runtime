@@ -36,7 +36,7 @@ Observable done (verifiable via local Python guards and the full 5-job macOS CI 
 
 Product-true locks (do not reopen in implement):
 
-- Spec-pinned runtime (`SS-specs@91631e59e9afa1d053c5a62775ca4adb35286a22`). Do not invent gameplay the pinned `SS-specs` commit does not name.
+- Spec-pinned runtime (`SS-specs@13b758a1869977385038e0c7feeafeb3a1f4d4a7`). Do not invent gameplay the pinned `SS-specs` commit does not name.
 - Preserve all 5 `scripts/test_runtime_audit_guards.py` contracts, `scripts/spec_parity.sh`, `scripts/test_run_receipt_schema.py`, `SurveillanceCoreTests`, `SSRuntimeTests` (Debug + Release), and `DeviceSittingQA`.
 - Reuse existing `.github/workflows/ci.yml` without adding new GitHub Actions workflow files (`SS-specs/AGENTS.md` §GitHub Actions).
 
@@ -47,7 +47,7 @@ Non-goals:
 
 ## Open questions
 
-- Recorded in `docs/architecture/ARCHITECTURE.md` §Pending Decisions (`PD-001`..`PD-004`).
+- Resolved in `docs/architecture/ARCHITECTURE.md` §4 (`PD-001`..`PD-004`, owner approved 2026-11-28).
 
 ## Claims
 

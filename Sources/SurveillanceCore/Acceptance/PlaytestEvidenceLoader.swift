@@ -42,12 +42,22 @@ public enum PlaytestEvidenceLoader {
             } else {
                 duration = nil
             }
+            func optionalBool(_ key: String) throws -> Bool? {
+                guard let rawVal = raw[key], !(rawVal is NSNull) else { return nil }
+                guard let parsed = JSONScalar.bool(rawVal) else {
+                    throw PlaytestEvidenceError.invalidJSON
+                }
+                return parsed
+            }
             return PlaytestSessionRecord(
                 participantId: participantId,
                 completedOnboardingWithoutInstruction: onboarding,
                 describedExposureCorrectly: exposure,
                 beganVoluntaryReplay: replay,
-                competentRunDurationMinutes: duration
+                competentRunDurationMinutes: duration,
+                noUnresolvedConfusion: try optionalBool("noUnresolvedConfusion"),
+                identifiedSurveillanceAsDefining: try optionalBool("identifiedSurveillanceAsDefining"),
+                distinguishedRolesWithoutLegend: try optionalBool("distinguishedRolesWithoutLegend")
             )
         }
 

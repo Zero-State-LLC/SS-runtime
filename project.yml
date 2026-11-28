@@ -45,6 +45,16 @@ targets:
     scheme:
       testTargets:
         - SSRuntimeTests
+    postBuildScripts:
+      - name: Strip Duplicate RuntimeAssets PNGs in Shipping Release
+        basedOnDependencyAnalysis: false
+        script: |
+          if [ "${CONFIGURATION}" = "Release" ] && [ "${ENABLE_TESTABILITY:-NO}" != "YES" ]; then
+            bundle_assets="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/SurveillanceCore_SurveillanceCore.bundle/RuntimeAssets"
+            if [ -d "${bundle_assets}" ]; then
+              find "${bundle_assets}" -type f -name '*.png' -delete
+            fi
+          fi
 
   SSRuntimeTests:
     type: bundle.unit-test

@@ -5,7 +5,7 @@ Status: PINNED
 | Identity | Value |
 |---|---|
 | Specification repository | `Zero-State-LLC/SS-specs` |
-| Specification commit | `91631e59e9afa1d053c5a62775ca4adb35286a22` |
+| Specification commit | `13b758a1869977385038e0c7feeafeb3a1f4d4a7` |
 | Ruleset | `ss-rules-015` |
 | Content | `civic-seam-content-010` |
 | Arena | `civic-seam-arena-005` |
@@ -99,4 +99,4 @@ D-123 / T1061 candidate adoption (SS-specs #115, owner intent accepted 2026-11-1
 
 D-122 / D-124 / D-125 / D-126 Stage-1 candidate adoption (`SS-specs #116` at `0e0290eda4eb66792cf215f4ba52f0f95ebbd357`): `visual-language-002`, `clip-metadata-002`, `presentation-assets-004`, `arena-presentation-001`, and canonical `run-shell-001` (`PAUSED` overlay, RS-043–RS-046).
 
-D-127 Stage-2 candidate adoption (`SS-specs #117` at `91631e59e9afa1d053c5a62775ca4adb35286a22`): ruleset `ss-rules-015`, content `civic-seam-content-010` (`combat-content-010`), and arena `civic-seam-arena-005`. Blackout-gated Extraction pursuit (`xp-01..04`, up to 4 aware `autonomousInformant` pursuers when `< 8/8` Cameras destroyed, silent at `8/8` Network Blackout), `improperSearchDaemon` `CaptainPath` corner Dijkstra routing, Authority Court rear barrier lock-in (`gate-mc-forward` + `gate-elite-forward`), armed/1-tick-from-arming Vendor mine `LETHAL THREAT` warning, and calibrated `SURGICAL` (`damageTaken <= 75`) and `SWIFT` (`elapsedTicks < 17100`) medals. `ss-rules-014` replays fail closed; all four golden fixtures and complete-run vectors are refreshed for `ss-rules-015`.
+D-127 Stage-2 candidate adoption (`SS-specs #117` at `91631e59e9afa1d053c5a62775ca4adb35286a22`, reconciled at `13b758a1869977385038e0c7feeafeb3a1f4d4a7` for `PD-001`/`PD-002`, `T1061`, and Gate `C-003` p95): ruleset `ss-rules-015`, content `civic-seam-content-010` (`combat-content-010`), and arena `civic-seam-arena-005`. Blackout-gated Extraction pursuit (`xp-01..04`, up to 4 aware `autonomousInformant` pursuers when `< 8/8` Cameras destroyed, silent at `8/8` Network Blackout), `improperSearchDaemon` `CaptainPath` corner Dijkstra routing, Authority Court rear barrier lock-in (`gate-mc-forward` + `gate-elite-forward`), armed/1-tick-from-arming Vendor mine `LETHAL THREAT` warning, and calibrated `SURGICAL` (`damageTaken <= 75`) and `SWIFT` (`elapsedTicks < 17100`) medals. `ss-rules-014` replays fail closed; all four golden fixtures and complete-run vectors are refreshed for `ss-rules-015`.

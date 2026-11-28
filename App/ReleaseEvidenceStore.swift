@@ -23,6 +23,7 @@ enum ReleaseEvidenceStore {
     static func exportReleaseCandidateEvidence(
         playtestEvidence: [PlaytestEvidence] = [],
         deviceEvidence: [DeviceRunEvidence] = [],
+        d013Settled: Bool = true,
         d021DeviceProfiling: D021Ceilings? = nil,
         baseDirectory: URL? = nil
     ) throws -> URL {
@@ -32,6 +33,7 @@ enum ReleaseEvidenceStore {
             options: ReleaseCandidateEvidenceCollector.Options(
                 playtestEvidence: playtestEvidence,
                 deviceEvidence: deviceEvidence,
+                d013Settled: d013Settled,
                 d021DeviceProfiling: d021DeviceProfiling
             )
         )
@@ -49,6 +51,7 @@ enum ReleaseEvidenceStore {
 
     static func exportReleaseCandidateWithBundledPlaytests(
         deviceEvidence: [DeviceRunEvidence] = [],
+        d013Settled: Bool = true,
         d021DeviceProfiling: D021Ceilings? = nil,
         baseDirectory: URL? = nil
     ) throws -> URL {
@@ -56,11 +59,13 @@ enum ReleaseEvidenceStore {
         let options = ReleaseCandidateEvidenceCollector.Options(
             playtestEvidence: playtests,
             deviceEvidence: deviceEvidence,
+            d013Settled: d013Settled,
             d021DeviceProfiling: d021DeviceProfiling
         )
         let releaseCandidateURL = try exportReleaseCandidateEvidence(
             playtestEvidence: playtests,
             deviceEvidence: deviceEvidence,
+            d013Settled: d013Settled,
             d021DeviceProfiling: d021DeviceProfiling,
             baseDirectory: baseDirectory
         )

@@ -1,8 +1,28 @@
+import Foundation
 import Testing
 @testable import SurveillanceCore
 
 @Suite(.serialized)
 struct RuntimeBundleTests {
+    @Test func runtimeAssetsDirectoryContainsNoOrphanedOrExcludedFiles() throws {
+        let catalog = try AssetCatalog.bundled()
+        let expected = Set(
+            catalog.entries
+                .filter { $0.admissionDecision == .adaptedAdmitted || $0.admissionDecision == .originalAccepted }
+                .compactMap(\.record.runtimePath)
+                .map { ($0 as NSString).lastPathComponent }
+        )
+        let repoRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let rtDir = repoRoot.appendingPathComponent("Sources/SurveillanceCore/Resources/RuntimeAssets")
+        let actual = Set(
+            try FileManager.default.contentsOfDirectory(atPath: rtDir.path)
+                .filter { !$0.hasPrefix(".") }
+        )
+        #expect(actual == expected, "Orphaned or missing files in RuntimeAssets: extra=\(actual.subtracting(expected).sorted()), missing=\(expected.subtracting(actual).sorted())")
+    }
     @Test func runtimeBundleT805ProjectsOnlyReachablePlannedOriginals() throws {
         let catalog = try AssetCatalog.bundled()
         let reachable = try RuntimeBundleFilter.reachableAssetIds()

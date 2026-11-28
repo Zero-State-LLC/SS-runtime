@@ -64,4 +64,39 @@ import Testing
         #expect(evidence.expansionGateDecision == .notComputable)
         #expect(!evidence.pendingGateIds.isEmpty)
     }
+
+    @Test func playtestFullRubricEvaluatesAllSevenGateGCriteria() throws {
+        let jsonT903 = """
+        {
+          "schemaVersion":"playtest-evidence-001",
+          "taskId":"T903",
+          "sessions":[
+            {"participantId":"p1","completedOnboardingWithoutInstruction":true,"describedExposureCorrectly":true,"noUnresolvedConfusion":true,"distinguishedRolesWithoutLegend":true},
+            {"participantId":"p2","completedOnboardingWithoutInstruction":true,"describedExposureCorrectly":true,"noUnresolvedConfusion":true,"distinguishedRolesWithoutLegend":true},
+            {"participantId":"p3","completedOnboardingWithoutInstruction":true,"describedExposureCorrectly":true,"noUnresolvedConfusion":true,"distinguishedRolesWithoutLegend":true},
+            {"participantId":"p4","completedOnboardingWithoutInstruction":true,"describedExposureCorrectly":true,"noUnresolvedConfusion":true,"distinguishedRolesWithoutLegend":true},
+            {"participantId":"p5","completedOnboardingWithoutInstruction":false,"describedExposureCorrectly":false,"noUnresolvedConfusion":true,"distinguishedRolesWithoutLegend":false}
+          ]
+        }
+        """.data(using: .utf8)!
+        let jsonT904 = """
+        {
+          "schemaVersion":"playtest-evidence-001",
+          "taskId":"T904",
+          "sessions":[
+            {"participantId":"p1","completedOnboardingWithoutInstruction":true,"describedExposureCorrectly":true,"beganVoluntaryReplay":true,"competentRunDurationMinutes":5.5,"identifiedSurveillanceAsDefining":true},
+            {"participantId":"p2","completedOnboardingWithoutInstruction":true,"describedExposureCorrectly":true,"beganVoluntaryReplay":true,"competentRunDurationMinutes":6.2,"identifiedSurveillanceAsDefining":true},
+            {"participantId":"p3","completedOnboardingWithoutInstruction":true,"describedExposureCorrectly":true,"beganVoluntaryReplay":true,"competentRunDurationMinutes":7.1,"identifiedSurveillanceAsDefining":true},
+            {"participantId":"p4","completedOnboardingWithoutInstruction":true,"describedExposureCorrectly":true,"beganVoluntaryReplay":false,"competentRunDurationMinutes":6.0,"identifiedSurveillanceAsDefining":true},
+            {"participantId":"p5","completedOnboardingWithoutInstruction":true,"describedExposureCorrectly":true,"beganVoluntaryReplay":false,"competentRunDurationMinutes":7.8,"identifiedSurveillanceAsDefining":false}
+          ]
+        }
+        """.data(using: .utf8)!
+        let t903 = try PlaytestEvidenceLoader.load(json: jsonT903)
+        let t904 = try PlaytestEvidenceLoader.load(json: jsonT904)
+        let combined = t903.gateResults() + t904.gateResults()
+        for gateId in ["G-001", "G-002", "G-003", "G-004", "G-005", "G-006", "G-007"] {
+            #expect(combined.contains { $0.gateId == gateId && $0.passed }, "Expected \(gateId) to pass")
+        }
+    }
 }

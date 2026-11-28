@@ -47,7 +47,11 @@ struct AcceptedGateCensusTests {
     @Test func completeSyntheticCensusIsOnlyAnEvaluatorUnitTest() {
         #expect(ExpansionGateEvaluator.evaluate(inputs()) == .passed)
         #expect(ExpansionGateEvaluator.evaluate(.init()) == .notComputable)
-        for id in omittedByOldRegistry {
+        for id in ["A-013A", "F-018"] {
+            #expect(GateRegistry.automatedGateIds.contains(id))
+            #expect(!GateRegistry.unmappedGateIds().contains(id))
+        }
+        for id in ["D-022", "D-023", "D-024", "E-021"] {
             #expect(!GateRegistry.automatedGateIds.contains(id))
             #expect(GateRegistry.unmappedGateIds().contains(id))
         }

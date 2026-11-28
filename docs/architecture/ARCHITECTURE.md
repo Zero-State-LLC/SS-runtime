@@ -35,9 +35,9 @@ Surveillance Survivor Runtime separates **deterministic 60 Hz gameplay authority
 - [ADR-005: Inverting Upward Core-to-Presentation and Determinism-to-Camera Dependencies](ADR-005-domain-presentation-dependency-inversion.md)
 - [ADR-006: Machine-Enforceable Architecture Governance Gates in CI](ADR-006-enforceable-architecture-ci-gates.md)
 
-## 4. Pending Decisions Register (Escalated per `AGENTS.md`)
+## 4. Resolved Architecture & Packaging Decisions (`PD-001`–`PD-004`)
 
-- **PD-001 (`PENDING APPROVAL` — Player-Facing Upgrade Copy):** Aligning `UpgradePresentation.swift` summary text with D-113/D-115 prose details requires owner UX copy confirmation.
-- **PD-002 (`PENDING APPROVAL` — Terminal Return-to-Title Action):** `run-shell-001` §7 specifies `RESTART` and `SHARE` on Terminal (`TITLE` is on `PauseOverlayView` §8.1); adding `TITLE` to Terminal requires an `SS-specs` specification change.
-- **PD-003 (`PENDING APPROVAL` — App Bundle PNG Deduplication):** `Resources/RuntimeAssets` PNGs support `swift test` asset intake checks while `Assets.xcassets` ships `.spriteatlas` textures on iOS; stripping duplicate PNGs from release `.app` bundles requires owner build-packaging sign-off.
-- **PD-004 (`PENDING APPROVAL` — AI Range Authoring):** Promoting `fogAnalyticsCloud` orbit threshold (`210`) and `cableCarCorrelator` charge trigger range (`240`) into JSON requires `combat-content-011` in `SS-specs`.
+- **PD-001 (`RESOLVED` — Player-Facing Upgrade Copy):** `UpgradePresentation.swift` matches `upgrades-003` (`D-113`, `D-115`), explicitly stating Signal Jammer's M-A/M-B heat reinforcement cancellation and Ricochet Pulse's enemy-kill-or-camera-hit chain condition across visual cards and VoiceOver labels.
+- **PD-002 (`RESOLVED` — Terminal Return-to-Title Action):** Per `run-shell-001` (`D-126`), `TITLE` lives exclusively on `PauseOverlayView` (§8.1) so the `460 × 262` terminal card preserves centered `RESTART` and `>= 44 × 44 pt` touch targets on the `667 × 375` SE safe canvas without clutter.
+- **PD-003 (`RESOLVED` — App Bundle PNG Deduplication):** Retired `D-126` orphan PNGs are purged from `Resources/RuntimeAssets` (enforced by `RuntimeBundleTests`), and `project.yml` strips `RuntimeAssets/*.png` in shipping non-testable `Release` builds (`ENABLE_TESTABILITY != YES`) where all sprites resolve from `Assets.car` `.spriteatlas` bundles, reclaiming `29.25 MiB` while keeping `.m4a` audio and all SwiftPM/Simulator test targets intact.
+- **PD-004 (`DEFERRED` — AI Range Authoring):** Remaining prose-specified range/dash constants (`210`, `240`, `288`, `72`) are deduplicated to single Swift authorities under `ADR-001` and deferred to the next intentional `combat-content` version bump to avoid gratuitous `WorldState.digest()` golden churn.

@@ -1,4 +1,4 @@
-/// hud-tutorial-001 / upgrades-001 protected selection presentation. Presentation-only.
+/// hud-tutorial-001 / upgrades-003 protected selection presentation. Presentation-only.
 public enum UpgradePresentation {
     public struct Card: Equatable, Sendable {
         public var upgrade: UpgradeID
@@ -30,12 +30,12 @@ public enum UpgradePresentation {
                 selectionIndex: 0,
                 name: "Signal Jammer",
                 role: "Surveillance control",
-                effect: "Build Exposure more slowly under surveillance.",
+                effect: "Slow Exposure gain and cancel heat reinforcements.",
                 exclusions: "No Tamper or damage reduction.",
                 symbolName: "antenna.radiowaves.left.and.right.slash",
-                numericSummary: "Camera gain −1/tick (min 1); Fog/Observation −25%",
+                numericSummary: "Camera −1/tick (min 1); Fog/Obs −25%; no M-A/M-B heat spawns",
                 voiceOverLabel:
-                    "Signal Jammer. Surveillance control. Reduces camera contact gain by one point per tick, minimum one. Reduces fog and boss observation pulses by twenty-five percent. No Tamper or damage reduction."
+                    "Signal Jammer. Surveillance control. Reduces camera contact gain by one point per tick, minimum one. Reduces fog and boss observation pulses by twenty-five percent, and cancels M-A and M-B heat reinforcements. No Tamper or damage reduction."
             )
         case .ricochetPulse:
             Card(
@@ -43,12 +43,12 @@ public enum UpgradePresentation {
                 selectionIndex: 1,
                 name: "Ricochet Pulse",
                 role: "Crowd control",
-                effect: "A hit can continue to one nearby enemy or camera at full damage.",
-                exclusions: "Requires clear line of sight. No third hit.",
+                effect: "Enemy kills and camera hits chain to one nearby target.",
+                exclusions: "Non-lethal enemy hits do not chain. Requires clear line of sight. No third hit.",
                 symbolName: "arrow.triangle.branch",
-                numericSummary: "One continuation per hit; 160 unit range",
+                numericSummary: "1 chain on enemy kill or camera hit; 160 u range; full damage",
                 voiceOverLabel:
-                    "Ricochet Pulse. Crowd control. Each civic pulse hit may continue once to a second enemy or camera within one hundred sixty units, excluding the first target, at full damage with clear line of sight. No third hit."
+                    "Ricochet Pulse. Crowd control. Defeating an enemy or hitting a camera continues once to a second enemy or camera within one hundred sixty units at full damage with clear line of sight. Non-lethal enemy hits do not chain. No third hit."
             )
         case .ghostStep:
             Card(

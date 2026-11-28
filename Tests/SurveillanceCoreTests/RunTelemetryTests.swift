@@ -51,6 +51,7 @@ struct RunTelemetryTests {
 
     @Test func instrumentT900PerformanceThresholdsMatchGateC() {
         #expect(PerformanceThresholds.frameTimeP50Ms == 16.67)
+        #expect(PerformanceThresholds.frameTimeP95Ms == 17.0)
         #expect(PerformanceThresholds.frameTimeP99Ms == 25.0)
         #expect(PerformanceThresholds.frameTimeWorstMs == 50.0)
         #expect(PerformanceThresholds.sustainedPresentationFloorFps == 55)
