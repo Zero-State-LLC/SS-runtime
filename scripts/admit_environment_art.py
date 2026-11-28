@@ -3,7 +3,7 @@
 
 Sibling of `admit_original_art.py`, with one important difference: the sizes are
 not free. A solid's art is drawn over its collision box, so it is verified
-against `civic-seam-arena-004` rather than against an authored sprite box —
+against the active arena manifest (`contracts/versions.json`) rather than against an authored sprite box —
 art that does not match its solid is refused rather than resampled, because
 silently stretching a building to fit is how a player ends up blocked by
 something that looks passable.
