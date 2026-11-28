@@ -725,7 +725,7 @@ final class DisplayedPlaybackTests: XCTestCase {
                 XCTAssertTrue(control.benchmarkStepTimings.isEmpty)
                 XCTAssertEqual(Set(measured.benchmarkStepTimings.keys), Set([
                     "commandAndFeelBefore", "simulation", "diagnosticsAndCommandLog", "reactions",
-                    "hudCaptionsQuietFeel", "audioAndCaptionBoard", "awarenessSnapshotAndHint", "terminalReceipt"
+                    "hudCaptionsQuietFeel", "audioAndCaptionBoard", "terminalReceipt"
                 ]))
                 measurements.append(["tick": tick, "measuredFirst": measuredFirst,
                                      "seconds": measured.benchmarkStepTimings])
