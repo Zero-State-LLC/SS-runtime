@@ -40,6 +40,7 @@ struct CompleteRunVectorTests {
         #expect(receipt.bossDefeated)
         #expect(sim.state.terminalDigest != nil)
         let expected = Self.expectedVectors[upgrade]!
+        print("STAGE2-CR \(upgrade.rawValue) ticks=\(sim.state.tick) digest=\(sim.state.terminalDigest ?? "")")
         #expect(sim.state.tick == expected.elapsedTicks)
         #expect(sim.state.terminalDigest == expected.terminalDigest)
         #expect(receipt.finalDigest == expected.terminalDigest)

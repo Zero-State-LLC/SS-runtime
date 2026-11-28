@@ -70,6 +70,8 @@ import Testing
             let court = result.milestones["bossActivated"]
             let clock = Self.clock(result.ticks)
             print("\(row.name) | \(result.outcome.rawValue) | \(clock) | integrity \(result.playerIntegrity) | medals \(result.medals)")
+            let damageParts = result.damageBySource.sorted { $0.key < $1.key }.map { "\"\($0.key)\": \($0.value)" }.joined(separator: ", ")
+            print("STAGE2-QA \(row.name) outcome=\(result.outcome.rawValue) ticks=\(result.ticks) integrity=\(result.playerIntegrity) court=\(court ?? 0) medals=\(result.medals) cameras=\(result.camerasDestroyed) blackout=\(result.networkBlackout) quiet=\(result.quietApproach) failure=\(result.failureReason ?? "nil") damage=[\(damageParts)]")
             #expect(result.outcome == row.outcome, "\(row.name) outcome")
             #expect(result.ticks == row.ticks, "\(row.name) ticks")
             #expect(result.playerIntegrity == row.integrity, "\(row.name) integrity")
@@ -82,7 +84,7 @@ import Testing
             #expect(result.failureReason == row.failure, "\(row.name) failure")
             #expect(result.damageBySource == row.damage, "\(row.name) damage")
             #expect(result.medals.contains("SWIFT") == (result.outcome == .success && result.ticks < Medal.swiftTicks))
-            #expect(result.medals.contains("SURGICAL") == (result.outcome == .success && result.playerIntegrity * 2 >= 150))
+            #expect(result.medals.contains("SURGICAL") == (result.outcome == .success && result.damageTaken <= Medal.surgicalMaxDamageTaken))
             #expect(result.medals.contains("BLACKOUT") == (result.outcome == .success && result.networkBlackout))
             #expect(result.medals.contains("GHOST") == (result.outcome == .success && result.quietApproach))
         }

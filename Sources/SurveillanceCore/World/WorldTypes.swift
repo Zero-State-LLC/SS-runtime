@@ -51,11 +51,13 @@ public struct ExtractionState: Equatable, Sendable {
     public var armed: Bool
     public var remaining: Int
     public var wasInside: Bool
+    public var pursuitSpawned: Int
 
-    public init(armed: Bool = false, remaining: Int = 300, wasInside: Bool = false) {
+    public init(armed: Bool = false, remaining: Int = 300, wasInside: Bool = false, pursuitSpawned: Int = 0) {
         self.armed = armed
         self.remaining = remaining
         self.wasInside = wasInside
+        self.pursuitSpawned = pursuitSpawned
     }
 }
 

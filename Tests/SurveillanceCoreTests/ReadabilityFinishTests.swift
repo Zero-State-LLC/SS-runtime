@@ -12,8 +12,8 @@ struct ReadabilityFinishTests {
 
     @Test func arenaFourCarriesTheD094Viewport() throws {
         let arena = try ArenaManifest.bundled()
-        #expect(arena.arenaVersion == "civic-seam-arena-004")
-        #expect(ContractVersions.arena == "civic-seam-arena-004")
+        #expect(arena.arenaVersion == "civic-seam-arena-005")
+        #expect(ContractVersions.arena == "civic-seam-arena-005")
         #expect(arena.viewport.baselineWorldWidth == 704)
         #expect(arena.viewport.baselineWorldHeight == 326)
         #expect(arena.viewport.deadZoneWidth == 76)

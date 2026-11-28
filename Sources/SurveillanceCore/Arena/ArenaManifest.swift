@@ -225,7 +225,7 @@ public struct ArenaManifest: Equatable, Sendable, Codable {
     }
 
     public static func bundled() throws -> ArenaManifest {
-        let data = BundledResource.data(name: "civic-seam-arena-004", subdirectory: "contracts")
+        let data = BundledResource.data(name: "civic-seam-arena-005", subdirectory: "contracts")
         return try ArenaLoader.decodeAndValidate(data)
     }
 

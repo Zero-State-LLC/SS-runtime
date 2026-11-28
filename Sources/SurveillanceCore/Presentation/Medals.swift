@@ -16,8 +16,10 @@ public enum Medal: String, CaseIterable, Codable, Equatable, Hashable, Sendable 
     /// The name the run card, the title, and Share print.
     public var name: String { rawValue.uppercased() }
 
-    /// § 12 `SWIFT`: under 5:30, that is, under 19,800 ticks.
-    public static let swiftTicks: UInt64 = 19_800
+    /// § 12 `SWIFT` (D-127): under 4:45, that is, under 17,100 ticks.
+    public static let swiftTicks: UInt64 = 17_100
+    /// § 12 `SURGICAL` (D-127): at most 75 cumulative Integrity lost across the run.
+    public static let surgicalMaxDamageTaken: Int = 75
 }
 
 /// Folds a run's events, tick by tick, into what the medals need to know.
@@ -79,21 +81,21 @@ public struct MedalTracker: Equatable, Sendable {
             case .ghost: state.exposure.quietApproach
             case .shadow: !patrolAlertedBeforeMobA
             case .blackout: state.networkBlackout
-            case .surgical: Self.surgical(integrity: state.player.integrity, max: state.player.maxIntegrity)
+            case .surgical: Self.surgical(damageTaken: state.player.damageTaken)
             case .swift: Self.swift(ticks: state.tick)
             }
         }
     }
 
-    /// § 12 `SWIFT`: elapsed time under 5:30.
+    /// § 12 `SWIFT` (D-127): elapsed time under 4:45 (17,100 ticks).
     public static func swift(ticks: UInt64) -> Bool {
         ticks < Medal.swiftTicks
     }
 
-    /// § 12 `SURGICAL`: at least half of `player.integrity` (RS-020: 74 of
-    /// 150 is not, 75 is).
-    public static func surgical(integrity: Int, max: Int) -> Bool {
-        integrity * 2 >= max
+    /// § 12 `SURGICAL` (D-127): cumulative Integrity lost across the run is at
+    /// most `Medal.surgicalMaxDamageTaken` (75; RS-020: 76 is not, 75 is).
+    public static func surgical(damageTaken: Int, maxAllowed: Int = Medal.surgicalMaxDamageTaken) -> Bool {
+        damageTaken <= maxAllowed
     }
 
     /// Replays `commands` from `seed` and derives the medals: what RS-022

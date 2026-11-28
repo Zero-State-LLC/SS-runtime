@@ -332,8 +332,8 @@ public enum IsolatedKernel {
             // Temporary Safeguard under the content bands (400–799 of 1600).
             integrity: 780,
             radius: 30,
-            speedUnitsPerSecond: 120,
-            contactDps: 16,
+            speedUnitsPerSecond: 96,
+            contactDps: 10,
             state: .pursue,
             stateTicks: 0,
             spawnTick: 0,
@@ -380,8 +380,8 @@ public enum IsolatedKernel {
             exposurePulse: &pulse,
             playerDamage: &playerDamage,
             events: &events,
-            baseSpeed: 120,
-            baseContact: 16,
+            baseSpeed: 96,
+            baseContact: 10,
             // No solids here, so the Captain always has a clear line.
             bounds: AABB(center: VecI(x: 0, y: 0), halfSize: VecI(x: 100_000, y: 100_000))
         )
