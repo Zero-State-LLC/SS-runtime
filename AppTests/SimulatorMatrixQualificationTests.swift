@@ -262,7 +262,7 @@ struct SimulatorMatrixQualificationTests {
             )
         )
         #expect(stageAReport.decision == .pending)
-        #expect(stageAReport.checks["SA-004"] == .passed)
+        #expect(stageAReport.inputs.sa004ScriptedPacing == .passed)
 
         let summary: [String: Any] = [
             "schemaVersion": "simulator-matrix-qualification-001",
