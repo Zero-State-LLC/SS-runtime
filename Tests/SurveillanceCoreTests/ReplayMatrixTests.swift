@@ -15,6 +15,7 @@ struct ReplayMatrixTests {
         let entries = try ReplayMatrix.load()
         let smoke = try #require(entries.first { $0.fixture == "replay-smoke-001" })
         let digest = try ReplayMatrix.tripleRunDigest(smoke)
+        print("STAGE2-SMOKE digest=\(digest)")
         #expect(digest == smoke.expectedFinalDigest)
     }
 

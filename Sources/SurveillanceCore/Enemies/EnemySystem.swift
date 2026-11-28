@@ -104,6 +104,7 @@ public enum EnemySystem {
                 player: player,
                 tick: tick,
                 content: content,
+                bounds: bounds,
                 allocator: &allocator,
                 projectiles: &projectiles,
                 mines: &mines,
@@ -136,6 +137,7 @@ public enum EnemySystem {
         player: PlayerBody,
         tick: UInt64,
         content: CombatContent,
+        bounds: AABB,
         allocator: inout EntityAllocator,
         projectiles: inout [ProjectileBody],
         mines: inout [MineBody],
@@ -293,7 +295,14 @@ public enum EnemySystem {
             }
 
         case .improperSearchDaemon:
-            stepDaemon(&enemy, player: player, speed: speed, playerDamage: &playerDamage)
+            stepDaemon(
+                &enemy,
+                player: player,
+                speed: speed,
+                bounds: bounds,
+                solids: solids,
+                playerDamage: &playerDamage
+            )
 
         case .algorithmicModerate:
             break
@@ -304,12 +313,21 @@ public enum EnemySystem {
         _ enemy: inout EnemyBody,
         player: PlayerBody,
         speed: Int64,
+        bounds: AABB,
+        solids: [(id: String, box: AABB)],
         playerDamage: inout Int
     ) {
         if enemy.stateTicks > 0 {
             switch enemy.state {
             case .pursue:
-                enemy.velocity = Steering.toward(enemy.position, player.position, speedPerTickQ8: speed)
+                let target = CaptainPath.approach(
+                    from: enemy.position,
+                    to: player.position,
+                    radius: enemy.radius,
+                    bounds: bounds,
+                    solids: solids
+                ).point
+                enemy.velocity = Steering.toward(enemy.position, target, speedPerTickQ8: speed)
             case .dash:
                 break
             default:
@@ -326,7 +344,14 @@ public enum EnemySystem {
         case .queryTelegraph:
             enemy.state = .queryResolve
             enemy.stateTicks = 0
-            stepDaemon(&enemy, player: player, speed: speed, playerDamage: &playerDamage)
+            stepDaemon(
+                &enemy,
+                player: player,
+                speed: speed,
+                bounds: bounds,
+                solids: solids,
+                playerDamage: &playerDamage
+            )
         case .queryResolve:
             playerDamage += DaemonQuery.damage(playerPosition: player.position, markers: enemy.queryMarkers)
             enemy.state = .dashTelegraph
@@ -347,7 +372,14 @@ public enum EnemySystem {
         default:
             enemy.state = .pursue
             enemy.stateTicks = 120
-            enemy.velocity = Steering.toward(enemy.position, player.position, speedPerTickQ8: speed)
+            let target = CaptainPath.approach(
+                from: enemy.position,
+                to: player.position,
+                radius: enemy.radius,
+                bounds: bounds,
+                solids: solids
+            ).point
+            enemy.velocity = Steering.toward(enemy.position, target, speedPerTickQ8: speed)
         }
     }
 

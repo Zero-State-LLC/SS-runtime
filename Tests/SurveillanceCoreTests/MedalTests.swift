@@ -117,12 +117,12 @@ struct MedalTests {
 
     // MARK: - RS-020 SURGICAL
 
-    @Test func rs020SurgicalNeedsHalfIntegrity() {
+    @Test func rs020SurgicalAllowsAtMostSeventyFiveDamageTaken() {
         var state = Self.success
         #expect(state.player.maxIntegrity == 150)
-        state.player.integrity = 74
+        state.player.damageTaken = 76
         #expect(!Self.medals([], state: state).contains(.surgical))
-        state.player.integrity = 75
+        state.player.damageTaken = 75
         #expect(Self.medals([], state: state).contains(.surgical))
     }
 
@@ -135,10 +135,10 @@ struct MedalTests {
         #expect(Self.medals([], state: state).contains(.blackout))
     }
 
-    @Test func swiftIsUnderFiveThirty() {
+    @Test func swiftIsUnderFourFortyFive() {
         #expect(Self.medals([]).contains(.swift), "the 302-tick run")
-        #expect(MedalTracker.swift(ticks: 19_799))
-        #expect(!MedalTracker.swift(ticks: 19_800))
+        #expect(MedalTracker.swift(ticks: 17_099))
+        #expect(!MedalTracker.swift(ticks: 17_100))
     }
 
     // MARK: - RS-021 failure

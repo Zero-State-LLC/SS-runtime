@@ -8,7 +8,7 @@
   "properties": {
     "schemaVersion": {"const": "run-receipt-002"},
     "identity": {"type": "object", "additionalProperties": false, "required": ["rulesetVersion", "contentVersion", "arenaVersion", "replaySchemaVersion"], "properties": {
-      "rulesetVersion": {"const": "ss-rules-014"}, "contentVersion": {"const": "civic-seam-content-009"}, "arenaVersion": {"const": "civic-seam-arena-004"}, "replaySchemaVersion": {"const": "runtime-kernel-001"}
+      "rulesetVersion": {"const": "ss-rules-015"}, "contentVersion": {"const": "civic-seam-content-010"}, "arenaVersion": {"const": "civic-seam-arena-005"}, "replaySchemaVersion": {"const": "runtime-kernel-001"}
     }},
     "seed": {"$ref": "#/$defs/uint64"},
     "outcome": {"enum": ["success", "failure", "invalid"]},

@@ -379,7 +379,7 @@ struct AwarenessTests {
         #expect(spec.ambushDamageMultiplier == 3)
         #expect(spec.unawareDriftPercent == 25)
         #expect(spec.unawareDriftStopUnits == 48)
-        #expect(spec.awareEncounters == ["M-C"])
+        #expect(spec.awareEncounters == ["M-C", "extraction"])
         #expect(spec.heatReinforcementsSpawnAware)
         #expect(!spec.surveillanceAlerts(.observed))
         #expect(spec.surveillanceAlerts(.tracked) && spec.surveillanceAlerts(.hunted) && spec.surveillanceAlerts(.lockdown))
@@ -387,7 +387,7 @@ struct AwarenessTests {
 
     @Test func awarenessBlockFailsClosed() throws {
         let bundled = try #require(
-            try JSONSerialization.jsonObject(with: BundledResource.data(name: "combat-content-009", subdirectory: "contracts"))
+            try JSONSerialization.jsonObject(with: BundledResource.data(name: "combat-content-010", subdirectory: "contracts"))
                 as? [String: Any]
         )
         func decodeError(_ key: String?, _ value: Any?) -> CombatContentError? {
