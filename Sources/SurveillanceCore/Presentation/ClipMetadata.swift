@@ -262,6 +262,15 @@ enum ClipCatalogLoader {
         else {
             throw ClipMetadataError.invalidJSON
         }
+        if frameIds.contains(where: { $0.isEmpty }) {
+            throw ClipMetadataError.invalidJSON
+        }
+        if marker != "none", EventType(rawValue: marker) == nil {
+            throw ClipMetadataError.invalidMarker(clipId)
+        }
+        if frameIds.contains(marker) {
+            throw ClipMetadataError.markerMatchesFrameId(clipId)
+        }
         let fps: Int?
         let authoredTiming: ClipTiming?
         if schema == "clip-metadata-002" {
@@ -278,15 +287,6 @@ enum ClipCatalogLoader {
             guard let value = intValue(raw["framesPerSecond"]), value > 0 else { throw ClipMetadataError.invalidJSON }
             fps = value
             authoredTiming = nil
-        }
-        if frameIds.contains(where: { $0.isEmpty }) {
-            throw ClipMetadataError.invalidJSON
-        }
-        if marker != "none", EventType(rawValue: marker) == nil {
-            throw ClipMetadataError.invalidMarker(clipId)
-        }
-        if frameIds.contains(marker) {
-            throw ClipMetadataError.markerMatchesFrameId(clipId)
         }
         return ClipRecord(
             clipId: clipId,

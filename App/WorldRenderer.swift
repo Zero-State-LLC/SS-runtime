@@ -1607,7 +1607,13 @@ final class WorldRenderer {
             let logicalSize = CGSize(width: abs(sprite.size.width / sprite.xScale),
                                      height: abs(sprite.size.height / sprite.yScale))
             guard let texture = sprite.texture,
-                  let entry = outlines.outline(for: texture, faction: faction, logicalSize: logicalSize, samplingScale: samplingScale)
+                  let entry = outlines.outline(
+                      for: texture,
+                      faction: faction,
+                      logicalSize: logicalSize,
+                      samplingScale: samplingScale,
+                      sourceImage: sprites.untrimmedSourceImage(for: texture)
+                  )
             else {
                 outline.isHidden = true
                 continue

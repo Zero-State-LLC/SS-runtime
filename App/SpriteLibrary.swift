@@ -137,6 +137,16 @@ final class SpriteLibrary {
         )
     }
 
+    /// Untrimmed source `CGImage` from `RuntimeAssetBundle` for legacy outline
+    /// generation when `SKTextureAtlas` subtextures trim transparent borders.
+    func untrimmedSourceImage(for texture: SKTexture) -> CGImage? {
+        guard let name = textures.first(where: { $0.value === texture })?.key,
+              let url = RuntimeAssetBundle.url(forFile: name),
+              let image = UIImage(contentsOfFile: url.path)
+        else { return nil }
+        return image.cgImage
+    }
+
     private func texture(named name: String) -> SKTexture? {
         if let cached = textures[name] { return cached }
         if let atlasTexture = AtlasCatalog.shared.texture(forDeliveredFile: name) {

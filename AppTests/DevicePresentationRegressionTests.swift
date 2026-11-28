@@ -37,6 +37,11 @@ struct DevicePresentationRegressionTests {
         }
         func expected(_ id: String) throws -> Data {
             let file = try #require(frames.deliveredPaths[id])
+            if let atlasTex = AtlasCatalog.shared.texture(forDeliveredFile: file) {
+                atlasTex.filteringMode = .linear
+                atlasTex.usesMipmaps = true
+                return try pixels(atlasTex)
+            }
             let url = try #require(RuntimeAssetBundle.url(forFile: file))
             let image = try #require(UIImage(contentsOfFile: url.path))
             return try pixels(SKTexture(image: image))

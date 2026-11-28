@@ -151,16 +151,16 @@ enum VisualLanguageLoader {
                 "groundTile": dTile
             ]
             guard let proj = root["projection"] as? [String: Any],
-                  let mode = proj["mode"] as? String, !mode.isEmpty,
+                  let mode = (proj["viewportScaleMode"] as? String) ?? (proj["mode"] as? String), !mode.isEmpty,
                   let rot = doubleValue(proj["groundRotationDegrees"]), rot == 45.0,
                   let yScale = doubleValue(proj["groundYScale"]), yScale == 0.5,
-                  let space = proj["cameraFacingSpace"] as? String, !space.isEmpty,
+                  let space = (proj["facingModel"] as? String) ?? (proj["cameraFacingSpace"] as? String), !space.isEmpty,
                   let read = root["readability"] as? [String: Any],
                   let outlineReadback = read["runtimeOutlineReadback"] as? Bool, outlineReadback == false,
-                  let pRing = read["playerGroundRingStyle"] as? String, !pRing.isEmpty,
-                  let eRing = read["enemyGroundRingStyle"] as? String, !eRing.isEmpty,
+                  let pRing = (read["playerSeparation"] as? String) ?? (read["playerGroundRingStyle"] as? String), !pRing.isEmpty,
+                  let eRing = (read["enemySeparation"] as? String) ?? (read["enemyGroundRingStyle"] as? String), !eRing.isEmpty,
                   let occAlpha = doubleValue(read["buildingOcclusionAlpha"]), occAlpha > 0 && occAlpha < 1,
-                  let border = read["cameraFieldBorderStyle"] as? String, !border.isEmpty
+                  let border = (read["cameraFieldContour"] as? String) ?? (read["cameraFieldBorderStyle"] as? String), !border.isEmpty
             else {
                 throw VisualLanguageError.invalidJSON
             }

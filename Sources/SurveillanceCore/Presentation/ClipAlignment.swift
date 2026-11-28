@@ -48,7 +48,8 @@ public enum ClipAlignment {
 
     /// Telegraph clips yield to the matching commit on the event tick (animation.md §2).
     public static func alignsCommit(current: ClipRecord, incoming: ClipRecord) -> Bool {
-        current.blendOrTransition == "telegraph"
+        (current.blendOrTransition == "telegraph"
+            || ClipCatalog.distinctEnemyAnticipateIds.contains(current.clipId))
             && incoming.blendOrTransition == "cutOnEvent"
             && current.actorRole == incoming.actorRole
             && incoming.eventType != nil
