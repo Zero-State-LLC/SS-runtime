@@ -1,3 +1,4 @@
+import CoreImage
 import SpriteKit
 import UIKit
 import XCTest
@@ -147,7 +148,7 @@ final class BenchmarkCaptureTests: XCTestCase {
     @MainActor
     private func captureProjectedLegalEncounter(scene: SKScene, view: SKView,
         snap: PresentationSnapshot, zoom: CGFloat, label: String, prefix: String = "BP010-legal", treatment: String = "control",
-        framing: String = "legacy", arena: CGRect? = nil, fixedSafeRegion: CGRect? = nil, repairDepthAndEdges: Bool = false) throws {
+        framing: String = "legacy", arena: CGRect? = nil, fixedSafeRegion: CGRect? = nil, repairDepthAndEdges: Bool = false, registerServiceBuilding: Bool = true, deriveSheets: Bool = false, geometryOverlay: Bool = false) throws {
         let camera = try XCTUnwrap(scene.camera)
         let originalCamera = camera.position
         var hudExclusions: [CGRect] = []
@@ -227,17 +228,21 @@ final class BenchmarkCaptureTests: XCTestCase {
             building.anchorPoint = originalBuilding.2; building.position = originalBuilding.3
             building.alpha = originalBuildingAlpha
         }
-        let sourceURL = try XCTUnwrap(Bundle(for: Self.self).url(
-            forResource: "service-building-v3-registered", withExtension: "png"))
-        let sourceImage = try XCTUnwrap(UIImage(contentsOfFile: sourceURL.path))
-        XCTAssertEqual(sourceImage.cgImage?.width, 1024)
-        XCTAssertEqual(sourceImage.cgImage?.height, 1024)
-        building.texture = SKTexture(image: sourceImage)
-        building.texture?.filteringMode = .linear
-        building.size = CGSize(width: 512, height: 512)
-        building.anchorPoint = CGPoint(x: 419.745 / 1024, y: 1 - 858.392 / 1024)
+        // The registered service building is a separate study. BP-001 compares
+        // projection on the art already in the scene, so that call leaves it.
         let front = CGPoint(x: box.center.x - box.halfSize.x, y: box.center.y - box.halfSize.y)
-        building.position = try XCTUnwrap(building.parent).convert(front, from: scene)
+        if registerServiceBuilding {
+            let sourceURL = try XCTUnwrap(Bundle(for: Self.self).url(
+                forResource: "service-building-v3-registered", withExtension: "png"))
+            let sourceImage = try XCTUnwrap(UIImage(contentsOfFile: sourceURL.path))
+            XCTAssertEqual(sourceImage.cgImage?.width, 1024)
+            XCTAssertEqual(sourceImage.cgImage?.height, 1024)
+            building.texture = SKTexture(image: sourceImage)
+            building.texture?.filteringMode = .linear
+            building.size = CGSize(width: 512, height: 512)
+            building.anchorPoint = CGPoint(x: 419.745 / 1024, y: 1 - 858.392 / 1024)
+            building.position = try XCTUnwrap(building.parent).convert(front, from: scene)
+        }
         let saved = try actors.map { ($0, try XCTUnwrap($0.parent), $0.position, $0.zPosition) }
         func project(_ point: CGPoint) -> CGPoint {
             let x = point.x - center.x, y = point.y - center.y, r = CGFloat(0.5).squareRoot()
@@ -251,6 +256,7 @@ final class BenchmarkCaptureTests: XCTestCase {
         }
         // Check the actual SpriteKit source-to-scene mapping against independent
         // authoritative corners. This proves placement, not visual contact quality.
+        if registerServiceBuilding {
         for (pixel, corner) in [
             (CGPoint(x: 148.216, y: 722.627), CGPoint(x: box.center.x - box.halfSize.x, y: box.center.y + box.halfSize.y)),
             (CGPoint(x: 419.745, y: 858.392), front),
@@ -261,6 +267,7 @@ final class BenchmarkCaptureTests: XCTestCase {
             let actual = building.convert(local, to: scene), expected = project(corner)
             XCTAssertEqual(actual.x, expected.x, accuracy: 0.002)
             XCTAssertEqual(actual.y, expected.y, accuracy: 0.002)
+        }
         }
         // BP-009 bounded comparison, not a production occlusion classifier.
         let player = try XCTUnwrap(actors.first { $0.name == "sprite-player" })
@@ -322,6 +329,18 @@ final class BenchmarkCaptureTests: XCTestCase {
         let offset: CGFloat = zoom == 1 || framing != "legacy" ? 0 : 1
         world.position = CGPoint(x: center.x - (center.x + 35 * offset) * zoom,
                                  y: center.y - (center.y + 25 * offset) * zoom)
+        // Actors live on `world`, above the ground chain, so a stroke parented under
+        // `translate` is covered by the sprites. Draw the same mapping in scene space.
+        // `project` matches the ground chain at zoom 1. The removal defer stays in
+        // this function scope; a defer inside the if would run before the snapshot.
+        var geometryNode: SKNode?
+        if geometryOverlay {
+            XCTAssertEqual(zoom, 1)
+            XCTAssertEqual(framing, "legacy")
+            geometryNode = projectedGeometryOverlay(solids: snap.solids, player: playerGround, project: project)
+            scene.addChild(geometryNode!)
+        }
+        defer { geometryNode?.removeFromParent() }
         defer {
             for node in ground { node.removeFromParent(); scene.addChild(node) }
             for (node, parent, position, z) in saved {
@@ -356,8 +375,13 @@ final class BenchmarkCaptureTests: XCTestCase {
         XCTAssertEqual(camera.xScale, 1)
         XCTAssertEqual(actors.count, saved.count)
         let texture = try XCTUnwrap(view.texture(from: scene, crop: crop))
-        let image = XCTAttachment(image: UIImage(cgImage: texture.cgImage()))
-        image.name = "\(prefix)-projected-\(Int(zoom*100))-\(label)"; image.lifetime = .keepAlways; add(image)
+        let pictured = UIImage(cgImage: texture.cgImage())
+        if deriveSheets {
+            attachDerivedSheets(of: pictured, name: "\(prefix)-projected-\(Int(zoom*100))-\(label)")
+        } else {
+            let image = XCTAttachment(image: pictured)
+            image.name = "\(prefix)-projected-\(Int(zoom*100))-\(label)"; image.lifetime = .keepAlways; add(image)
+        }
         let data = try JSONSerialization.data(withJSONObject: ["zoom": zoom, "actors": visibility,
             "projectiles": projectiles, "enemies": snap.enemies.count, "cameras": snap.cameras.count,
             "tick": snap.tick, "occlusionTreatment": treatment, "occlusionCandidate": occluded,
@@ -365,9 +389,119 @@ final class BenchmarkCaptureTests: XCTestCase {
             "depthAndEdgesRepaired": repairDepthAndEdges, "obscuringCameras": obscuringCameras,
             "exteriorCoverage": exteriorBounds.map { [$0.minX,$0.minY,$0.width,$0.height] } ?? [],
             "hudExclusions": hudExclusions.map { [$0.minX,$0.minY,$0.width,$0.height] },
-            "safeRegion": safeRegion.map { [$0.minX,$0.minY,$0.width,$0.height] } ?? []], options: [.sortedKeys, .prettyPrinted])
+            "safeRegion": safeRegion.map { [$0.minX,$0.minY,$0.width,$0.height] } ?? [],
+            "registerServiceBuilding": registerServiceBuilding], options: [.sortedKeys, .prettyPrinted])
         let record = XCTAttachment(data: data, uniformTypeIdentifier: "public.json")
         record.name = "\(prefix)-visibility-\(Int(zoom*100))-\(label)"; record.lifetime = .keepAlways; add(record)
+    }
+
+    /// Magenta solid footprints and a cyan player-body outline, already projected.
+    /// Each shape is centered on its own node so a far path is not culled.
+    @MainActor
+    private func projectedGeometryOverlay(solids: [AABB], player: CGPoint, project: (CGPoint) -> CGPoint) -> SKNode {
+        let overlay = SKNode()
+        overlay.name = "bp001-geometry"
+        overlay.zPosition = 50_000
+        func stroke(_ path: CGPath, at origin: CGPoint, color: SKColor) -> SKShapeNode {
+            let node = SKShapeNode(path: path)
+            node.position = origin
+            node.fillColor = .clear
+            node.strokeColor = color
+            node.lineWidth = 1.5
+            return node
+        }
+        for solid in solids {
+            let hx = CGFloat(solid.halfSize.x), hy = CGFloat(solid.halfSize.y)
+            let cx = CGFloat(solid.center.x), cy = CGFloat(solid.center.y)
+            let corners = [
+                project(CGPoint(x: cx - hx, y: cy - hy)),
+                project(CGPoint(x: cx + hx, y: cy - hy)),
+                project(CGPoint(x: cx + hx, y: cy + hy)),
+                project(CGPoint(x: cx - hx, y: cy + hy))
+            ]
+            let origin = corners.reduce(CGPoint.zero) { CGPoint(x: $0.x + $1.x, y: $0.y + $1.y) }
+            let center = CGPoint(x: origin.x / 4, y: origin.y / 4)
+            let path = CGMutablePath()
+            path.move(to: CGPoint(x: corners[0].x - center.x, y: corners[0].y - center.y))
+            for corner in corners.dropFirst() {
+                path.addLine(to: CGPoint(x: corner.x - center.x, y: corner.y - center.y))
+            }
+            path.closeSubpath()
+            overlay.addChild(stroke(path, at: center, color: .magenta))
+        }
+        let radius = CGFloat(PlayerBody.radiusUnits)
+        let origin = project(player)
+        let path = CGMutablePath()
+        let steps = 48
+        for step in 0...steps {
+            let angle = CGFloat(step) / CGFloat(steps) * 2 * .pi
+            let world = CGPoint(x: player.x + cos(angle) * radius, y: player.y + sin(angle) * radius)
+            let screen = project(world)
+            let local = CGPoint(x: screen.x - origin.x, y: screen.y - origin.y)
+            if step == 0 { path.move(to: local) } else { path.addLine(to: local) }
+        }
+        path.closeSubpath()
+        overlay.addChild(stroke(path, at: origin, color: .cyan))
+        return overlay
+    }
+
+    /// Magenta solid rectangles and a cyan player-body circle, in world space.
+    /// A ground transform parents this node with the ground, so the strokes follow the mapping.
+    @MainActor
+    private func authoritativeGeometryOverlay(solids: [AABB], player: CGPoint) -> SKNode {
+        let overlay = SKNode()
+        overlay.name = "bp001-geometry"
+        overlay.zPosition = 50_000
+        for solid in solids {
+            let boundary = SKShapeNode(rectOf: CGSize(
+                width: CGFloat(solid.halfSize.x) * 2, height: CGFloat(solid.halfSize.y) * 2))
+            boundary.position = CGPoint(x: CGFloat(solid.center.x), y: CGFloat(solid.center.y))
+            boundary.fillColor = .clear
+            boundary.strokeColor = .magenta
+            boundary.lineWidth = 1
+            overlay.addChild(boundary)
+        }
+        let body = SKShapeNode(circleOfRadius: CGFloat(PlayerBody.radiusUnits))
+        body.position = player
+        body.fillColor = .clear
+        body.strokeColor = .cyan
+        body.lineWidth = 1
+        overlay.addChild(body)
+        return overlay
+    }
+
+    /// Native plate plus a half-size sheet and a saturation-zero sheet of that same image.
+    @MainActor
+    private func attachDerivedSheets(of image: UIImage, name: String) {
+        let native = XCTAttachment(image: image)
+        native.name = name
+        native.lifetime = .keepAlways
+        add(native)
+        let halfSize = CGSize(width: image.size.width / 2, height: image.size.height / 2)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let half = UIGraphicsImageRenderer(size: halfSize, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: halfSize))
+        }
+        let halfSheet = XCTAttachment(image: half)
+        halfSheet.name = "\(name)-half"
+        halfSheet.lifetime = .keepAlways
+        add(halfSheet)
+        let graySheet = XCTAttachment(image: grayscale(image))
+        graySheet.name = "\(name)-gray"
+        graySheet.lifetime = .keepAlways
+        add(graySheet)
+    }
+
+    @MainActor
+    private func grayscale(_ image: UIImage) -> UIImage {
+        guard let input = CIImage(image: image), let filter = CIFilter(name: "CIColorControls") else { return image }
+        filter.setValue(input, forKey: kCIInputImageKey)
+        filter.setValue(0, forKey: kCIInputSaturationKey)
+        guard let output = filter.outputImage,
+              let cg = CIContext(options: nil).createCGImage(output, from: output.extent) else { return image }
+        return UIImage(cgImage: cg)
     }
 
     @MainActor
@@ -700,6 +834,23 @@ final class BenchmarkCaptureTests: XCTestCase {
                 let attachment = XCTAttachment(image: UIImage(cgImage: texture.cgImage()))
                 attachment.name = "BP010-field-encounter-\(style.rawValue)-reduced-\(reduced)"
                 attachment.lifetime = .keepAlways; add(attachment)
+                if style == .paired && !reduced {
+                    attachDerivedSheets(of: UIImage(cgImage: texture.cgImage()), name: "BP001-encounter-current")
+                    try captureProjectedLegalEncounter(scene: scene, view: view, snap: snap,
+                        zoom: 1, label: "same-art", prefix: "BP001-encounter",
+                        registerServiceBuilding: false, deriveSheets: true)
+                    XCTAssertEqual(session.simulation.state.digest(), digest)
+                    let playerPoint = scene.convert(player.position, from: try XCTUnwrap(player.parent))
+                    let geometry = authoritativeGeometryOverlay(solids: snap.solids, player: playerPoint)
+                    scene.addChild(geometry)
+                    let over = try XCTUnwrap(view.texture(from: scene, crop: crop))
+                    geometry.removeFromParent()
+                    attachDerivedSheets(of: UIImage(cgImage: over.cgImage()), name: "BP001-encounter-current-geometry")
+                    try captureProjectedLegalEncounter(scene: scene, view: view, snap: snap,
+                        zoom: 1, label: "same-art-geometry", prefix: "BP001-encounter",
+                        registerServiceBuilding: false, deriveSheets: true, geometryOverlay: true)
+                    XCTAssertEqual(session.simulation.state.digest(), digest)
+                }
                 if style == .paired {
                     for zoom: CGFloat in [1, 1.25] {
                         try captureProjectedLegalEncounter(scene: scene, view: view, snap: snap,
@@ -871,17 +1022,40 @@ final class BenchmarkCaptureTests: XCTestCase {
     /// Restores the tree after capture so repeated state samples cannot accumulate transforms.
     @MainActor
     private func projectedSharedCameraScene(scene: GameScene, view: SKView, center: CGPoint,
-                                             crop: CGRect, cameraID: UInt64, box: AABB, magnification: CGFloat = 1) throws -> UIImage {
+                                             crop: CGRect, cameraID: UInt64, box: AABB, magnification: CGFloat = 1, projectGround: Bool = true, geometryOverlay: Bool = false) throws -> UIImage {
         let camera = try XCTUnwrap(scene.camera)
         let names = ["sprite-player", "sprite-camera-\(cameraID)", "benchmark-building",
                      "benchmark-prop-0", "benchmark-prop-1"]
         let billboards = try names.map { try XCTUnwrap(scene.childNode(withName: "//" + $0)) }
         let building = try XCTUnwrap(billboards[2] as? SKSpriteNode)
         XCTAssertEqual(box.halfSize, VecI(x: 64, y: 64))
+        let savedBuilding = (building.size, building.anchorPoint, building.position)
         let canvas = CGFloat(1254) * (CGFloat(128) * CGFloat(2).squareRoot() / 934)
         building.size = CGSize(width: canvas, height: canvas)
         building.anchorPoint = CGPoint(x: CGFloat(653) / 1254, y: 1 - CGFloat(1152) / 1254)
         building.position = CGPoint(x: box.minX, y: box.minY)
+        // Issue #128: the registered comparison is a square of the 1254 source,
+        // anchored at (653, 1152). The 190×217 control is restored after capture.
+        XCTAssertEqual(building.size.width, building.size.height)
+        XCTAssertEqual(building.anchorPoint.x, CGFloat(653) / 1254, accuracy: 0.000_000_1)
+        XCTAssertEqual(building.anchorPoint.y, 1 - CGFloat(1152) / 1254, accuracy: 0.000_000_1)
+        var geometryNode: SKNode?
+        if geometryOverlay {
+            let playerPoint = scene.convert(billboards[0].position, from: try XCTUnwrap(billboards[0].parent))
+            geometryNode = authoritativeGeometryOverlay(solids: [box], player: playerPoint)
+            scene.addChild(geometryNode!)
+        }
+        defer { geometryNode?.removeFromParent() }
+        // Same uniform building, shipping ground mapping. The projecting call
+        // below is the midpoint. Restoring here keeps that call independent.
+        if !projectGround {
+            XCTAssertEqual(building.size.width, building.size.height)
+            let rendered = try XCTUnwrap(view.texture(from: scene, crop: crop))
+            building.size = savedBuilding.0
+            building.anchorPoint = savedBuilding.1
+            building.position = savedBuilding.2
+            return UIImage(cgImage: rendered.cgImage())
+        }
         let originals = try billboards.map { node in
             (node, try XCTUnwrap(node.parent), node.position, node.zPosition)
         }
@@ -1045,6 +1219,11 @@ final class BenchmarkCaptureTests: XCTestCase {
             snap.cameras[0].fieldVisible = integrity > 0
             scene.renderBenchmark(snapshot: snap, art: art, center: center)
             XCTAssertNil(scene.childNode(withName: "//benchmark-ground-line-0"))
+            let controlBuilding = try XCTUnwrap(scene.childNode(withName: "//benchmark-building") as? SKSpriteNode)
+            XCTAssertEqual(controlBuilding.size.width, 190, accuracy: 0.001)
+            XCTAssertEqual(controlBuilding.size.height, 217, accuracy: 0.001)
+            XCTAssertEqual(controlBuilding.anchorPoint.x, 0.5, accuracy: 0.001)
+            XCTAssertEqual(controlBuilding.anchorPoint.y, 0, accuracy: 0.001)
             let sprite = try XCTUnwrap(scene.childNode(withName: "//sprite-camera-\(snap.cameras[0].id.raw)") as? SKSpriteNode)
             XCTAssertTrue(sprite.texture === candidates[clips[integrity]!]!.last)
             XCTAssertFalse(sprite.hasActions())
@@ -1072,12 +1251,36 @@ final class BenchmarkCaptureTests: XCTestCase {
                 XCTAssertEqual(tile.texture?.size(), tile.size, "128px/128-unit source density must survive edge cropping")
             }
             XCTAssertEqual(patchCount, 11 * 12)
+            if style == .paired && integrity == 3 {
+                let current = try projectedSharedCameraScene(scene: scene, view: view, center: center,
+                    crop: crop, cameraID: snap.cameras[0].id.raw, box: box, projectGround: false)
+                XCTAssertEqual(scene.session.simulation.state.digest(), digest)
+                attachDerivedSheets(of: current, name: "BP001-quiet-street-current")
+            }
             let street = try projectedSharedCameraScene(scene: scene, view: view, center: center,
                 crop: crop, cameraID: snap.cameras[0].id.raw, box: box)
             XCTAssertEqual(scene.session.simulation.state.digest(), digest)
             let furnished = XCTAttachment(image: street)
             furnished.name = "BP004-street-shared-scene-\(style.rawValue)-integrity-\(integrity)"
             furnished.lifetime = .keepAlways; add(furnished)
+            if style == .paired && integrity == 3 {
+                attachDerivedSheets(of: street, name: "BP001-quiet-street-midpoint")
+                let currentGeometry = try projectedSharedCameraScene(scene: scene, view: view, center: center,
+                    crop: crop, cameraID: snap.cameras[0].id.raw, box: box, projectGround: false, geometryOverlay: true)
+                attachDerivedSheets(of: currentGeometry, name: "BP001-quiet-street-current-geometry")
+                let midpointGeometry = try projectedSharedCameraScene(scene: scene, view: view, center: center,
+                    crop: crop, cameraID: snap.cameras[0].id.raw, box: box, geometryOverlay: true)
+                attachDerivedSheets(of: midpointGeometry, name: "BP001-quiet-street-midpoint-geometry")
+                XCTAssertEqual(scene.session.simulation.state.digest(), digest)
+                let note = XCTAttachment(string: """
+                BP-001 same-art pair. Viewport 704x326 points. Read pixels from the image.
+                Current is the shipping ground mapping. Midpoint is the existing 45-degree
+                rotation and half height. Both use the uniform constrained building on the
+                street fixture. The encounter pair uses the production art of one snapshot.
+                The projection choice is not recorded.
+                """)
+                note.name = "BP001-same-art-record"; note.lifetime = .keepAlways; add(note)
+            }
             // Revised source composition only. Keep the old neutral control above.
             if style == .paired && integrity == 3 {
                 for frame in [0, 4, 8, 12] {
@@ -1568,6 +1771,189 @@ final class BenchmarkCaptureTests: XCTestCase {
         record.name = "BP001-revised-composition-record"
         record.lifetime = .keepAlways
         add(record)
+    }
+
+    /// Shipping plates for issue #117 rows 2 and 4. The daily seed is the one
+    /// `DeviceSittingQA` already runs. No midpoint plate and no combat change.
+    @MainActor
+    func testCaptureShippingWalkAndDamagePlates() throws {
+        let daily = try DailyRun(day: DailyRun.Day(year: 2026, month: 11, day: 2))
+        var sim = try Simulation.make(seed: daily.seed)
+        var pilot = ProbePilot(profile: .competent, arena: sim.state.arena)
+        let solidIDs = ["solid-01-residential-west", "solid-13-phoenix-west"]
+        var commands: [PlayerCommand] = []
+        var closest: [String: (dist: Int, tick: UInt64, x: Int, y: Int)] = [:]
+        var hits: [String: (kind: String, owner: String, source: String, ownerID: String, tick: UInt64, x: Int, y: Int)] = [:]
+        while !sim.isTerminal, sim.state.tick < 17_500 {
+            let snap = PresentationSnapshot(sim.state)
+            let tick = sim.state.tick + 1
+            let command: PlayerCommand
+            if sim.state.upgrade.pending {
+                command = PlayerCommand(
+                    tick: tick, moveX: 0, moveY: 0, dodgePressed: false,
+                    upgradeChoiceIndex: UpgradeID.ricochetPulse.selectionIndex)
+            } else {
+                let steer = pilot.command(snap)
+                if pilot.stalled { break }
+                command = PlayerCommand(
+                    tick: tick, moveX: steer.moveX, moveY: steer.moveY, dodgePressed: steer.dodge)
+            }
+            commands.append(command)
+            let result = sim.step(command: command)
+            let px = sim.state.player.position.x.unitsTruncated
+            let py = sim.state.player.position.y.unitsTruncated
+            for id in solidIDs {
+                guard let index = snap.solidIds.firstIndex(of: id) else { continue }
+                let box = snap.solids[index]
+                let dx = max(box.minX - px, 0, px - box.maxX)
+                let dy = max(box.minY - py, 0, py - box.maxY)
+                let dist = Int(hypot(Double(dx), Double(dy)).rounded())
+                if closest[id] == nil || dist < closest[id]!.dist {
+                    closest[id] = (dist, sim.state.tick, px, py)
+                }
+            }
+            for event in result.events where event.type == .playerDamaged {
+                guard case .string(let kind)? = event.payload["damageKind"] else { continue }
+                let owner = damageOwner(event, sim: sim)
+                let key: String
+                if kind == "contact" { key = "contact" }
+                else if kind == "projectile", owner == "sutroSignalWitch" { key = "witch-shot" }
+                else if kind == "mine", owner == "victorianVendor" { key = "vendor-mine" }
+                else { continue }
+                if hits[key] != nil { continue }
+                hits[key] = (
+                    kind, owner,
+                    payloadString(event, "sourceEntityId"),
+                    payloadString(event, "ownerEntityId"),
+                    event.tick, px, py)
+            }
+            let walksFound = solidIDs.allSatisfy { (closest[$0]?.dist ?? 999) <= 30 }
+            if walksFound, hits["contact"] != nil, hits["witch-shot"] != nil, hits["vendor-mine"] != nil,
+               sim.state.tick >= 16_700 {
+                break
+            }
+        }
+        var plates: [(tick: UInt64, name: String, note: String)] = []
+        for id in solidIDs {
+            let sample = try XCTUnwrap(closest[id], "\(id) was not on the route")
+            XCTAssertLessThanOrEqual(sample.dist, 48, "\(id) walk")
+            plates.append((sample.tick, "BP117-walk-\(id)", """
+                Shipping mapping. Viewport 704x326. HUD on. Magenta stroke is the blocking rect.
+                No midpoint plate. Seed \(daily.seed), Ricochet Pulse, competent pilot.
+                solid \(id) tick \(sample.tick) distance \(sample.dist) player \(sample.x),\(sample.y)
+                Does not close #117 row 2.
+                """))
+        }
+        for key in ["contact", "witch-shot", "vendor-mine"] {
+            guard let hit = hits[key] else {
+                let missing = XCTAttachment(string: "\(key) did not appear on seed \(daily.seed)")
+                missing.name = "BP117-damage-\(key)-not-seen"
+                missing.lifetime = .keepAlways
+                add(missing)
+                continue
+            }
+            plates.append((hit.tick, "BP117-damage-\(key)", """
+                Shipping mapping plus the geometry overlay. No midpoint plate.
+                Seed \(daily.seed), Ricochet Pulse, competent pilot.
+                tick \(hit.tick) damageKind \(hit.kind) sourceEntityId \(hit.source) ownerEntityId \(hit.ownerID) owner \(hit.owner)
+                player \(hit.x),\(hit.y)
+                The hurt reaction and the player-hit arc come from this tick's events.
+                The bolt and the mine are already retired in authoritative state.
+                """))
+        }
+        XCTAssertNotNil(hits["contact"])
+        XCTAssertNotNil(hits["witch-shot"])
+        XCTAssertNotNil(hits["vendor-mine"])
+        try captureShippingPlates(seed: daily.seed, commands: commands, plates: plates)
+    }
+
+    @MainActor
+    private func captureShippingPlates(seed: UInt64, commands: [PlayerCommand],
+                                       plates: [(tick: UInt64, name: String, note: String)]) throws {
+        let pending = plates.sorted { $0.tick < $1.tick }
+        let session = GameSession(simulation: try Simulation.make(seed: seed))
+        session.audioSettings = .init(effectsEnabled: false, hapticsEnabled: false, musicEnabled: false)
+        var index = 0
+        for command in commands {
+            session.moveX = command.moveX
+            session.moveY = command.moveY
+            session.dodgePressed = command.dodgePressed
+            session.pendingUpgradeChoice = command.upgradeChoiceIndex
+            session.step()
+            XCTAssertEqual(session.simulation.state.tick, command.tick)
+            while index < pending.count, session.simulation.state.tick == pending[index].tick {
+                let plate = pending[index]
+                try captureShippingPlate(
+                    session: session, name: plate.name, note: plate.note,
+                    expectHit: plate.name.hasPrefix("BP117-damage-"))
+                index += 1
+            }
+            if index == pending.count { break }
+        }
+        XCTAssertEqual(index, pending.count)
+    }
+
+    @MainActor
+    private func captureShippingPlate(session: GameSession, name: String, note: String,
+                                      expectHit: Bool) throws {
+        let digest = session.simulation.state.digest()
+        var observed = note
+        if expectHit {
+            XCTAssertTrue(session.lastEvents.contains { $0.type == .playerDamaged }, name)
+            let reaction = session.snapshot.playerReactionClipId ?? "none"
+            let base = session.snapshot.playerClipId ?? "none"
+            observed += "\nplayerClip \(base) hurtReaction \(reaction)\n"
+        }
+        let view = SKView(frame: CGRect(x: 0, y: 0, width: 704, height: 326))
+        view.isPaused = true
+        let scene = GameScene(size: view.bounds.size, session: session)
+        view.presentScene(scene)
+        defer { view.presentScene(nil) }
+        scene.skipIntroIfRunning()
+        scene.ingestBenchmarkEvents()
+        let snap = session.snapshot
+        let geometry = authoritativeGeometryOverlay(
+            solids: snap.solids,
+            player: CGPoint(x: CGFloat(snap.player.x), y: CGFloat(snap.player.y)))
+        scene.addChild(geometry)
+        defer { geometry.removeFromParent() }
+        scene.redrawBenchmarkPresentation()
+        if expectHit {
+            let arc = scene.childNode(withName: "//damage-impact-direction")
+                ?? scene.childNode(withName: "//damage-impact-ring")
+            XCTAssertNotNil(arc, name)
+        }
+        let camera = try XCTUnwrap(scene.camera)
+        let lower = scene.convert(CGPoint(x: -352, y: -163), from: camera)
+        let upper = scene.convert(CGPoint(x: 352, y: 163), from: camera)
+        let crop = CGRect(x: lower.x, y: lower.y, width: upper.x - lower.x, height: upper.y - lower.y)
+        let texture = try XCTUnwrap(view.texture(from: scene, crop: crop))
+        let image = UIImage(cgImage: texture.cgImage())
+        attachDerivedSheets(of: image, name: name)
+        XCTAssertEqual(session.simulation.state.digest(), digest, name)
+        XCTAssertGreaterThan(image.size.width, 0)
+        let record = XCTAttachment(string: observed)
+        record.name = "\(name)-record"
+        record.lifetime = .keepAlways
+        add(record)
+    }
+
+    private func damageOwner(_ event: AuthoritativeEvent, sim: Simulation) -> String {
+        if case .string(let ownerID)? = event.payload["ownerEntityId"],
+           let raw = UInt64(ownerID),
+           let owner = sim.state.enemies.first(where: { $0.id.raw == raw }) {
+            return owner.archetype.rawValue
+        }
+        if let id = event.secondaryEntityId,
+           let enemy = sim.state.enemies.first(where: { $0.id == id }) {
+            return enemy.archetype.rawValue
+        }
+        return "unknown"
+    }
+
+    private func payloadString(_ event: AuthoritativeEvent, _ key: String) -> String {
+        if case .string(let value)? = event.payload[key] { return value }
+        return ""
     }
 #endif
 
