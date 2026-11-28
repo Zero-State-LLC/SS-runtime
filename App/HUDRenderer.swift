@@ -158,13 +158,15 @@ final class HUDRenderer {
     }
 
     private func drawIntegrity(_ snap: PresentationSnapshot, _ projector: HUDProjector) {
+        let ratio = CGFloat(snap.playerIntegrity) / CGFloat(max(1, snap.playerMaxIntegrity))
+        let isCritical = snap.playerIntegrity * 4 <= snap.playerMaxIntegrity
         _ = meter(
             key: "integrity",
             element: .playerIntegrity,
             projector: projector,
-            ratio: CGFloat(snap.playerIntegrity) / CGFloat(max(1, snap.playerMaxIntegrity)),
+            ratio: ratio,
             // Critical at a quarter of full (25 of 100 before D-092).
-            fillColour: snap.playerIntegrity * 4 <= snap.playerMaxIntegrity ? HUDPalette.critical : HUDPalette.integrity,
+            fillColour: isCritical ? HUDPalette.critical : HUDPalette.integrity,
             assetId: RuntimeAssetRegistry.HUD.integrityFrame
         )
         label(
@@ -175,7 +177,7 @@ final class HUDRenderer {
                 y: projector.sceneCentre(of: rect(.playerIntegrity, projector)).y
             ),
             size: 9,
-            colour: HUDPalette.text
+            colour: (!isCritical && ratio > 0.55) ? HUDPalette.darkText : HUDPalette.text
         )
     }
 
@@ -979,6 +981,7 @@ final class HUDRenderer {
 
 enum HUDPalette {
     static let text = SKColor(white: 0.95, alpha: 1)
+    static let darkText = SKColor(white: 0.08, alpha: 1)
     static let dim = SKColor(white: 0.68, alpha: 1)
     static let frame = SKColor(white: 0.80, alpha: 0.75)
     static let panel = SKColor(white: 0.16, alpha: 0.92)

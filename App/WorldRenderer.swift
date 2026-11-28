@@ -722,8 +722,10 @@ final class WorldRenderer {
             if let id, let texture = environment.solidTexture(solidId: id) {
                 let reg = arenaPresentation?.solidsById[id]
                 let matches25DCatalog = reg.map {
-                    Int(texture.size().width.rounded()) == $0.deliveryDimensions.width
-                        && Int(texture.size().height.rounded()) == $0.deliveryDimensions.height
+                    let w = Int(texture.size().width.rounded())
+                    let h = Int(texture.size().height.rounded())
+                    return (w == $0.deliveryDimensions.width && h == $0.deliveryDimensions.height)
+                        || (w == $0.logicalCanvasUnits.width && h == $0.logicalCanvasUnits.height)
                 } ?? false
                 let node: SKSpriteNode
                 if is25DProjected, let reg, matches25DCatalog {
