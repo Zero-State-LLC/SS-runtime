@@ -109,4 +109,24 @@ struct ReceiptArchiveCompatibilityTests {
         }
         #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).count == 50)
     }
+
+    @Test func sameTimestampReceiptsFormatUTCAndTieBreakByCanonicalUTF8Filename() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+        let fixedDate = Date(timeIntervalSince1970: 1_795_910_405) // 2026-11-29T00:00:05Z
+        let r1 = RunReceipt(try Simulation.make(seed: 1).state)
+        #expect(ReceiptArchive.filename(for: r1, at: fixedDate).hasPrefix("run-20261129T000005Z-"))
+
+        let names = ["run-same-z.json", "run-same-B.json", "run-same-a.json"]
+        for name in names {
+            let url = directory.appendingPathComponent(name)
+            try Data("{\"schemaVersion\":\"run-receipt-002\"}".utf8).write(to: url)
+            try FileManager.default.setAttributes([.creationDate: fixedDate], ofItemAtPath: url.path)
+        }
+        let listed = try ReceiptArchive(directory: directory, clock: { fixedDate }).listEntries().map(\.filename)
+        // UTF-8 byte order places uppercase 'B' (0x42) before lowercase 'a' (0x61) and 'z' (0x7A).
+        #expect(listed == ["run-same-B.json", "run-same-a.json", "run-same-z.json"])
+    }
 }

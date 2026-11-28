@@ -66,155 +66,23 @@ final class WorldRenderer {
     private let visualLanguage = try? VisualLanguage.bundled()
     private var buildingSprites: [String: (sprite: SKSpriteNode, box: AABB, heightUnits: Int)] = [:]
 #if DEBUG || SS_RENDERER_TEST_SUPPORT
-    private var reviewArt: BenchmarkReviewArt?
-    private var benchmarkCompleteCamera = false
+    var reviewArt: BenchmarkReviewArt?
+    var benchmarkCompleteCamera = false
     // BP-007/008 candidate registration is installed before contrast resources.
     var benchmarkPlayerRegistration: (size: CGSize, anchor: CGPoint)?
     // Isolated BP-008 comparison; retain production shadow placement by default.
     var benchmarkPlayerShadowAtGroundRoot = false
-    struct BenchmarkPlayerSettleSequence {
-        let direction: String
-        let frames: [SKTexture]
-        let timing: ClipTiming
-    }
     var benchmarkPlayerSettleSequences: [ObjectIdentifier: BenchmarkPlayerSettleSequence] = [:]
     var benchmarkPlayerPresentationTime: TimeInterval?
-    private var benchmarkPlayerSettle: (sequence: BenchmarkPlayerSettleSequence, startTick: UInt64,
+    var benchmarkPlayerSettle: (sequence: BenchmarkPlayerSettleSequence, startTick: UInt64,
         startTime: TimeInterval?, lastTime: TimeInterval?)?
     var benchmarkPlayerSettleFrame: Int?
-
-    private func applyBenchmarkPlayerSettle(_ snap: PresentationSnapshot, reducedMotion: Bool,
-        drawn: Bool, previousClip: String?, previousTexture: SKTexture?) {
-        guard let sprite = nodes[.actors]?["sprite-player"] as? SKSpriteNode else {
-            benchmarkPlayerSettle = nil; benchmarkPlayerSettleFrame = nil; return
-        }
-        let wasSettling = benchmarkPlayerSettle != nil
-        guard drawn, snap.playerClipId == "player_idle", snap.playerReactionClipId == nil,
-              !reducedMotion, reviewArt?.playerPresentation != .staticComposition else {
-            benchmarkPlayerSettle = nil; benchmarkPlayerSettleFrame = nil
-            // The idle token may be unchanged when Reduced Motion is enabled.
-            // Restore its backed pose rather than leaving a partial settle behind.
-            if wasSettling, reviewArt?.playerPresentation != .staticComposition,
-               activeClips["player"] == "player_idle|\(snap.playerDirection)" {
-                sprite.removeAllActions()
-                sprite.texture = sprites.firstTexture(clipId: "player_idle", direction: snap.playerDirection)
-            }
-            return
-        }
-        if previousClip == "player_move|\(snap.playerDirection)", let previousTexture,
-           let sequence = benchmarkPlayerSettleSequences[ObjectIdentifier(previousTexture)],
-           sequence.direction == snap.playerDirection, sequence.frames.count > 1,
-           sequence.timing.frameUnits.count == sequence.frames.count,
-           sequence.frames.first === previousTexture {
-            benchmarkPlayerSettle = (sequence, snap.tick,
-                benchmarkPlayerPresentationTime, benchmarkPlayerPresentationTime)
-        }
-        guard let settle = benchmarkPlayerSettle else { benchmarkPlayerSettleFrame = nil; return }
-        let clockValid: Bool
-        if let start = settle.startTime, let now = benchmarkPlayerPresentationTime {
-            clockValid = start.isFinite && now.isFinite && now >= (settle.lastTime ?? start)
-        } else {
-            clockValid = settle.startTime == nil && benchmarkPlayerPresentationTime == nil
-        }
-        guard snap.tick >= settle.startTick, settle.sequence.direction == snap.playerDirection, clockValid else {
-            benchmarkPlayerSettle = nil; benchmarkPlayerSettleFrame = nil
-            // A rewound snapshot can retain the idle token. Drop the stale pose too.
-            sprite.removeAllActions()
-            sprite.texture = sprites.firstTexture(clipId: "player_idle", direction: snap.playerDirection)
-            return
-        }
-        let frame: Int
-        if let start = settle.startTime, let now = benchmarkPlayerPresentationTime {
-            let elapsedUnits = (now - start) * Double(settle.sequence.timing.unitsPerSecond)
-            var boundary = 0.0
-            var selected = 0
-            for index in 1..<settle.sequence.frames.count {
-                boundary += Double(settle.sequence.timing.frameUnits[index - 1])
-                if elapsedUnits >= boundary { selected = index } else { break }
-            }
-            frame = selected
-            benchmarkPlayerSettle?.lastTime = now
-        } else {
-            frame = settle.sequence.timing.frameIndex(atTickOffset: snap.tick - settle.startTick)
-        }
-        sprite.removeAllActions()
-        sprite.texture = settle.sequence.frames[frame]
-        benchmarkPlayerSettleFrame = frame
-        if frame == settle.sequence.frames.count - 1 { benchmarkPlayerSettle = nil }
-    }
-
-    var benchmarkOutlineMetrics: OutlineTextures.Metrics { outlines.metrics }
-    var benchmarkOutlineBytes: Int { outlines.retainedMaskBytes }
-    func resetBenchmarkOutlineMetrics() { outlines.resetMetrics() }
-    func prepareBenchmarkPlayerOutline(texture: SKTexture, image: CGImage, size: CGSize) -> SKTexture? {
-        outlines.outline(for: texture, faction: .player, logicalSize: size, sourceImage: image)?.texture
-    }
-    enum BenchmarkFieldContrast: String, CaseIterable {
-        case control, dark, paired
-    }
     var benchmarkFieldContrast: BenchmarkFieldContrast = .control
-
-    private func applyBenchmarkFieldContrast(_ shape: SKShapeNode) {
-        let childName = "benchmark-field-inner"
-        guard benchmarkFieldContrast != .control else {
-            shape.strokeColor = .clear
-            shape.childNode(withName: childName)?.removeFromParent()
-            return
-        }
-        // Authored comparison widths in logical world units, not field expansion.
-        shape.strokeColor = SKColor(white: 0.08, alpha: 1)
-        shape.lineWidth = benchmarkFieldContrast == .paired ? 3 : 1.5
-        guard benchmarkFieldContrast == .paired else {
-            shape.childNode(withName: childName)?.removeFromParent()
-            return
-        }
-        let inner: SKShapeNode
-        if let existing = shape.childNode(withName: childName) as? SKShapeNode { inner = existing }
-        else {
-            inner = SKShapeNode(); inner.name = childName
-            inner.fillColor = .clear; inner.strokeColor = SKColor(white: 0.95, alpha: 1)
-            inner.lineWidth = 1; inner.zPosition = 0.1
-            shape.addChild(inner)
-        }
-        inner.path = shape.path
-    }
-
-    struct PlayerPlaybackObservation {
-        let deliveredPath: String?
-        let clipToken: String?
-        let position: CGPoint
-        let size: CGSize
-        let anchor: CGPoint
-    }
-
-    /// Call after SpriteKit evaluates actions. Nil paths explicitly identify
-    /// textures outside the admitted library, including static review art.
-    func observePlayerPlayback() -> PlayerPlaybackObservation? {
-        guard let sprite = root.childNode(withName: "//sprite-player") as? SKSpriteNode,
-              let texture = sprite.texture else { return nil }
-        return PlayerPlaybackObservation(deliveredPath: sprites.deliveredPath(for: texture),
-            clipToken: activeClips["player"], position: sprite.position,
-            size: sprite.size, anchor: sprite.anchorPoint)
-    }
-
-    /// Shares the shipping integrity/action policy, unlike the static art fixture.
-    @discardableResult
-    func installBenchmarkCameraFrames(_ frames: [String: [SKTexture]]) -> Bool {
-        guard sprites.installBenchmarkCameraFrames(frames) else { return false }
-        reset()
-        benchmarkCompleteCamera = true
-        return true
-    }
-
-    func installBenchmarkArt(_ art: BenchmarkReviewArt) {
-        reset()
-        reviewArt = art
-    }
 #endif
 
     /// Admitted clip frames. Empty until assets are admitted, in which case
     /// every actor keeps its authored blockout.
-    private let sprites: SpriteLibrary
+    let sprites: SpriteLibrary
     private let environment = EnvironmentTextures()
     /// The arena does not move, so the ground is tiled once.
     private var groundBuilt = false
@@ -222,7 +90,7 @@ final class WorldRenderer {
     var fogBuilt = false
     /// Clip currently playing per actor key, so an animation is not restarted
     /// on every frame.
-    private var activeClips: [String: String] = [:]
+    var activeClips: [String: String] = [:]
     private var cameraPaths: [String: (CameraFieldGeometry.Key, CGPath)] = [:]
     private var patrolConePaths: [EntityID: (outline: [VecI], fill: CGPath, dashed: CGPath)] = [:]
     private struct TelegraphPathKey: Equatable {
@@ -236,7 +104,7 @@ final class WorldRenderer {
     private var layers: [Layer: SKNode] = [:]
     /// Live nodes by layer and stable key, so a key that disappears from the
     /// snapshot has its node removed rather than left on screen.
-    private var nodes: [Layer: [String: SKNode]] = [:]
+    var nodes: [Layer: [String: SKNode]] = [:]
     private var seen: [Layer: Set<String>] = [:]
     /// Static solids are rebuilt only when the live solid set actually changes
     /// (a gate opening or closing), not every tick.
@@ -246,7 +114,7 @@ final class WorldRenderer {
     /// D-099 daily fog density (`run-shell.md` § 10.3): 0.8, 1.0, or 1.2.
     var fogDensity: CGFloat = 1
     /// D-094 outline textures, generated once per source frame.
-    private let outlines = OutlineTextures()
+    let outlines = OutlineTextures()
     /// D-094 soft ground shadow, generated once and shared by every actor.
     private lazy var shadowTexture = Self.makeShadowTexture()
 
