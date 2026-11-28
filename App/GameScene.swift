@@ -922,7 +922,7 @@ final class GameScene: SKScene {
         let deviceEvidence = snapshot.makeDeviceRunEvidence(
             deviceClass: DeviceTelemetrySample.hardwareModel,
             consecutiveCompleteRuns: deviceRunTracker.consecutiveCompleteRuns,
-            atlasMemoryBytes: atlasBytes > 0 ? atlasBytes : nil
+            atlasMemoryBytes: atlasBytes > 0 ? UInt64(atlasBytes) : nil
         )
         _ = try? ReleaseEvidenceStore.exportDeviceRunEvidence(deviceEvidence)
         guard deviceRunTracker.consecutiveCompleteRuns >= 3 else { return }
