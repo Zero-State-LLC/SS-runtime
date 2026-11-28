@@ -17,9 +17,9 @@ struct PersistenceLifecycleTests {
 
     @Test func medalStorePrunesPreviousDayEvenWhenEarnedEmptyAndFailsClosedOnWriteError() throws {
         try withTempDirectory { root in
-            let firstNew = MedalStore.record(earned: [.cleanSweep], seed: 100, baseDirectory: root)
-            #expect(firstNew == [.cleanSweep])
-            #expect(MedalStore.earned(seed: 100, baseDirectory: root) == [.cleanSweep])
+            let firstNew = MedalStore.record(earned: [.blackout], seed: 100, baseDirectory: root)
+            #expect(firstNew == [.blackout])
+            #expect(MedalStore.earned(seed: 100, baseDirectory: root) == [.blackout])
 
             // New day with zero earned medals still prunes yesterday's seed file.
             let emptyNew = MedalStore.record(earned: [], seed: 200, baseDirectory: root)
@@ -30,7 +30,7 @@ struct PersistenceLifecycleTests {
             // MedalStore must return `[]` rather than falsely claiming `NEW`.
             let blockedRoot = root.appendingPathComponent("not-a-directory")
             try Data("file".utf8).write(to: blockedRoot)
-            let failedNew = MedalStore.record(earned: [.unseen], seed: 300, baseDirectory: blockedRoot)
+            let failedNew = MedalStore.record(earned: [.ghost], seed: 300, baseDirectory: blockedRoot)
             #expect(failedNew.isEmpty)
         }
     }
@@ -66,7 +66,7 @@ struct PersistenceLifecycleTests {
                 reducedSensory: false
             )
             let archived = try #require(
-                ReceiptStore.persistTerminalReceipt(
+                try ReceiptStore.persistTerminalReceipt(
                     for: sim.state,
                     presentation: customMeta,
                     baseDirectory: root
