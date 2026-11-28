@@ -70,14 +70,19 @@ struct WholeScenePlateExportTests {
                 legalSession.step()
                 continue
             }
-            let target = snap.enemies.filter { !$0.unaware }.isEmpty
-                ? CGPoint(x: 960, y: 560)
-                : CGPoint(x: 880 + Double((stepIdx / 30) % 2) * 80, y: 520)
+            let target: CGPoint
+            if snap.player.exactX < 410 {
+                target = CGPoint(x: 420, y: 420)
+            } else if snap.player.exactX < 900, snap.enemies.filter({ !$0.unaware }).count < 2 {
+                target = CGPoint(x: 960, y: 576)
+            } else {
+                target = CGPoint(x: 920 + Double((stepIdx / 30) % 2) * 80, y: 560)
+            }
             steer(legalSession, toward: target, dodge: stepIdx % 90 == 45)
             legalSession.step()
             let current = legalSession.snapshot
             let awareCount = current.enemies.filter { !$0.unaware }.count
-            if awareCount >= 3, !current.projectiles.isEmpty {
+            if current.player.exactX >= 860, awareCount >= 3, !current.projectiles.isEmpty {
                 break
             }
         }
@@ -172,15 +177,15 @@ struct WholeScenePlateExportTests {
         scene.skipIntroIfRunning()
 
         let digestBefore = session.simulation.state.digest()
-        // Anti-regression guard: 2.5D solids loaded from `@4x` SKTextureAtlas must counter-rotate upright (`-45°`),
-        // never flatten onto the rotated ground plane.
-        var uprightSolids = 0
-        scene.enumerateChildNodes(withName: "//environment-upright-*") { node, _ in
+        // Anti-regression guard: all 14 permanent 2.5D building/solid sprites loaded from `@4x` SKTextureAtlas
+        // must counter-rotate upright (`-45°`), never flatten onto the rotated ground plane.
+        var uprightBuildingSolids = 0
+        scene.enumerateChildNodes(withName: "//environment-upright-env_solid_*") { node, _ in
             if abs(node.zRotation - (-WorldProjection.groundRotationRadians)) < 0.001 {
-                uprightSolids += 1
+                uprightBuildingSolids += 1
             }
         }
-        #expect(uprightSolids > 0, "Expected upright 2.5D solid sprites in \(prefix)")
+        #expect(uprightBuildingSolids == 14, "Expected all 14 permanent 2.5D building solids upright in \(prefix), got \(uprightBuildingSolids)")
         let camera = try #require(scene.camera)
         let halfW = viewport.width * camera.xScale / 2
         let halfH = viewport.height * camera.yScale / 2

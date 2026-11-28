@@ -720,11 +720,14 @@ final class WorldRenderer {
             foundation.zPosition = -0.1
             layer?.addChild(foundation)
             if let id, let texture = environment.solidTexture(solidId: id) {
+                let assetId = EnvironmentLibrary.solidAssetId(forSolidId: id)
+                let deliveredScale = max(1, Int(environment.deliveredScale(assetId: assetId).rounded()))
                 let reg = arenaPresentation?.solidsById[id]
                 let matches25DCatalog = reg.map {
                     let w = Int(texture.size().width.rounded())
                     let h = Int(texture.size().height.rounded())
                     return (w == $0.deliveryDimensions.width && h == $0.deliveryDimensions.height)
+                        || (w * deliveredScale == $0.deliveryDimensions.width && h * deliveredScale == $0.deliveryDimensions.height)
                         || (w == $0.logicalCanvasUnits.width && h == $0.logicalCanvasUnits.height)
                 } ?? false
                 let node: SKSpriteNode
