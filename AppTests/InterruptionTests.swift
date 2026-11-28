@@ -13,8 +13,10 @@ struct InterruptionTests {
         let view = SKView(frame: CGRect(x: 0, y: 0, width: 844, height: 390))
         view.isPaused = true // Only the explicitly driven frames advance.
         let scene = GameScene(size: view.bounds.size)
+        var settings = PresentationSettings.defaults
+        settings.audio = .init(effectsEnabled: false, hapticsEnabled: false, musicEnabled: false)
+        scene.apply(settings: settings)
         view.presentScene(scene)
-        scene.session.audioSettings = .init(effectsEnabled: false, hapticsEnabled: false, musicEnabled: false)
         return (scene, view)
     }
 

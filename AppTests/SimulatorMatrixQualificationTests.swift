@@ -1,5 +1,4 @@
 import SpriteKit
-import SurveillanceAutopilot
 import SwiftUI
 @testable import SSRuntime
 @testable import SurveillanceCore

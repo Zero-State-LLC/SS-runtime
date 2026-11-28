@@ -1,6 +1,5 @@
 import CoreImage
 import SpriteKit
-import SurveillanceAutopilot
 @testable import SSRuntime
 @testable import SurveillanceCore
 import Testing
@@ -22,6 +21,21 @@ struct WholeScenePlateExportTests {
         .appendingPathComponent("ss-whole-scene-plates", isDirectory: true)
     private static let hostOutDir = URL(fileURLWithPath: "/tmp/ss-whole-scene-plates", isDirectory: true)
 
+    private func steer(_ session: GameSession, toward target: CGPoint, dodge: Bool = false) {
+        let p = session.snapshot.player
+        let dx = Double(target.x) - p.exactX
+        let dy = Double(target.y) - p.exactY
+        let dist = (dx * dx + dy * dy).squareRoot()
+        if dist < 8 {
+            session.moveX = 0
+            session.moveY = 0
+        } else {
+            session.moveX = Int16((dx / dist * 1_000).rounded())
+            session.moveY = Int16((dy / dist * 1_000).rounded())
+        }
+        session.dodgePressed = dodge
+    }
+
     @Test func exportWholeSceneReviewPlatesFromShippingRenderer() throws {
         try FileManager.default.createDirectory(at: Self.outDir, withIntermediateDirectories: true)
         try? FileManager.default.createDirectory(at: Self.hostOutDir, withIntermediateDirectories: true)
@@ -30,12 +44,8 @@ struct WholeScenePlateExportTests {
         //    field, Transit Patrol + patrol cone, streetcar groove rails, 2.5D corner solids, ordinary HUD on).
         let quietSession = GameSession(simulation: try Simulation.make(seed: 1))
         quietSession.audioSettings = .init(effectsEnabled: false, hapticsEnabled: false, musicEnabled: false)
-        var quietPilot = ProbePilot(profile: .stealth, arena: quietSession.simulation.state.arena)
-        for _ in 0..<120 {
-            let steer = quietPilot.command(quietSession.snapshot)
-            quietSession.moveX = steer.moveX
-            quietSession.moveY = steer.moveY
-            quietSession.dodgePressed = false
+        for _ in 0..<110 {
+            steer(quietSession, toward: CGPoint(x: 470, y: 360))
             quietSession.step()
             if quietSession.snapshot.player.x >= 460 { break }
         }
@@ -47,11 +57,10 @@ struct WholeScenePlateExportTests {
         )
 
         // 2. Legal encounter in M-A Civic Plaza Audit (Player firing Civic Pulse, aware standard enemies,
-        //    Camera field, 2.5D civic architecture, ordinary HUD on).
+        //    Camera field, upright 2.5D civic architecture, ordinary HUD on).
         let legalSession = GameSession(simulation: try Simulation.make(seed: 1))
         legalSession.audioSettings = .init(effectsEnabled: false, hapticsEnabled: false, musicEnabled: false)
-        var legalPilot = ProbePilot(profile: .competent, arena: legalSession.simulation.state.arena)
-        for _ in 0..<1_500 {
+        for stepIdx in 0..<700 {
             let snap = legalSession.snapshot
             if snap.upgradePending {
                 legalSession.pendingUpgradeChoice = UpgradeID.ricochetPulse.selectionIndex
@@ -61,10 +70,10 @@ struct WholeScenePlateExportTests {
                 legalSession.step()
                 continue
             }
-            let steer = legalPilot.command(snap)
-            legalSession.moveX = steer.moveX
-            legalSession.moveY = steer.moveY
-            legalSession.dodgePressed = steer.dodge
+            let target = snap.enemies.filter { !$0.unaware }.isEmpty
+                ? CGPoint(x: 960, y: 560)
+                : CGPoint(x: 880 + Double((stepIdx / 30) % 2) * 80, y: 520)
+            steer(legalSession, toward: target, dodge: stepIdx % 90 == 45)
             legalSession.step()
             let current = legalSession.snapshot
             let awareCount = current.enemies.filter { !$0.unaware }.count
@@ -98,15 +107,13 @@ struct WholeScenePlateExportTests {
         }
         let denseSession = GameSession(simulation: denseSim)
         denseSession.audioSettings = .init(effectsEnabled: false, hapticsEnabled: false, musicEnabled: false)
-        var densePilot = ProbePilot(profile: .competent, arena: denseSession.simulation.state.arena)
-        for _ in 0..<220 {
+        for stepIdx in 0..<220 {
             denseSession.withMutableSimulation { sim in
                 sim.testing_setPlayerIntegrity(sim.state.player.maxIntegrity)
             }
-            let steer = densePilot.command(denseSession.snapshot)
-            denseSession.moveX = steer.moveX
-            denseSession.moveY = steer.moveY
-            denseSession.dodgePressed = steer.dodge
+            let angle = Double(stepIdx) * 0.08
+            let orbit = CGPoint(x: 1664 + cos(angle) * 72, y: 832 + sin(angle) * 72)
+            steer(denseSession, toward: orbit, dodge: stepIdx % 75 == 30)
             denseSession.step()
             let cur = denseSession.snapshot
             if cur.enemies.count >= 5, !cur.mines.isEmpty, (!cur.telegraphs.isEmpty || !cur.projectiles.isEmpty) {
@@ -165,6 +172,15 @@ struct WholeScenePlateExportTests {
         scene.skipIntroIfRunning()
 
         let digestBefore = session.simulation.state.digest()
+        // Anti-regression guard: 2.5D solids loaded from `@4x` SKTextureAtlas must counter-rotate upright (`-45°`),
+        // never flatten onto the rotated ground plane.
+        var uprightSolids = 0
+        scene.enumerateChildNodes(withName: "//environment-upright-*") { node, _ in
+            if abs(node.zRotation - (-WorldProjection.groundRotationRadians)) < 0.001 {
+                uprightSolids += 1
+            }
+        }
+        #expect(uprightSolids > 0, "Expected upright 2.5D solid sprites in \(prefix)")
         let camera = try #require(scene.camera)
         let halfW = viewport.width * camera.xScale / 2
         let halfH = viewport.height * camera.yScale / 2
