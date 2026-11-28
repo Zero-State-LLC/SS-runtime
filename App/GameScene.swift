@@ -368,8 +368,9 @@ final class GameSession {
         built.combatFeedback = simulation.combatFeedback
         reactions.apply(to: &built)
         // D-125: play `player_settle` for its authored 0.375s (23-tick) window
-        // on move -> idle transition when no hurt reaction overrides it.
-        if built.playerClipId == "player_idle",
+        // on move -> idle transition in 2.5D play when no hurt reaction overrides it.
+        if use25DCameraSpaceFacing,
+           built.playerClipId == "player_idle",
            built.playerReactionClipId == nil,
            let settleStart = playerSettleStartTick,
            built.tick >= settleStart,

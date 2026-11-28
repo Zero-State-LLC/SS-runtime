@@ -73,10 +73,10 @@ struct TouchController {
             let dx = point.x - layout.stickCentre.x
             let dy = point.y - layout.stickCentre.y
             let dist = (dx * dx + dy * dy).squareRoot()
-            // Presses inside or on the resting rim deflect immediately around
-            // `stickCentre`; presses outside the resting base float the origin to
-            // the thumb so off-center placement never lurches at full tilt.
-            activeStickCentre = dist <= layout.stickRadius ? layout.stickCentre : point
+            // Presses inside the resting capture ring (1.35x radius) deflect
+            // immediately around `stickCentre`; presses further out in `stickZone`
+            // float the origin to the thumb so off-center placement never lurches.
+            activeStickCentre = dist <= layout.stickRadius * 1.35 ? layout.stickCentre : point
             update(toPoints: point, layout: layout)
             return .stick
         }

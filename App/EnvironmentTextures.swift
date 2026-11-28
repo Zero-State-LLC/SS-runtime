@@ -26,6 +26,7 @@ final class EnvironmentTextures {
     }
 
     private let library: EnvironmentLibrary
+    private let catalogDimensions: [String: AssetDimensions]
     private var textures: [String: SKTexture] = [:]
 
     let coverage: (backed: Int, total: Int)
@@ -34,6 +35,10 @@ final class EnvironmentTextures {
         let library = (try? EnvironmentLibrary.bundled())
             ?? EnvironmentLibrary(declaredIds: [], deliveredPaths: [:])
         self.library = library
+        let entries = (try? AssetCatalog.bundled().entries) ?? []
+        self.catalogDimensions = Dictionary(
+            uniqueKeysWithValues: entries.map { ($0.record.assetId, $0.record.dimensions) }
+        )
         coverage = library.coverage
     }
 
@@ -72,6 +77,19 @@ final class EnvironmentTextures {
         let scalePart = stem[stem.index(after: at)...]
         guard scalePart.last == "x", let value = Int(scalePart.dropLast()), value >= 1 else { return 1.0 }
         return CGFloat(value)
+    }
+
+    /// Logical world-unit size derived from source pixel dimensions divided by `@<scale>x`,
+    /// avoiding double-scaling when `SKTextureAtlas` already divides `texture.size()` by `@4x`.
+    func logicalSize(assetId: String, fallback: CGSize) -> CGSize {
+        if let dims = catalogDimensions[assetId] {
+            let divisor = deliveredScale(assetId: assetId)
+            return CGSize(
+                width: CGFloat(dims.width) / divisor,
+                height: CGFloat(dims.height) / divisor
+            )
+        }
+        return fallback
     }
 
     func texture(assetId: String) -> SKTexture? {
