@@ -7,12 +7,12 @@ Surveillance Survivor Runtime separates **deterministic 60 Hz gameplay authority
 1. **`SurveillanceCore` (`Sources/SurveillanceCore/`)** — Platform-independent Swift 6 library with zero UIKit, SwiftUI, SpriteKit, AVFoundation, CoreHaptics, OSLog, wall-clock, or unseeded RNG dependencies:
    - `Determinism/` & `Geometry/`: Fixed-point `Q8`, 128-bit integer math, CORDIC trig, `SplitMix64` + `Xoshiro256StarStar`, `EntityID`, `CanonicalJSON`, `SHA256`, `AABB`/`Circle` swept collision & LOS.
    - `Contracts/`: Fail-closed loaders for pinned `SS-specs` contracts (`CombatContent`, `ArenaManifest`, `AssetCatalog`, `ReplayEnvelope`, `ReplayMatrix`, `RuntimeBundleFilter`, `GateRegistry`) and `JSONScalar`.
-   - Domain & `World/`: `Player`, `Exposure`, `Combat`, `Camera`, `Arena`, `Enemies`, `Events`, and `World` (`Simulation` + `WorldState`).
-   - `Presentation/`: Pure value-type projectors (`PresentationSnapshot`, `AudioProjector`, `HUDLayout`, `ProceduralVFX`, `ClipMetadata`, `LethalWarning`, `Medals`, `GhostRun`, `DailyRun`).
+   - Domain & `World/`: `Player`, `Exposure`, `Combat` (`CombatFeedbackFrame`), `Camera`, `Arena` (`RulesViewport`), `Enemies`, `Events` (`PresentationReceiptMetadata`), and `World` (`Simulation`, `WorldState`, `TutorialState`, `LethalWarning`).
+   - `Presentation/`: Pure value-type projectors (`PresentationSnapshot`, `AudioProjector`, `HUDLayout`, `ProceduralVFX`, `ClipMetadata`, `TelegraphProjection`, `Medals`, `GhostRun`, `DailyRun`).
    - `Acceptance/` & `Telemetry/`: `ReceiptArchive` (`run-receipt-002`), `D021Ceilings`, `PeakDensityProfiler`, `ReleaseCandidateEvidence`.
 2. **`SurveillanceAutopilot` (`Sources/SurveillanceAutopilot/`)** — Heuristic bot pilot (`ProbePilot`) consuming only public `SurveillanceCore` APIs, shared cleanly by `SurveillanceCoreTests` (`PacingProbe`, `DeviceSittingQA`) and `SSRuntime` (`DebugAutopilot` in Debug/Test builds).
 3. **`SSRuntime` (`App/`)** — iPhone application target (`iOS 18.0+`, XcodeGen `project.yml`):
-   - `GameSession.swift`: Pure `@MainActor` session stepping `Simulation` and its presentation projectors without SpriteKit/UIKit coupling.
+   - `GameSession.swift`: Headless framework-free session coordinator stepping `Simulation` and its presentation projectors without SpriteKit/UIKit or `@MainActor` coupling (enabling pure headless test execution).
    - `GameScene.swift`: Fixed-step display-link accumulator, multi-touch routing (`TouchController`), pause/interruption coordination, ghost playback, and renderer orchestration.
    - Renderers & Audio: `WorldRenderer` (permanent 2.5D `+45° / 0.5 Y` scene graph), `HUDRenderer`, `VFXRenderer`, `BossCourtRenderer`, `CombatFeedbackRenderer`, `FeelPassLayers`, `LockdownTintLayer`, `TextureResolver`, `AudioEngine` (`EffectVoicePool` + 8 `PitchedVoice` channels).
    - SwiftUI Shell & Persistence: `SSRuntimeApp`, `GameContainerView`, `TitleView`, `PauseOverlayView`, `SettingsView`, `UpgradeSelectionView`, `TerminalAccessibilityOverlay`, and injectable `AppStorage`-backed stores (`SettingsStore`, `GhostStore`, `MedalStore`, `ReceiptStore`, `ReleaseEvidenceStore`).

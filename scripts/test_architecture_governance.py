@@ -71,7 +71,16 @@ UPPER_OF_DETERMINISM = (
     "Exposure",
     "Player",
     "Presentation",
+    "Telemetry",
     "World",
+)
+
+LEAF_MECHANIC_SUBDIRS = (
+    "Determinism",
+    "Geometry",
+    "Player",
+    "Exposure",
+    "Combat",
 )
 
 COMPONENT_CONTRACT_MAP = {
@@ -242,6 +251,22 @@ def check_layer_dag_and_targets(root: pathlib.Path) -> list[str]:
                 violations.append(
                     f"{rel}: leaf layer 'Determinism' references upper-layer type '{match.group(1)}'"
                 )
+
+    # Foundational mechanic layers must never depend upward on Acceptance/.
+    acceptance_types = sorted(discover_top_level_types(core_dir / "Acceptance"))
+    if acceptance_types:
+        acc_re = re.compile(r"\b(" + "|".join(re.escape(t) for t in acceptance_types) + r")\b")
+        for sub in LEAF_MECHANIC_SUBDIRS:
+            subdir = core_dir / sub
+            if not subdir.exists():
+                continue
+            for path in sorted(subdir.rglob("*.swift")):
+                rel = path.relative_to(root)
+                cleaned = strip_swift_comments_and_strings(path.read_text(encoding="utf-8"))
+                for match in acc_re.finditer(cleaned):
+                    violations.append(
+                        f"{rel}: mechanic layer '{sub}' references Acceptance type '{match.group(1)}'"
+                    )
 
     autopilot_dir = root / "Sources" / "SurveillanceAutopilot"
     if autopilot_dir.exists():

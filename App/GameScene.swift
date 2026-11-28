@@ -113,7 +113,7 @@ final class GameScene: SKScene {
     private var stepAccumulator: TimeInterval = 0
     private let qaEnabled = ProcessInfo.processInfo.arguments.contains("-SSQA")
     private var qaFrames = 0
-    private static let qaLog = Logger(subsystem: "com.zer0state.surveillancesurvivor", category: "device-qa")
+    nonisolated private static let qaLog = Logger(subsystem: "com.zer0state.surveillancesurvivor", category: "device-qa")
     private let hud = HUDRenderer()
     /// D-094 Lockdown tint: world layer only, under the HUD.
     private let lockdownTint = LockdownTintLayer()
