@@ -33,7 +33,7 @@ final class AudioEngine {
         }
     }
 
-    private var engine: AVAudioEngine?
+    nonisolated(unsafe) private var engine: AVAudioEngine?
     private var voices: [PitchedVoice] = []
     private var pcmBuffers: [String: AVAudioPCMBuffer] = [:]
     private let effectPool = EffectVoicePool()
@@ -79,16 +79,23 @@ final class AudioEngine {
         if let observer = interruptionObserver {
             NotificationCenter.default.removeObserver(observer)
         }
+        engine?.stop()
     }
 
     /// Pre-decodes delivered short SFX into RAM once before play begins so the
-    /// first hit of each cue never touches disk on a 60 Hz frame.
+    /// first hit of each cue never touches disk on a 60 Hz frame. The hardware
+    /// `AVAudioEngine` graph starts lazily on the first audible cue (`play(_:)`),
+    /// avoiding unnecessary CoreAudio IO graph spin-up in muted or headless runs.
     func preloadEffects() {
         for (assetId, path) in deliveredPaths {
             if assetId.hasPrefix("music_") || assetId.hasPrefix("ambience_") { continue }
             _ = pcmBuffer(for: assetId, path: path)
         }
-        startEngineIfNeeded()
+    }
+
+    func tearDown() {
+        reset()
+        engine?.stop()
     }
 
     private func configureSession() {
