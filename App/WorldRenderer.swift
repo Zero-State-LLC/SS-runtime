@@ -721,11 +721,9 @@ final class WorldRenderer {
             guard let texture = environment.texture(assetId: decoration.assetId) else { continue }
             let scale = CGFloat(decoration.scale) / 1000
             let plane = EnvironmentTextures.projectionPlane(for: decoration.assetId)
-            let retinaDivisor = environment.deliveredScale(assetId: decoration.assetId)
-            let texW = texture.size().width
-            let texH = texture.size().height
-            let baseW = (texW / retinaDivisor) * scale
-            let baseH = (texH / retinaDivisor) * scale
+            let logical = environment.logicalSize(assetId: decoration.assetId, fallback: texture.size())
+            let baseW = logical.width * scale
+            let baseH = logical.height * scale
             let node = SKSpriteNode(
                 texture: texture,
                 size: CGSize(

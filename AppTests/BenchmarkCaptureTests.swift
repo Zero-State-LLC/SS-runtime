@@ -1249,9 +1249,12 @@ final class BenchmarkCaptureTests: XCTestCase {
                 patchCount += 1
                 XCTAssertTrue(road.contains(tile.frame))
                 let texSize = tile.texture?.size() ?? .zero
-                let scale = texSize.width / max(1, tile.size.width)
-                XCTAssertTrue(scale == 1 || scale == 2, "Ground tile source density (1x or 2x Retina) must survive edge cropping")
-                XCTAssertEqual(texSize.height, tile.size.height * scale, accuracy: 0.001)
+                let ratio = texSize.width / max(1, tile.size.width)
+                XCTAssertTrue(
+                    abs(ratio - 0.5) < 0.001 || abs(ratio - 1.0) < 0.001 || abs(ratio - 2.0) < 0.001,
+                    "Ground tile source density (@4x atlas 0.5pt/unit, 1x, or 2x) must survive edge cropping"
+                )
+                XCTAssertEqual(texSize.height, tile.size.height * ratio, accuracy: 0.001)
             }
             XCTAssertEqual(patchCount, 11 * 12)
             if style == .paired && integrity == 3 {
