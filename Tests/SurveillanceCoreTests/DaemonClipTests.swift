@@ -30,13 +30,11 @@ struct DaemonClipTests {
     @Test func clipDurationsEqualAuthoritativeStateDurations() throws {
         let library = try library()
         for (clipId, ticks) in Self.stateTicks {
-            let clip = try #require(library.clip(clipId), "\(clipId)")
-            let expectedMilliseconds = ticks * 1000 / 60
-            let actualMilliseconds =
-                clip.framesPerDirection * 1000 / (try #require(clip.framesPerSecond))
+            let timing = try #require(library.timing(clipId: clipId, direction: "s"), "\(clipId)")
+            let actualTicks = try timing.durationTicks(at: 60)
             #expect(
-                actualMilliseconds == expectedMilliseconds,
-                "\(clipId): \(actualMilliseconds)ms for a \(ticks)-tick state (\(expectedMilliseconds)ms)"
+                actualTicks == UInt64(ticks),
+                "\(clipId): \(actualTicks) ticks for a \(ticks)-tick state"
             )
         }
     }
@@ -45,16 +43,16 @@ struct DaemonClipTests {
     /// share a cadence or an audio cue.
     @Test func theTwoTelegraphsAreDistinguishable() throws {
         let library = try library()
-        let query = try #require(library.clip("improperSearchDaemon_queryTelegraph"))
-        let dash = try #require(library.clip("improperSearchDaemon_dashTelegraph"))
-        #expect(query.framesPerSecond != dash.framesPerSecond)
+        let query = try #require(library.timing(clipId: "improperSearchDaemon_queryTelegraph", direction: "s"))
+        let dash = try #require(library.timing(clipId: "improperSearchDaemon_dashTelegraph", direction: "s"))
+        #expect(query != dash)
     }
 
     /// Telegraph clips carry the `audio-haptics-001` cues that already exist for
     /// them; nothing else in the contract referenced those IDs before.
     @Test func telegraphsCarryTheirAudioCues() throws {
         let raw = try JSONSerialization.jsonObject(
-            with: SpecBundle.contract("clip-metadata-001")
+            with: SpecBundle.contract(ContractVersions.clipMetadata)
         ) as! [String: Any]
         let clips = raw["clips"] as! [[String: Any]]
         func cue(_ id: String) -> String? {
@@ -65,7 +63,7 @@ struct DaemonClipTests {
 
         let audioIds = Set(
             (try JSONSerialization.jsonObject(
-                with: SpecBundle.contract("presentation-assets-003")
+                with: SpecBundle.contract(ContractVersions.presentationAssets)
             ) as! [String: Any])["audioEventIds"] as! [String]
         )
         #expect(audioIds.contains("daemon_query"))
@@ -132,11 +130,11 @@ struct CaptainClipTests {
     @Test func attackClipsMatchTheirTelegraphWindows() throws {
         let library = try ClipFrameLibrary.bundled()
         for (clipId, ticks) in Self.telegraphTicks {
-            let clip = try #require(library.clip(clipId), "\(clipId)")
-            let actual = clip.framesPerDirection * 1000 / (try #require(clip.framesPerSecond))
+            let timing = try #require(library.timing(clipId: clipId, direction: "s"), "\(clipId)")
+            let actualTicks = try timing.durationTicks(at: 60)
             #expect(
-                actual == ticks * 1000 / 60,
-                "\(clipId): \(actual)ms for a \(ticks)-tick window"
+                actualTicks == UInt64(ticks),
+                "\(clipId): \(actualTicks) ticks for a \(ticks)-tick window"
             )
         }
     }

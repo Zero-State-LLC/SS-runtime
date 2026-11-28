@@ -266,14 +266,14 @@ struct DevicePresentationRegressionTests {
         }
     }
 
-    @Test func cameraHousingAndHeadUseTheSameGroundAnchor() throws {
+    @Test func standardCamerasRenderCompleteDeviceSpritesWithoutSeparateStaticHousing() throws {
         let snapshot = PresentationSnapshot(try Simulation.make(seed: 1).state)
         let renderer = WorldRenderer()
         renderer.render(snapshot)
         for camera in snapshot.cameras where camera.housingFamily != nil {
-            let housing = try #require(renderer.root.childNode(withName: "//housing-\(camera.id.raw)") as? SKSpriteNode)
+            #expect(renderer.root.childNode(withName: "//housing-\(camera.id.raw)") == nil)
             let head = try #require(renderer.root.childNode(withName: "//sprite-camera-\(camera.id.raw)") as? SKSpriteNode)
-            #expect(housing.anchorPoint == head.anchorPoint)
+            #expect(head.anchorPoint == CGPoint(x: 0.5, y: CGFloat(Float(1 - 88.0 / 96.0))))
             #expect(head.texture != nil) // Visible even before SKActions evaluate.
         }
     }

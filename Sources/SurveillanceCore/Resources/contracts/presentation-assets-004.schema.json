@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Zero-State-LLC/SS-specs/contracts/presentation-assets-004.schema.json",
+  "title": "Presentation Asset Reachability Manifest v4",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "contract",
+    "requiredAssetIds",
+    "audioEventIds",
+    "musicAssetIds",
+    "environmentAssetIds"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "presentation-assets-004"
+    },
+    "contract": {
+      "const": "hud-tutorial-001"
+    },
+    "requiredAssetIds": {
+      "type": "array",
+      "minItems": 28,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-zA-Z0-9_]*$"
+      }
+    },
+    "audioEventIds": {
+      "type": "array",
+      "minItems": 33,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-zA-Z0-9_]*$"
+      }
+    },
+    "musicAssetIds": {
+      "type": "array",
+      "minItems": 13,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-zA-Z0-9_]*$"
+      }
+    },
+    "environmentAssetIds": {
+      "type": "array",
+      "minItems": 40,
+      "maxItems": 40,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^env_[a-z0-9_]+$"
+      }
+    }
+  }
+}

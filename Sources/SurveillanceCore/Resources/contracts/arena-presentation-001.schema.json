@@ -1,0 +1,389 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Zero-State-LLC/SS-specs/contracts/arena-presentation-001.schema.json",
+  "title": "Civic Seam 2.5D Arena Presentation Contract",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "arenaVersion",
+    "projection",
+    "exteriorSkirt",
+    "captainEmitterAnchorNormalized",
+    "streetInfrastructure",
+    "omittedDecorationIds",
+    "solids",
+    "propPlacements"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "arena-presentation-001"
+    },
+    "arenaVersion": {
+      "const": "civic-seam-arena-004"
+    },
+    "projection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "groundRotationDegrees",
+        "groundYScale",
+        "cameraFacingModel",
+        "topologicalDepthSort"
+      ],
+      "properties": {
+        "groundRotationDegrees": {
+          "const": 45
+        },
+        "groundYScale": {
+          "const": 0.5
+        },
+        "cameraFacingModel": {
+          "const": "screenCardinalFourSector"
+        },
+        "topologicalDepthSort": {
+          "const": true
+        }
+      }
+    },
+    "exteriorSkirt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "marginUnits",
+        "assetId",
+        "boundaryCurbWidthUnits"
+      ],
+      "properties": {
+        "marginUnits": {
+          "type": "integer",
+          "minimum": 256
+        },
+        "assetId": {
+          "const": "env_ground_exterior_skirt"
+        },
+        "boundaryCurbWidthUnits": {
+          "type": "integer",
+          "minimum": 4
+        }
+      }
+    },
+    "captainEmitterAnchorNormalized": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      }
+    },
+    "streetInfrastructure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "railProfile",
+        "railGaugeUnits",
+        "zoneBoundaryCurbWidthUnits",
+        "crosswalks",
+        "adaTactilePads"
+      ],
+      "properties": {
+        "railProfile": {
+          "const": "flushEmbeddedGroove"
+        },
+        "railGaugeUnits": {
+          "type": "integer",
+          "minimum": 16
+        },
+        "zoneBoundaryCurbWidthUnits": {
+          "type": "integer",
+          "minimum": 4
+        },
+        "crosswalks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "center",
+              "lengthUnits",
+              "widthUnits",
+              "rotationMilliDegrees"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "center": {
+                "type": "object",
+                "required": [
+                  "x",
+                  "y"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "x": {
+                    "type": "integer"
+                  },
+                  "y": {
+                    "type": "integer"
+                  }
+                }
+              },
+              "lengthUnits": {
+                "type": "integer",
+                "minimum": 32
+              },
+              "widthUnits": {
+                "type": "integer",
+                "minimum": 16
+              },
+              "rotationMilliDegrees": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "adaTactilePads": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "position",
+              "widthUnits",
+              "depthUnits",
+              "rotationMilliDegrees"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "position": {
+                "type": "object",
+                "required": [
+                  "x",
+                  "y"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "x": {
+                    "type": "integer"
+                  },
+                  "y": {
+                    "type": "integer"
+                  }
+                }
+              },
+              "widthUnits": {
+                "type": "integer",
+                "minimum": 12
+              },
+              "depthUnits": {
+                "type": "integer",
+                "minimum": 8
+              },
+              "rotationMilliDegrees": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      }
+    },
+    "omittedDecorationIds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "solids": {
+      "type": "array",
+      "minItems": 14,
+      "maxItems": 14,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "solidId",
+          "assetId",
+          "styleFamily",
+          "wallHeightUnits",
+          "fillsProjectedFootprintDiamond",
+          "occludesActorsBehind",
+          "occlusionAlpha",
+          "logicalCanvasUnits",
+          "deliveryDimensions",
+          "footprintCenterAnchorNormalized"
+        ],
+        "properties": {
+          "solidId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "assetId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "styleFamily": {
+            "type": "string",
+            "minLength": 1
+          },
+          "wallHeightUnits": {
+            "type": "integer",
+            "minimum": 16
+          },
+          "fillsProjectedFootprintDiamond": {
+            "const": true
+          },
+          "occludesActorsBehind": {
+            "type": "boolean"
+          },
+          "occlusionAlpha": {
+            "type": "number",
+            "minimum": 0.2,
+            "maximum": 1.0
+          },
+          "logicalCanvasUnits": {
+            "type": "object",
+            "required": [
+              "width",
+              "height"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "width": {
+                "type": "integer",
+                "minimum": 32
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 32
+              }
+            }
+          },
+          "deliveryDimensions": {
+            "type": "object",
+            "required": [
+              "width",
+              "height"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "width": {
+                "type": "integer",
+                "minimum": 64
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 64
+              }
+            }
+          },
+          "footprintCenterAnchorNormalized": {
+            "type": "object",
+            "required": [
+              "x",
+              "y"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      }
+    },
+    "propPlacements": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "decorationId",
+          "assetId",
+          "position",
+          "rotationMilliDegrees",
+          "scalePermille",
+          "projectionSpace",
+          "anchorNormalized"
+        ],
+        "properties": {
+          "decorationId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "assetId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "position": {
+            "type": "object",
+            "required": [
+              "x",
+              "y"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "type": "integer"
+              },
+              "y": {
+                "type": "integer"
+              }
+            }
+          },
+          "rotationMilliDegrees": {
+            "type": "integer"
+          },
+          "scalePermille": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 3000
+          },
+          "projectionSpace": {
+            "enum": [
+              "ground",
+              "upright"
+            ]
+          },
+          "anchorNormalized": {
+            "type": "object",
+            "required": [
+              "x",
+              "y"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

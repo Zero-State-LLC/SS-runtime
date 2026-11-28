@@ -4,10 +4,12 @@ public struct PresentationSnapshot: Equatable, Sendable {
         public var id: EntityID
         public var x: Int
         public var y: Int
+        public var exactX: Double
+        public var exactY: Double
         public var radius: Int
         public var role: String
         public var silhouette: ActorSilhouette
-        /// clip-metadata-001 clip this actor is presenting, or nil when its
+        /// clip-metadata-002 clip this actor is presenting, or nil when its
         /// authoritative state has no clip and it keeps its blockout.
         public var clipId: String?
         public var direction: String
@@ -22,6 +24,40 @@ public struct PresentationSnapshot: Equatable, Sendable {
         /// draws the `?` marker above it (animation.md § 8a); its shape, not
         /// its colour, carries the state. Presentation only.
         public var unaware: Bool = false
+
+        public init(
+            id: EntityID,
+            x: Int,
+            y: Int,
+            exactX: Double? = nil,
+            exactY: Double? = nil,
+            radius: Int,
+            role: String,
+            silhouette: ActorSilhouette,
+            clipId: String?,
+            direction: String,
+            reactionClipId: String? = nil,
+            reactionOccurrence: ClipOccurrence? = nil,
+            heldClipOccurrence: ClipOccurrence? = nil,
+            fallbackClipId: String? = nil,
+            unaware: Bool = false
+        ) {
+            self.id = id
+            self.x = x
+            self.y = y
+            self.exactX = exactX ?? Double(x)
+            self.exactY = exactY ?? Double(y)
+            self.radius = radius
+            self.role = role
+            self.silhouette = silhouette
+            self.clipId = clipId
+            self.direction = direction
+            self.reactionClipId = reactionClipId
+            self.reactionOccurrence = reactionOccurrence
+            self.heldClipOccurrence = heldClipOccurrence
+            self.fallbackClipId = fallbackClipId
+            self.unaware = unaware
+        }
     }
 
     public struct CameraSprite: Equatable, Sendable {
@@ -55,12 +91,44 @@ public struct PresentationSnapshot: Equatable, Sendable {
         public var id: EntityID
         public var x: Int
         public var y: Int
+        public var exactX: Double
+        public var exactY: Double
         /// Previous authoritative position, for swept presentation only.
         public var previousX: Int
         public var previousY: Int
+        public var exactPreviousX: Double
+        public var exactPreviousY: Double
         public var radius: Int
         public var hostile: Bool
         public var role: String
+
+        public init(
+            id: EntityID,
+            x: Int,
+            y: Int,
+            exactX: Double? = nil,
+            exactY: Double? = nil,
+            previousX: Int,
+            previousY: Int,
+            exactPreviousX: Double? = nil,
+            exactPreviousY: Double? = nil,
+            radius: Int,
+            hostile: Bool,
+            role: String
+        ) {
+            self.id = id
+            self.x = x
+            self.y = y
+            self.exactX = exactX ?? Double(x)
+            self.exactY = exactY ?? Double(y)
+            self.previousX = previousX
+            self.previousY = previousY
+            self.exactPreviousX = exactPreviousX ?? Double(previousX)
+            self.exactPreviousY = exactPreviousY ?? Double(previousY)
+            self.radius = radius
+            self.hostile = hostile
+            self.role = role
+        }
     }
 
     /// Victorian Vendor mine, projected with its authoritative arming state.
@@ -161,6 +229,9 @@ public struct PresentationSnapshot: Equatable, Sendable {
         public var assetId: String { active ? "env_camera_captain_active" : "env_camera_captain_idle" }
     }
     public var spawnSockets: [VecI]
+    /// Spawn sockets belonging solely to the currently active mob encounter(s),
+    /// so Heat reinforcement edge chevrons point toward the active encounter.
+    public var activeEncounterSockets: [VecI] = []
     public var debugSolids: [AABB]
     /// clip-metadata-001 clip the Player is presenting, and the compass
     /// direction it faces. Presentation only; no rule reads either.
@@ -204,6 +275,8 @@ public struct PresentationSnapshot: Equatable, Sendable {
             id: state.player.id,
             x: state.player.position.x.unitsTruncated,
             y: state.player.position.y.unitsTruncated,
+            exactX: Double(state.player.position.x.raw) / Double(Q8.scale),
+            exactY: Double(state.player.position.y.raw) / Double(Q8.scale),
             radius: PlayerBody.radiusUnits,
             role: "player",
             silhouette: .playerRing,
@@ -244,6 +317,8 @@ public struct PresentationSnapshot: Equatable, Sendable {
                 id: enemy.id,
                 x: enemy.position.x.unitsTruncated,
                 y: enemy.position.y.unitsTruncated,
+                exactX: Double(enemy.position.x.raw) / Double(Q8.scale),
+                exactY: Double(enemy.position.y.raw) / Double(Q8.scale),
                 radius: enemy.radius,
                 role: enemy.archetype.rawValue,
                 silhouette: ActorSilhouette.enemy(enemy.archetype),
@@ -338,6 +413,12 @@ public struct PresentationSnapshot: Equatable, Sendable {
             VecI(x: state.arena.eliteSpawn.x, y: state.arena.eliteSpawn.y),
             VecI(x: state.arena.bossSpawn.x, y: state.arena.bossSpawn.y)
         ]
+        activeEncounterSockets = EncounterDirector.encounterOrder.flatMap { encounterId -> [VecI] in
+            guard let runtime = state.encounters[encounterId], runtime.activated, !runtime.completed else {
+                return []
+            }
+            return state.arena.enemySpawnSockets[encounterId, default: []].map { VecI(x: $0.x, y: $0.y) }
+        }
         debugSolids = solids
 
         // combat-001: live projectiles are authoritative entities. Ordered by
@@ -350,8 +431,12 @@ public struct PresentationSnapshot: Equatable, Sendable {
                     id: projectile.id,
                     x: projectile.position.x.unitsTruncated,
                     y: projectile.position.y.unitsTruncated,
+                    exactX: Double(projectile.position.x.raw) / Double(Q8.scale),
+                    exactY: Double(projectile.position.y.raw) / Double(Q8.scale),
                     previousX: projectile.previous.x.unitsTruncated,
                     previousY: projectile.previous.y.unitsTruncated,
+                    exactPreviousX: Double(projectile.previous.x.raw) / Double(Q8.scale),
+                    exactPreviousY: Double(projectile.previous.y.raw) / Double(Q8.scale),
                     radius: projectile.radius,
                     hostile: projectile.kind == .bossBolt || projectile.kind == .sutroBolt,
                     role: String(describing: projectile.kind)

@@ -10,7 +10,7 @@ import Testing
     @Test func f013TheFirstCameraCopyIsSpokenInSentenceCase() {
         var spoken = SpokenHUD()
         #expect(spoken.announcements(tutorial: HUDLayout.firstEncounterCameraCopy, reinforcement: nil, captions: [])
-            == ["Move toward a camera to shoot it. Destruction adds exposure."])
+            == ["Move toward a camera to shoot it. 3 hits. Destruction adds exposure."])
     }
 
     @Test func eachCopyIsAnnouncedOnceWhileItShows() {

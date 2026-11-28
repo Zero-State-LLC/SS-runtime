@@ -238,13 +238,13 @@ struct LethalWarningTests {
         let cue = rearmed.cues.first(where: isLethalHaptic)
         #expect(cue?.haptic == .warning)
         #expect(cue?.priority == 1)
-        #expect(cue?.audioId.isEmpty == true)
-        #expect(cue?.consumesEffectVoice == false)
+        #expect(cue?.audioId == "player_lethal_warning")
+        #expect(cue?.consumesEffectVoice == true)
         #expect(cue?.caption.isEmpty == true)
     }
 
     private func isLethalHaptic(_ cue: ProjectedCue) -> Bool {
-        cue.audioId.isEmpty && cue.haptic == .warning
+        (cue.audioId == "player_lethal_warning" || cue.audioId.isEmpty) && cue.haptic == .warning
     }
 
     private func quietWorld() -> AudioWorldQuery {

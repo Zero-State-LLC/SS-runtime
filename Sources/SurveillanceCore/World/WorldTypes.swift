@@ -84,6 +84,35 @@ public struct GateState: Equatable, Sendable {
 public struct TickResult: Equatable, Sendable {
     public var tick: UInt64
     public var events: [AuthoritativeEvent]
-    public var digest: String
     public var outcome: RunOutcome
+    private var explicitDigest: String?
+    private var lazyDigestState: WorldState?
+
+    public var digest: String {
+        if let explicitDigest { return explicitDigest }
+        return lazyDigestState.map(StateDigest.hash) ?? ""
+    }
+
+    public init(tick: UInt64, events: [AuthoritativeEvent], digest: String, outcome: RunOutcome) {
+        self.tick = tick
+        self.events = events
+        self.outcome = outcome
+        self.explicitDigest = digest
+        self.lazyDigestState = nil
+    }
+
+    init(tick: UInt64, events: [AuthoritativeEvent], lazyState: WorldState, outcome: RunOutcome) {
+        self.tick = tick
+        self.events = events
+        self.outcome = outcome
+        self.explicitDigest = lazyState.terminalDigest
+        self.lazyDigestState = lazyState.terminalDigest == nil ? lazyState : nil
+    }
+
+    public static func == (lhs: TickResult, rhs: TickResult) -> Bool {
+        lhs.tick == rhs.tick
+            && lhs.outcome == rhs.outcome
+            && lhs.events == rhs.events
+            && lhs.digest == rhs.digest
+    }
 }

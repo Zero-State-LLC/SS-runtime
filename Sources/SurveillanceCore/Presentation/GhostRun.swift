@@ -103,9 +103,11 @@ extension PlayerCommand {
 /// or receipt (RS-014).
 public struct GhostRun: Sendable {
     public let record: GhostRecord
-    private var simulation: Simulation
-    private var commands: [PlayerCommand]
-    private var nextCommand = 0
+    /// Precomputed per-tick trajectory (`0...record.ticks`), built once during
+    /// background verification so live 60 Hz presentation never steps a second
+    /// `Simulation` on the main thread.
+    private let positionsByTick: [VecQ8]
+    private var currentTick: UInt64 = 0
     /// Test seam for the mutation check: a ghost that runs ahead of the live
     /// tick must be caught by the lockstep tests. Always 0 outside tests.
     let lead: UInt64
@@ -124,54 +126,47 @@ public struct GhostRun: Sendable {
         else { return nil }
         let commands = record.playerCommands
         guard Self.commandsAreOrdered(commands, ticks: record.ticks) else { return nil }
-        guard let verified = Self.replay(seed: record.seed, commands: commands, until: record.ticks),
-              verified.state.tick == record.ticks,
-              verified.state.digest() == record.digest
+        guard let replayed = Self.replayWithTrajectory(seed: record.seed, commands: commands, until: record.ticks),
+              replayed.simulation.state.tick == record.ticks,
+              replayed.simulation.state.digest() == record.digest
         else { return nil }
-        guard let fresh = try? Simulation.make(seed: record.seed) else { return nil }
         self.record = record
-        self.simulation = fresh
-        self.commands = commands
+        self.positionsByTick = replayed.trajectory
+        self.currentTick = 0
         self.lead = lead
     }
 
     /// The ghost's current tick.
-    public var tick: UInt64 { simulation.state.tick }
+    public var tick: UInt64 { currentTick }
 
     /// The ghost stops at its own terminal tick (§ 10.2).
-    public var finished: Bool { tick >= record.ticks || simulation.isTerminal }
+    public var finished: Bool { currentTick >= record.ticks }
 
     /// Terminal tick of the recorded run.
     public var terminalTick: UInt64 { record.ticks }
 
+    /// Exact fractional Q8 position for smooth presentation.
+    public var exactPlayerPosition: VecQ8 {
+        let idx = min(Int(currentTick), max(0, positionsByTick.count - 1))
+        return positionsByTick[idx]
+    }
+
     /// Ghost Player position, in whole arena units.
     public var playerPosition: VecI {
-        VecI(
-            x: simulation.state.player.position.x.unitsTruncated,
-            y: simulation.state.player.position.y.unitsTruncated
+        let pos = exactPlayerPosition
+        return VecI(
+            x: pos.x.unitsTruncated,
+            y: pos.y.unitsTruncated
         )
     }
 
-    /// Advances the ghost to `liveTick`, one simulation step per tick, and no
-    /// further than its own terminal tick.
+    /// Advances the ghost to `liveTick` in O(1) time via the verified trajectory,
+    /// and no further than its own terminal tick.
     public mutating func advance(to liveTick: UInt64) {
         let target = min(liveTick &+ lead, record.ticks)
-        while simulation.state.tick < target, !simulation.isTerminal {
-            let before = simulation.state.tick
-            step()
-            // A verified record never stalls; this only guards the loop.
-            if simulation.state.tick == before { return }
+        if target > currentTick {
+            currentTick = target
         }
-    }
-
-    private mutating func step() {
-        let next = simulation.state.tick + 1
-        var command: PlayerCommand?
-        if nextCommand < commands.count, commands[nextCommand].tick == next {
-            command = commands[nextCommand]
-            nextCommand += 1
-        }
-        simulation.step(command: command)
     }
 
     /// § 10.2 "fades out": opacity multiplier for a ghost that finished at
@@ -203,7 +198,18 @@ public struct GhostRun: Sendable {
     /// stalls (an upgrade gate with no recorded choice), so a damaged record
     /// can never hang the caller.
     static func replay(seed: UInt64, commands: [PlayerCommand], until ticks: UInt64) -> Simulation? {
+        replayWithTrajectory(seed: seed, commands: commands, until: ticks)?.simulation
+    }
+
+    static func replayWithTrajectory(
+        seed: UInt64,
+        commands: [PlayerCommand],
+        until ticks: UInt64
+    ) -> (simulation: Simulation, trajectory: [VecQ8])? {
         guard var simulation = try? Simulation.make(seed: seed) else { return nil }
+        var trajectory: [VecQ8] = []
+        trajectory.reserveCapacity(Int(min(ticks + 1, 65_536)))
+        trajectory.append(simulation.state.player.position)
         var index = 0
         while simulation.state.tick < ticks, !simulation.isTerminal {
             let next = simulation.state.tick + 1
@@ -215,7 +221,8 @@ public struct GhostRun: Sendable {
             let before = simulation.state.tick
             simulation.step(command: command)
             if simulation.state.tick == before { return nil }
+            trajectory.append(simulation.state.player.position)
         }
-        return simulation
+        return (simulation, trajectory)
     }
 }

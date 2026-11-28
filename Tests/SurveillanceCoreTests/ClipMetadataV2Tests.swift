@@ -17,7 +17,7 @@ struct ClipMetadataV2Tests {
     }
 
     @Test func everyV1FacingHasIdenticalV2TimingAndFrames() throws {
-        let before = try ClipCatalog.bundled()
+        let before = try ClipCatalogLoader.decode(SpecBundle.contract("clip-metadata-001"))
         let data = try converted()
         let after = try ClipCatalogLoader.decode(data)
         let library = try ClipFrameLibrary.make(clipJSON: data, catalog: AssetCatalog.bundled())

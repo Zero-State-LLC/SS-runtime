@@ -31,10 +31,10 @@ struct AssetCatalogTests {
         }
 
         let presentation = try JSONSerialization.jsonObject(
-            with: SpecBundle.contract("presentation-assets-003")
+            with: SpecBundle.contract(ContractVersions.presentationAssets)
         ) as! [String: Any]
         let required = (presentation["requiredAssetIds"] as! [String]) + (presentation["audioEventIds"] as! [String])
-        #expect(required.count == 60)
+        #expect(required.count == 61)
         // Every required presentation ID is accounted for, either by a planned
         // original still to be produced or by an admitted legacy asset.
         for id in required {
@@ -95,7 +95,7 @@ struct AssetCatalogTests {
         let good = try JSONSerialization.jsonObject(
             with: SpecBundle.contract("asset-catalog-001")
         ) as! [String: Any]
-        let presentation = SpecBundle.contract("presentation-assets-003")
+        let presentation = SpecBundle.contract(ContractVersions.presentationAssets)
 
         func encode(_ object: [String: Any]) throws -> Data {
             try JSONSerialization.data(withJSONObject: object)

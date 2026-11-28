@@ -123,15 +123,15 @@ struct EnvironmentContractTests {
     /// never be backed. This is the renderer/contract agreement, asserted at
     /// the contract so a regression fails here rather than as missing fog.
     @Test func fogIDsResolveThroughThePresentationContract() throws {
-        let presentation = try SpecBundle.contract("presentation-assets-003")
+        let presentation = try SpecBundle.contract(ContractVersions.presentationAssets)
         let root = try #require(
             try JSONSerialization.jsonObject(with: presentation) as? [String: Any]
         )
         let environment = Set(root["environmentAssetIds"] as? [String] ?? [])
         #expect(environment.contains("env_fog_low"),
-                "presentation-assets-003 does not declare env_fog_low")
+                "presentation-assets-004 does not declare env_fog_low")
         #expect(environment.contains("env_fog_high"),
-                "presentation-assets-003 does not declare env_fog_high")
+                "presentation-assets-004 does not declare env_fog_high")
 
         // The two runtime consumers of that array must see the fog pair:
         // the library that decides whether the fog group is backed, and the
@@ -144,46 +144,17 @@ struct EnvironmentContractTests {
     }
 }
 
-/// Camera housings: `camera-placement-001` assigns a family per mount, and the
-/// renderer draws that family's art beneath the head clip.
+/// D-124 / BP-004 (`presentation-assets-004`): the 8 standard Municipal Cameras
+/// render complete-device animated `actor_camera_*` clips (`256×384`), retiring
+/// the 5 unmounted static `env_camera_*` housing PNGs while keeping distinct
+/// `HousingFamily` mapping helpers and the 2 Captain emitter housings.
 @Suite(.serialized)
 struct CameraHousingArtTests {
-    /// The mapping is hand-written because the IDs are not a case conversion of
-    /// the enum. A typo here would not fail anything loudly — the group would
-    /// simply never be backed and every Camera would silently lose its housing,
-    /// which is exactly the failure this asserts against.
-    @Test func everyHousingFamilyNamesADeclaredAsset() throws {
-        let presentation = try SpecBundle.contract("presentation-assets-003")
-        let root = try #require(
-            try JSONSerialization.jsonObject(with: presentation) as? [String: Any]
-        )
-        let declared = Set(root["environmentAssetIds"] as? [String] ?? [])
-        #expect(!declared.isEmpty)
-
-        for family in HousingFamily.allCases {
-            let assetId = EnvironmentLibrary.cameraAssetId(for: family)
-            #expect(
-                declared.contains(assetId),
-                "\(family.rawValue) maps to \(assetId), which the contract does not declare"
-            )
-        }
-    }
-
-    /// Distinct art per family is the whole point: placement varies the housing
-    /// so mounts read as different institutions.
-    @Test func familiesMapToDistinctAssets() {
+    @Test func standardCamerasUseCompleteDeviceClipsWithNoStaticEnvironmentHousings() throws {
+        let library = try EnvironmentLibrary.bundled()
+        #expect(library.ids(in: .camera).isEmpty)
         let ids = HousingFamily.allCases.map(EnvironmentLibrary.cameraAssetId(for:))
         #expect(Set(ids).count == ids.count)
-    }
-
-    /// Every declared `env_camera_` asset belongs to a family, so the bundle
-    /// never carries a housing nothing can draw.
-    @Test func noDeclaredHousingIsUnreachable() throws {
-        let library = try EnvironmentLibrary.bundled()
-        let reachable = Set(HousingFamily.allCases.map(EnvironmentLibrary.cameraAssetId(for:)))
-        for id in library.ids(in: .camera) {
-            #expect(reachable.contains(id), "\(id) is declared but no family maps to it")
-        }
     }
 }
 
@@ -245,8 +216,6 @@ struct EnvironmentAssetsAreDrawnTests {
     /// produced and the bundle filter ships what the contract declares; this
     /// list is the record that it is a decision and not an oversight.
     static let stagedForFacadeWork: Set<String> = [
-        "env_motif_repair",
-        "env_motif_counter_signal",
         "env_motif_broadcast_glyph"
     ]
 
@@ -317,13 +286,12 @@ struct CaptainCameraTests {
         #expect(library.path(for: "env_camera_captain_idle") == nil)
     }
 
-    /// Both groups are delivered and backed independently in the bundle.
-    @Test func captainAndStandardHousingsAreBothBacked() throws {
+    /// Captain emitter group is delivered and backed in the bundle.
+    @Test func captainHousingsAreBacked() throws {
         let library = try EnvironmentLibrary.bundled()
         #expect(library.ids(in: .captain).sorted() == ["env_camera_captain_active", "env_camera_captain_idle"])
-        #expect(library.isBacked(.camera))
         #expect(library.isBacked(.captain))
-        #expect(library.path(for: "env_camera_captain_active") == "env_camera_captain_active@1x.png")
+        #expect(library.path(for: "env_camera_captain_active") != nil)
     }
 
     @Test func everyEmitterHasAHousingAndOnlyTheLiveOneIsActive() throws {

@@ -70,14 +70,52 @@ struct TouchControllerTests {
     @Test func aDiagonalIsClampedToTheUnitCircle() {
         let box4 = TouchStandIn()
         var controller = TouchController()
-        // Well beyond the rim, diagonally, but inside the activation zone.
-        _ = controller.began(token: Self.token(box4), atPoints: CGPoint(x: 240, y: 20), layout: Self.layout())
+        // Start inside the resting base, then drag well beyond the rim diagonally.
+        _ = controller.began(token: Self.token(box4), atPoints: CGPoint(x: 100, y: 100), layout: Self.layout())
+        controller.moved(token: Self.token(box4), toPoints: CGPoint(x: 240, y: 20), layout: Self.layout())
         #expect(controller.stickTouch != nil)
         #expect(controller.moveX != 0 && controller.moveY != 0)
 
         let magnitude = (Double(controller.moveX) * Double(controller.moveX)
             + Double(controller.moveY) * Double(controller.moveY)).squareRoot()
         #expect(magnitude <= Double(TouchController.maximum) + 1)
+    }
+
+    /// D-125 floating-origin stick: touching inside `stickZone` outside the resting
+    /// base anchors cleanly at the thumb without an initial lurch, then returns to
+    /// `layout.stickCentre` on release.
+    @Test func offCenterPressFloatsStickOriginAndResetsOnRelease() {
+        let boxFloat = TouchStandIn()
+        var controller = TouchController()
+        let token = Self.token(boxFloat)
+        let offCenter = CGPoint(x: 210, y: 210)
+        #expect(controller.began(token: token, atPoints: offCenter, layout: Self.layout()) == .stick)
+        #expect(controller.activeStickCentre == offCenter)
+        #expect(controller.moveX == 0 && controller.moveY == 0)
+
+        controller.moved(token: token, toPoints: CGPoint(x: 210 + 72, y: 210), layout: Self.layout())
+        #expect(controller.moveX == Int16(TouchController.maximum))
+        #expect(controller.moveY == 0)
+
+        controller.ended(token: token)
+        #expect(controller.activeStickCentre == nil)
+    }
+
+    /// D-125 2.5D inverse stick rotation: pushing pure right on screen produces a
+    /// world vector whose 2.5D screen projection moves purely `+X` at full magnitude.
+    @Test func inverse25DRotationAlignsScreenDeflectionWithProjectedTravel() {
+        let boxRot = TouchStandIn()
+        var controller = TouchController()
+        controller.rotatesTo25DWorld = true
+        _ = controller.began(token: Self.token(boxRot), atPoints: CGPoint(x: 172, y: 100), layout: Self.layout())
+        let mag = hypot(Double(controller.moveX), Double(controller.moveY))
+        #expect(abs(mag - Double(TouchController.maximum)) <= 2)
+        let screenDelta = WorldProjection.toScreen(
+            worldX: CGFloat(controller.moveX),
+            worldY: CGFloat(controller.moveY)
+        )
+        #expect(screenDelta.x > 30_000)
+        #expect(abs(screenDelta.y) <= 2)
     }
 
     // MARK: - Claiming

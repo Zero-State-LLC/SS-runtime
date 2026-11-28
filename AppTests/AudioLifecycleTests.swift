@@ -1,3 +1,4 @@
+import AVFoundation
 import Testing
 @testable import SSRuntime
 import SurveillanceCore
@@ -63,5 +64,24 @@ struct AudioLifecycleTests {
         engine.setSuspended(false)
         try await Task.sleep(for: .milliseconds(150))
         #expect(!engine.musicDropped)
+    }
+
+    @Test func newOriginalAudioMastersDecodeCleanly() throws {
+        let catalog = try AssetCatalog.bundled()
+        let paths = catalog.deliveredAudioPaths
+        for id in [
+            "player_lethal_warning",
+            "music_observed",
+            "music_terminal_victory",
+            "music_terminal_defeat"
+        ] {
+            let fileName = try #require(paths[id], "\(id) must have a delivered path")
+            let url = try #require(RuntimeAssetBundle.url(forFile: fileName), "\(fileName) must exist in bundle")
+            let audioFile = try AVAudioFile(forReading: url)
+            #expect(audioFile.length > 0, "\(id) decoded 0 frames")
+        }
+        let engine = AudioEngine()
+        engine.preloadEffects()
+        #expect(engine.missingCueIds.isEmpty)
     }
 }

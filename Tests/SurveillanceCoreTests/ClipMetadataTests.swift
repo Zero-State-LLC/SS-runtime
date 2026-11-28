@@ -16,10 +16,11 @@ struct ClipMetadataTests {
         let cameraDirections = catalog.clips.filter { $0.actorRole == "camera" }.map(\.directions)
         let dodgeFramesLookLikeEvent = dodge.frameIds.contains("dodgeStarted")
         let camerasHaveNoDirections = cameraDirections.allSatisfy { $0.isEmpty }
-        let destroyDurationMs = destroy.frameIds.count * 1000 / (try #require(destroy.framesPerSecond))
+        let destroyTiming = try destroy.timing(forDirection: "none")
+        let destroyDurationMs = Int((destroyTiming.frameSeconds.reduce(0, +) * 1000).rounded())
         #expect(catalog.schemaVersion == ContractVersions.clipMetadata)
         #expect(catalog.animationVersion == ContractVersions.animation)
-        #expect(ids == ClipCatalog.requiredClipIds)
+        #expect(ids == ClipCatalog.v2ClipIds)
         #expect(dodge.directions == ClipCatalog.fourDirections)
         #expect(dodge.authoritativeEventMarker == EventType.dodgeStarted.rawValue)
         #expect(catalog.eventType(forClipId: "player_dodge") == .dodgeStarted)
@@ -107,10 +108,10 @@ struct ClipMetadataTests {
     @Test func bothLoadersRejectUnsupportedTimingAndMalformedScalars() throws {
         let catalog = try AssetCatalog.bundled()
         let mutations: [(inout [[String: Any]]) -> Void] = [
-            { $0[0]["timing"] = ["unitsPerSecond": 24, "frameUnits": [1, 2]] },
-            { $0[0]["framesPerSecond"] = 12.5 },
-            { $0[0]["framesPerSecond"] = true },
-            { $0[0]["framesPerSecond"] = 1e30 },
+            { $0[0]["framesPerSecond"] = 12 },
+            { $0[0]["timing"] = ["unitsPerSecond": 0, "frameUnits": [1]] },
+            { $0[0]["timing"] = ["unitsPerSecond": true, "frameUnits": [1]] },
+            { $0[0]["timing"] = ["unitsPerSecond": 24, "frameUnits": [1.5]] },
             { $0[0]["loop"] = 1 },
             { $0[0]["anchor"] = ["x": 32.5, "y": 56] },
             { $0[0]["anchor"] = ["x": true, "y": false] },
@@ -166,7 +167,7 @@ struct ClipMetadataTests {
     }
 
     private func mutatedBundled(_ mutate: (inout [[String: Any]]) -> Void) throws -> Data {
-        var root = try JSONSerialization.jsonObject(with: SpecBundle.contract("clip-metadata-001")) as! [String: Any]
+        var root = try JSONSerialization.jsonObject(with: SpecBundle.contract(ContractVersions.clipMetadata)) as! [String: Any]
         var clips = root["clips"] as! [[String: Any]]
         mutate(&clips)
         root["clips"] = clips

@@ -4,19 +4,14 @@ import SwiftUI
 
 /// Hosts the SpriteKit scene and the SwiftUI surfaces over it.
 ///
-/// `plan.md` §Architecture: "SpriteKit owns presentation, input sampling,
-/// audio, and animation. ... SwiftUI owns application lifecycle, menus,
-/// settings, protected overlays, and accessible non-gameplay controls."
+/// `plan.md` §Architecture & `run-shell-001` (D-125): dedicated `PauseOverlayView`
+/// (`PAUSED`: `RESUME / RESTART / SETTINGS / TITLE`) sits above gameplay while
+/// `SettingsView` opens only when explicitly chosen from Title or Pause.
 struct GameContainerView: View {
     @StateObject private var store = SettingsStore()
+    @State private var showPause = false
     @State private var showSettings = false
     @Environment(\.scenePhase) private var scenePhase
-    /// `run-shell-001` §8: the app presents the title surface on launch, and a
-    /// run begins only when the player asks for one.
-    ///
-    /// The debug pilot drives the simulation, not the shell, so a harness run
-    /// skips the title rather than waiting behind it for a tap that will never
-    /// come. Every `-SSAutopilot` and `-SSSeed` recipe keeps working unchanged.
     @State private var started = Self.startsImmediately
 
     private static var startsImmediately: Bool {
@@ -33,6 +28,10 @@ struct GameContainerView: View {
         return scene
     }()
 
+    private var shouldHoldSimulation: Bool {
+        !started || showPause || showSettings
+    }
+
     var body: some View {
         ZStack {
             game
@@ -43,6 +42,22 @@ struct GameContainerView: View {
                 onShare: { scene.presentShare() },
                 onRehearse: { _ = scene.rehearseCourt() }
             )
+            if showPause && started {
+                PauseOverlayView(
+                    onResume: { showPause = false },
+                    onRestart: {
+                        showPause = false
+                        scene.restartRun()
+                    },
+                    onSettings: { showSettings = true },
+                    onTitle: {
+                        showPause = false
+                        started = false
+                        scene.restartRun()
+                    }
+                )
+                .transition(.opacity)
+            }
             if !started {
                 TitleView(
                     onStart: startDailyRun,
@@ -54,46 +69,39 @@ struct GameContainerView: View {
         .sheet(isPresented: $showSettings) {
             SettingsView(store: store) { showSettings = false }
         }
-        // PC-008 for pause, and the same principle for the title surface: no
-        // simulation tick occurs while either is presented.
-        .onChange(of: showSettings) { _, presented in
-            scene.setPaused(presented || !started)
+        .onChange(of: showPause) { _, _ in
+            scene.setPaused(shouldHoldSimulation)
         }
-        .onChange(of: started) { _, running in
-            scene.setPaused(!running || showSettings)
+        .onChange(of: showSettings) { _, _ in
+            scene.setPaused(shouldHoldSimulation)
         }
-        // `run-shell.md` § 13.1 (D-106): a run that leaves the foreground comes
-        // back paused, on the Pause surface, and resumes only when the player
-        // resumes it. `.inactive` arrives first, including for a call banner or
-        // Control Center that never reaches the background.
+        .onChange(of: started) { _, _ in
+            scene.setPaused(shouldHoldSimulation)
+        }
+        // `run-shell-001` § 13.1 (D-106 / RS-046): leaving the foreground raises
+        // the Pause Overlay (`PAUSED`) and holds zero ticks until RESUME.
         .onChange(of: scenePhase) { _, phase in
             guard phase != .active, scene.pausesOnInterruption else { return }
             scene.setPaused(true)
-            showSettings = true
+            showPause = true
         }
     }
 
-    /// `run-shell.md` § 10.1: the date is read once, when Start is pressed,
-    /// and only here. The simulation receives a seed, never a date.
     private func startDailyRun() {
         guard let run = try? DailyRun(day: DailyRun.Day(utc: Date())) else { return }
+        showPause = false
         scene.beginDailyRun(run)
         started = true
     }
 
     private var game: some View {
-        GameplaySurface(scene: scene)
+        GameplaySurface(scene: scene, pausePresented: showPause)
             .ignoresSafeArea()
             .accessibilityLabel("Surveillance Survivor gameplay")
             .onAppear {
                 scene.apply(settings: store.settings)
-                // Hold the simulation until the player starts a run — but not
-                // when a harness run has already skipped the title, or this
-                // would pause the very thing the autopilot came to drive.
-                scene.setPaused(!started)
-                // Pause is a HUD control, so the scene raises it and SwiftUI
-                // presents the surface.
-                scene.onPauseRequested = { showSettings = true }
+                scene.setPaused(shouldHoldSimulation)
+                scene.onPauseRequested = { showPause = true }
             }
             .onChange(of: store.settings) { _, settings in
                 scene.apply(settings: settings)
@@ -115,17 +123,18 @@ private struct UpgradeOverlayHost: View {
 
 private struct GameplaySurface: View {
     let scene: GameScene
+    let pausePresented: Bool
     @ObservedObject var selection: UpgradeSelectionModel
     @ObservedObject var terminal: TerminalAccessibilityModel
-    init(scene: GameScene) {
+    init(scene: GameScene, pausePresented: Bool) {
         self.scene = scene
+        self.pausePresented = pausePresented
         self.selection = scene.upgradeSelection
         self.terminal = scene.terminalAccessibility
     }
     var body: some View {
         SpriteView(scene: scene, preferredFramesPerSecond: 60)
-            // F-007: the results overlay speaks for the surface while it shows.
-            .accessibilityHidden(selection.isPresented || terminal.surface != nil)
-            .allowsHitTesting(!selection.isPresented)
+            .accessibilityHidden(pausePresented || selection.isPresented || terminal.surface != nil)
+            .allowsHitTesting(!pausePresented && !selection.isPresented)
     }
 }
