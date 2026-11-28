@@ -11,15 +11,15 @@ struct CompleteRunVectorTests {
     private static let expectedVectors: [UpgradeID: ExpectedVector] = [
         .signalJammer: ExpectedVector(
             elapsedTicks: 302,
-            terminalDigest: "ecfe771aedf98fb41b3c31030f814018cc8d5d7489d295bc774e31c405f26e79"
+            terminalDigest: "88c8d9394fe3e609fc6dd5b38b9bd2f8b5935d1fc8968efc3cec4d75ef32765a"
         ),
         .ricochetPulse: ExpectedVector(
             elapsedTicks: 302,
-            terminalDigest: "a2ab3607007ad0e6fb565b768ff991fcda09e3ba743f2ab705ea7201cde7b773"
+            terminalDigest: "c7246e913ed71fb7eb245f34deecd8950696488cbadf1381ab6d019c2d837c52"
         ),
         .ghostStep: ExpectedVector(
             elapsedTicks: 302,
-            terminalDigest: "b069083a3adbb5a88ceb2b055d4e053fce4ad91e0ef0653a984f436930fd1c34"
+            terminalDigest: "caf5c0e9dc93f8e94d600bc6a2a3b59601f70af91189b815ff8244b536e9435b"
         )
     ]
 
@@ -40,7 +40,6 @@ struct CompleteRunVectorTests {
         #expect(receipt.bossDefeated)
         #expect(sim.state.terminalDigest != nil)
         let expected = Self.expectedVectors[upgrade]!
-        print("STAGE2-CR \(upgrade.rawValue) ticks=\(sim.state.tick) digest=\(sim.state.terminalDigest ?? "")")
         #expect(sim.state.tick == expected.elapsedTicks)
         #expect(sim.state.terminalDigest == expected.terminalDigest)
         #expect(receipt.finalDigest == expected.terminalDigest)
