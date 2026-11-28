@@ -139,7 +139,7 @@ public enum IsolatedKernel {
     }
 
     public static func distanceUnits(_ a: VecQ8, _ b: VecQ8) -> Int {
-        Int(IntMath.isqrt(a.distanceSquared(to: b)) / Q8.scale)
+        a.distanceUnits(to: b)
     }
 
     public static func slideIntoVerticalWall() -> VecQ8 {

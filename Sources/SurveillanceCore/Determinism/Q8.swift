@@ -82,6 +82,10 @@ public struct VecQ8: Equatable, Hashable, Sendable {
         let r = Int64(radiusUnits) * Q8.scale
         return distanceSquared(to: point) <= r * r
     }
+
+    public func distanceUnits(to other: VecQ8) -> Int {
+        Int(IntMath.isqrt(distanceSquared(to: other)) / Q8.scale)
+    }
 }
 
 public struct VecI: Equatable, Hashable, Sendable {

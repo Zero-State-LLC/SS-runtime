@@ -2,7 +2,7 @@
 ///
 /// bosses.md §Attack vocabulary and §Elite give every telegraph an exact shape,
 /// duration, and origin. The renderer must not re-derive them from sprites, so
-/// the shapes are projected here from authoritative state only.
+/// the shapes are projected here from authoritative state (`state.content`, `ADR-001`).
 ///
 /// A telegraph is a *preview* of the resolve that will run when
 /// `remainingTicks` reaches zero. Safety Rationale locks its heading on the
@@ -73,32 +73,8 @@ public struct TelegraphShape: Equatable, Sendable {
 }
 
 public enum TelegraphProjection {
-    // bosses.md §Safety Rationale.
-    public static let safetyRationaleTicks = 45
-    public static let safetyRationaleHalfAngleMilli = 35_000
-    public static let safetyRationaleRange = 260
-
-    // bosses.md §Narrow Tailoring.
-    public static let narrowTailoringTicks = 30
-    public static let narrowTailoringOffsetsMilli = [-12_000, 0, 12_000]
-    public static let narrowTailoringSpeed = 420
-    public static let narrowTailoringLifetime = 72
-    public static let narrowTailoringRadius = 7
-
-    // bosses.md §Temporary Order.
-    public static let temporaryOrderTicks = 48
-
-    // bosses.md §Independent Review.
-    public static let independentReviewTicks = 60
-    public static let independentReviewSpeed = 360
-    public static let independentReviewLifetime = 90
-    public static let independentReviewRadius = 7
-
-    // bosses.md §Elite Redaction Dash.
-    public static let dashTelegraphTicks = 36
-    public static let dashLaneWidth = 72
-    public static let dashSpeed = 288
-    public static let dashTicks = 30
+    public static var dashLaneWidth: Int { EliteCycleSpec.dashLaneWidthUnits }
+    public static var dashSpeed: Int { EliteCycleSpec.dashSpeedUnitsPerSecond }
 
     /// Reach of a projectile fired at `speed` world units/second for
     /// `lifetime` ticks at the authoritative 60 Hz rate.
@@ -129,6 +105,7 @@ public enum TelegraphProjection {
               let boss = state.enemies.first(where: { $0.archetype == .algorithmicModerate && $0.alive })
         else { return [] }
 
+        let attacks = state.content.bossSpec.attacks
         let origin = boss.position
         let originUnits = VecI(x: origin.x.unitsTruncated, y: origin.y.unitsTruncated)
         let heading = headingToPlayer(from: origin, player: state.player.position)
@@ -137,6 +114,7 @@ public enum TelegraphProjection {
 
         switch attack {
         case .safetyRationale:
+            let spec = attacks.safetyRationale
             return [
                 TelegraphShape(
                     kind: .cone,
@@ -144,19 +122,20 @@ public enum TelegraphProjection {
                     x: originUnits.x,
                     y: originUnits.y,
                     headingMilli: heading,
-                    halfAngleMilli: safetyRationaleHalfAngleMilli,
-                    rangeUnits: safetyRationaleRange,
+                    halfAngleMilli: spec.halfAngleMilli,
+                    rangeUnits: spec.range,
                     widthUnits: 0,
                     remainingTicks: runtime.telegraphRemaining,
-                    totalTicks: safetyRationaleTicks,
+                    totalTicks: spec.telegraph,
                     locked: locked,
                     key: "boss-safetyRationale"
                 )
             ]
 
         case .narrowTailoring:
-            let reach = projectileReach(speed: narrowTailoringSpeed, lifetimeTicks: narrowTailoringLifetime)
-            return narrowTailoringOffsetsMilli.enumerated().map { index, offset in
+            let spec = attacks.narrowTailoring
+            let reach = projectileReach(speed: spec.speed, lifetimeTicks: spec.lifetime)
+            return spec.angles.enumerated().map { index, offset in
                 TelegraphShape(
                     kind: .lane,
                     ownerId: boss.id,
@@ -165,17 +144,16 @@ public enum TelegraphProjection {
                     headingMilli: MilliDeg.normalize(heading + offset),
                     halfAngleMilli: 0,
                     rangeUnits: reach,
-                    widthUnits: narrowTailoringRadius * 2,
+                    widthUnits: spec.radius * 2,
                     remainingTicks: runtime.telegraphRemaining,
-                    totalTicks: narrowTailoringTicks,
+                    totalTicks: spec.telegraph,
                     locked: locked,
                     key: "boss-narrowTailoring-\(index)"
                 )
             }
 
         case .temporaryOrder:
-            // resolve() takes emitters[emitterIndex % count] and does not
-            // advance the index until it fires, so the pending emitter is known.
+            let spec = attacks.temporaryOrder
             let emitters = state.arena.captainCameraEmitters
             guard !emitters.isEmpty else { return [] }
             let emitter = emitters[runtime.emitterIndex % emitters.count]
@@ -190,17 +168,16 @@ public enum TelegraphProjection {
                     rangeUnits: emitter.rangeUnits,
                     widthUnits: 0,
                     remainingTicks: runtime.telegraphRemaining,
-                    totalTicks: temporaryOrderTicks,
+                    totalTicks: spec.telegraph,
                     locked: true,
                     key: "boss-temporaryOrder-\(emitter.id)"
                 )
             ]
 
         case .independentReview:
-            let reach = projectileReach(speed: independentReviewSpeed, lifetimeTicks: independentReviewLifetime)
-            // The omitted lane is the deterministic safe gap; showing the five
-            // that will actually fire is what makes the gap readable.
-            return BossSystem.independentReviewLanes(toPlayerMilli: heading)
+            let spec = attacks.independentReview
+            let reach = projectileReach(speed: spec.speed, lifetimeTicks: spec.lifetime)
+            return BossSystem.independentReviewLanes(toPlayerMilli: heading, laneCount: spec.lanes)
                 .enumerated()
                 .map { index, lane in
                     TelegraphShape(
@@ -211,9 +188,9 @@ public enum TelegraphProjection {
                         headingMilli: lane,
                         halfAngleMilli: 0,
                         rangeUnits: reach,
-                        widthUnits: independentReviewRadius * 2,
+                        widthUnits: spec.radius * 2,
                         remainingTicks: runtime.telegraphRemaining,
-                        totalTicks: independentReviewTicks,
+                        totalTicks: spec.telegraph,
                         locked: locked,
                         key: "boss-independentReview-\(index)"
                     )
@@ -222,7 +199,8 @@ public enum TelegraphProjection {
     }
 
     static func eliteTelegraphs(_ state: WorldState) -> [TelegraphShape] {
-        state.enemies
+        let cycle = state.content.eliteCycle
+        return state.enemies
             .filter { $0.alive && $0.state == .dashTelegraph }
             .sorted { $0.id.raw < $1.id.raw }
             .map { enemy in
@@ -233,10 +211,13 @@ public enum TelegraphProjection {
                     y: enemy.position.y.unitsTruncated,
                     headingMilli: headingToPlayer(from: enemy.position, player: state.player.position),
                     halfAngleMilli: 0,
-                    rangeUnits: projectileReach(speed: dashSpeed, lifetimeTicks: dashTicks),
-                    widthUnits: dashLaneWidth,
+                    rangeUnits: projectileReach(
+                        speed: EliteCycleSpec.dashSpeedUnitsPerSecond,
+                        lifetimeTicks: cycle.dashTicks
+                    ),
+                    widthUnits: EliteCycleSpec.dashLaneWidthUnits,
                     remainingTicks: enemy.stateTicks,
-                    totalTicks: dashTelegraphTicks,
+                    totalTicks: cycle.dashTelegraphTicks,
                     locked: enemy.stateTicks <= 1,
                     key: "elite-dash-\(enemy.id.raw)"
                 )

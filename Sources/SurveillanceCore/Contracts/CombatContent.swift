@@ -81,6 +81,12 @@ public struct StandardEnemyStats: Equatable, Sendable {
         public var radius: Int
         public var damage: Int
     }
+
+    /// Authoritative initial special-attack delay from `combat-content-010`,
+    /// replacing duplicated per-archetype switch tables (`ADR-001`).
+    public var firstSpecialDelay: Int? {
+        pulse?.first ?? charge?.first ?? shot?.first ?? mine?.first
+    }
 }
 
 public struct WaveMember: Equatable, Sendable {
@@ -250,6 +256,93 @@ public struct BossPhaseBands: Equatable, Sendable {
     }
 }
 
+/// `combat-content-010` `elite.cycle` (`bosses-002` §Elite): single source of
+/// truth for the Improper Search Daemon's 6-stage state cycle (`ADR-001`).
+public struct EliteCycleSpec: Equatable, Sendable {
+    public static let dashSpeedUnitsPerSecond = 288
+    public static let dashLaneWidthUnits = 72
+
+    public var pursuitTicks: Int
+    public var queryTelegraphTicks: Int
+    public var queryResolveTicks: Int
+    public var dashTelegraphTicks: Int
+    public var dashTicks: Int
+    public var recoverTicks: Int
+}
+
+public struct BossRatio: Equatable, Sendable {
+    public var numerator: Int
+    public var denominator: Int
+
+    public func scale(_ base: Int) -> Int {
+        Int(IntMath.divHalfAway(Int64(base) * Int64(numerator), Int64(denominator)))
+    }
+}
+
+public struct BossPhaseSpec: Equatable, Sendable {
+    public var id: BossPhase
+    public var minHp: Int
+    public var observation: BossRatio
+    public var speed: BossRatio
+    public var contact: BossRatio
+    public var orbit: BossRatio
+    public var sequence: [BossAttackID]
+}
+
+public struct BossAttackSpecs: Equatable, Sendable {
+    public struct SafetyRationale: Equatable, Sendable {
+        public var telegraph: Int
+        public var range: Int
+        public var angle: Int
+        public var damage: Int
+        public var cooldown: Int
+        public var halfAngleMilli: Int { angle / 2 }
+    }
+
+    public struct NarrowTailoring: Equatable, Sendable {
+        public var telegraph: Int
+        public var angles: [Int]
+        public var speed: Int
+        public var radius: Int
+        public var lifetime: Int
+        public var damage: Int
+        public var cooldown: Int
+    }
+
+    public struct TemporaryOrder: Equatable, Sendable {
+        public var telegraph: Int
+        public var active: Int
+        public var pulseInterval: Int
+        public var exposure: Int
+        public var cooldown: Int
+    }
+
+    public struct IndependentReview: Equatable, Sendable {
+        public var telegraph: Int
+        public var lanes: Int
+        public var projectiles: Int
+        public var speed: Int
+        public var radius: Int
+        public var lifetime: Int
+        public var damage: Int
+        public var cooldown: Int
+    }
+
+    public var safetyRationale: SafetyRationale
+    public var narrowTailoring: NarrowTailoring
+    public var temporaryOrder: TemporaryOrder
+    public var independentReview: IndependentReview
+}
+
+/// `combat-content-010` `boss` (`bosses-002`): single source of truth for
+/// Captain phase multipliers, attack sequences, telegraphs, and resolves (`ADR-001`).
+public struct BossSpec: Equatable, Sendable {
+    public var initialDelay: Int
+    public var transitionRecovery: Int
+    public var phases: [BossPhase: BossPhaseSpec]
+    public var attacks: BossAttackSpecs
+}
+
 public struct EncounterSpec: Equatable, Sendable {
     public var zone: String
     public var totals: Int
@@ -305,12 +398,14 @@ public struct CombatContent: Equatable, Sendable {
     public var eliteSpeed: Int
     public var eliteContactDps: Int
     public var eliteSpawnDelay: Int
+    public var eliteCycle: EliteCycleSpec
     public var bossHP: Int
     public var bossRadius: Int
     public var bossSpeed: Int
     public var bossContactDps: Int
     public var bossInitialDelay: Int
     public var bossPhaseBands: BossPhaseBands
+    public var bossSpec: BossSpec
     public var heat: HeatSpec
     public var awareness: AwarenessSpec
     public var patrol: PatrolSpec
@@ -335,25 +430,46 @@ public struct CombatContent: Equatable, Sendable {
         }
         let elite = try decodeObject(root["elite"], path: "elite")
         let boss = try decodeObject(root["boss"], path: "boss")
+        let enemies = try parseEnemies(root["standardEnemies"])
+        let encounters = try parseEncounters(root["encounters"])
+        let eliteHP = try elite.int("hp", within: "elite")
+        let eliteRadius = try elite.int("radius", within: "elite")
+        let eliteSpeed = try elite.int("speed", within: "elite")
+        let eliteContactDps = try elite.int("contactDps", within: "elite")
+        let eliteSpawnDelay = try elite.int("spawnDelay", within: "elite")
+        let bossHP = try boss.int("hp", within: "boss")
+        let bossRadius = try boss.int("radius", within: "boss")
+        let bossSpeed = try boss.int("baseSpeed", within: "boss")
+        let bossContactDps = try boss.int("baseContactDps", within: "boss")
+        let bossInitialDelay = try boss.int("initialDelay", within: "boss")
+        let bossPhaseBands = try parseBossBands(boss["phases"], hp: bossHP)
+        let heat = try parseHeat(root["heat"])
+        let awareness = try parseAwareness(root["awareness"])
+        let patrol = try parsePatrol(root["patrol"])
+        let player = try parsePlayer(root["player"])
+        let eliteCycle = try parseEliteCycle(elite["cycle"])
+        let bossSpec = try parseBossSpec(boss, initialDelay: bossInitialDelay)
 
         let content = CombatContent(
-            standardEnemies: try parseEnemies(root["standardEnemies"]),
-            encounters: try parseEncounters(root["encounters"]),
-            eliteHP: try elite.int("hp", within: "elite"),
-            eliteRadius: try elite.int("radius", within: "elite"),
-            eliteSpeed: try elite.int("speed", within: "elite"),
-            eliteContactDps: try elite.int("contactDps", within: "elite"),
-            eliteSpawnDelay: try elite.int("spawnDelay", within: "elite"),
-            bossHP: try boss.int("hp", within: "boss"),
-            bossRadius: try boss.int("radius", within: "boss"),
-            bossSpeed: try boss.int("baseSpeed", within: "boss"),
-            bossContactDps: try boss.int("baseContactDps", within: "boss"),
-            bossInitialDelay: try boss.int("initialDelay", within: "boss"),
-            bossPhaseBands: try parseBossBands(boss["phases"], hp: try boss.int("hp", within: "boss")),
-            heat: try parseHeat(root["heat"]),
-            awareness: try parseAwareness(root["awareness"]),
-            patrol: try parsePatrol(root["patrol"]),
-            player: try parsePlayer(root["player"])
+            standardEnemies: enemies,
+            encounters: encounters,
+            eliteHP: eliteHP,
+            eliteRadius: eliteRadius,
+            eliteSpeed: eliteSpeed,
+            eliteContactDps: eliteContactDps,
+            eliteSpawnDelay: eliteSpawnDelay,
+            eliteCycle: eliteCycle,
+            bossHP: bossHP,
+            bossRadius: bossRadius,
+            bossSpeed: bossSpeed,
+            bossContactDps: bossContactDps,
+            bossInitialDelay: bossInitialDelay,
+            bossPhaseBands: bossPhaseBands,
+            bossSpec: bossSpec,
+            heat: heat,
+            awareness: awareness,
+            patrol: patrol,
+            player: player
         )
         // Last, so a payload broken elsewhere still reports that field first.
         try validateStandardEnemyAbilities(content.standardEnemies)
@@ -505,6 +621,172 @@ public struct CombatContent: Equatable, Sendable {
         }
         guard floors.last == 1 else { throw CombatContentError.wrongType("boss.phases[3].minHp") }
         return BossPhaseBands(minHp: floors)
+    }
+
+    private static func parseEliteCycle(_ raw: Any?) throws -> EliteCycleSpec {
+        let entries = try decodeArray(raw, path: "elite.cycle")
+        let expectedNames = ["pursuit", "queryTelegraph", "queryResolve", "dashTelegraph", "dash", "recover"]
+        guard entries.count == expectedNames.count else {
+            throw CombatContentError.wrongType("elite.cycle")
+        }
+        var durations: [Int] = []
+        for (index, item) in entries.enumerated() {
+            let path = "elite.cycle[\(index)]"
+            guard let pair = item as? [Any], pair.count == 2,
+                  let name = pair[0] as? String, name == expectedNames[index],
+                  let ticks = JSONScalar.int(pair[1]), ticks >= 0
+            else {
+                throw CombatContentError.wrongType(path)
+            }
+            if name != "queryResolve", ticks < 1 {
+                throw CombatContentError.wrongType(path)
+            }
+            durations.append(ticks)
+        }
+        return EliteCycleSpec(
+            pursuitTicks: durations[0],
+            queryTelegraphTicks: durations[1],
+            queryResolveTicks: durations[2],
+            dashTelegraphTicks: durations[3],
+            dashTicks: durations[4],
+            recoverTicks: durations[5]
+        )
+    }
+
+    private static func parseRatio(_ raw: Any?, path: String, allowNegativeNumerator: Bool = false) throws -> BossRatio {
+        guard raw != nil else { throw CombatContentError.missingField(path) }
+        guard let pair = raw as? [Any], pair.count == 2,
+              let numerator = JSONScalar.int(pair[0]),
+              let denominator = JSONScalar.int(pair[1]), denominator > 0,
+              allowNegativeNumerator || numerator >= 0
+        else {
+            throw CombatContentError.wrongType(path)
+        }
+        return BossRatio(numerator: numerator, denominator: denominator)
+    }
+
+    private static func parseBossSpec(_ boss: [String: Any], initialDelay: Int) throws -> BossSpec {
+        let transitionRecovery = try boss.int("transitionRecovery", within: "boss")
+        guard transitionRecovery >= 0 else {
+            throw CombatContentError.wrongType("boss.transitionRecovery")
+        }
+        let rawPhases = try decodeArray(boss["phases"], path: "boss.phases")
+        var phases: [BossPhase: BossPhaseSpec] = [:]
+        for (index, entry) in rawPhases.enumerated() {
+            let path = "boss.phases[\(index)]"
+            let phaseObj = try decodeObject(entry, path: path)
+            let phaseId = BossPhase.receiptOrder[index]
+            let minHp = try phaseObj.int("minHp", within: path)
+            let observation = try parseRatio(phaseObj["observation"], path: "\(path).observation")
+            let speed = try parseRatio(phaseObj["speed"], path: "\(path).speed")
+            let contact = try parseRatio(phaseObj["contact"], path: "\(path).contact")
+            let orbit = try parseRatio(phaseObj["orbit"], path: "\(path).orbit", allowNegativeNumerator: true)
+            guard let rawSeq = phaseObj["sequence"] else {
+                throw CombatContentError.missingField("\(path).sequence")
+            }
+            guard let seqNames = rawSeq as? [String], !seqNames.isEmpty else {
+                throw CombatContentError.wrongType("\(path).sequence")
+            }
+            let sequence = try seqNames.map { name -> BossAttackID in
+                guard let id = BossAttackID(rawValue: name) else {
+                    throw CombatContentError.wrongType("\(path).sequence")
+                }
+                return id
+            }
+            phases[phaseId] = BossPhaseSpec(
+                id: phaseId,
+                minHp: minHp,
+                observation: observation,
+                speed: speed,
+                contact: contact,
+                orbit: orbit,
+                sequence: sequence
+            )
+        }
+
+        let attacksObj = try decodeObject(boss["attacks"], path: "boss.attacks")
+        let allowedAttacks: Set<String> = [
+            "safetyRationale", "narrowTailoring", "temporaryOrder", "independentReview"
+        ]
+        for key in attacksObj.keys.sorted() where !allowedAttacks.contains(key) {
+            throw CombatContentError.wrongType("boss.attacks.\(key)")
+        }
+
+        let srValues = try strictInts(attacksObj["safetyRationale"], block: "boss.attacks.safetyRationale", minimums: [
+            "telegraph": 1, "range": 1, "angle": 1, "damage": 1, "cooldown": 0
+        ])
+        let safetyRationale = BossAttackSpecs.SafetyRationale(
+            telegraph: srValues["telegraph"]!,
+            range: srValues["range"]!,
+            angle: srValues["angle"]!,
+            damage: srValues["damage"]!,
+            cooldown: srValues["cooldown"]!
+        )
+
+        let ntPath = "boss.attacks.narrowTailoring"
+        var ntBlock = try decodeObject(attacksObj["narrowTailoring"], path: ntPath)
+        guard let rawAngles = ntBlock.removeValue(forKey: "angles") else {
+            throw CombatContentError.missingField("\(ntPath).angles")
+        }
+        guard let angleItems = rawAngles as? [Any], !angleItems.isEmpty else {
+            throw CombatContentError.wrongType("\(ntPath).angles")
+        }
+        let angles = angleItems.compactMap { JSONScalar.int($0) }
+        guard angles.count == angleItems.count else {
+            throw CombatContentError.wrongType("\(ntPath).angles")
+        }
+        let ntValues = try strictInts(ntBlock, block: ntPath, minimums: [
+            "telegraph": 1, "speed": 1, "radius": 1, "lifetime": 1, "damage": 1, "cooldown": 0
+        ])
+        let narrowTailoring = BossAttackSpecs.NarrowTailoring(
+            telegraph: ntValues["telegraph"]!,
+            angles: angles,
+            speed: ntValues["speed"]!,
+            radius: ntValues["radius"]!,
+            lifetime: ntValues["lifetime"]!,
+            damage: ntValues["damage"]!,
+            cooldown: ntValues["cooldown"]!
+        )
+
+        let toValues = try strictInts(attacksObj["temporaryOrder"], block: "boss.attacks.temporaryOrder", minimums: [
+            "telegraph": 1, "active": 1, "pulseInterval": 1, "exposure": 1, "cooldown": 0
+        ])
+        let temporaryOrder = BossAttackSpecs.TemporaryOrder(
+            telegraph: toValues["telegraph"]!,
+            active: toValues["active"]!,
+            pulseInterval: toValues["pulseInterval"]!,
+            exposure: toValues["exposure"]!,
+            cooldown: toValues["cooldown"]!
+        )
+
+        let irValues = try strictInts(attacksObj["independentReview"], block: "boss.attacks.independentReview", minimums: [
+            "telegraph": 1, "lanes": 2, "projectiles": 1, "speed": 1, "radius": 1, "lifetime": 1, "damage": 1, "cooldown": 0
+        ])
+        guard irValues["projectiles"]! == irValues["lanes"]! - 1 else {
+            throw CombatContentError.wrongType("boss.attacks.independentReview.projectiles")
+        }
+        let independentReview = BossAttackSpecs.IndependentReview(
+            telegraph: irValues["telegraph"]!,
+            lanes: irValues["lanes"]!,
+            projectiles: irValues["projectiles"]!,
+            speed: irValues["speed"]!,
+            radius: irValues["radius"]!,
+            lifetime: irValues["lifetime"]!,
+            damage: irValues["damage"]!,
+            cooldown: irValues["cooldown"]!
+        )
+
+        return BossSpec(
+            initialDelay: initialDelay,
+            transitionRecovery: transitionRecovery,
+            phases: phases,
+            attacks: BossAttackSpecs(
+                safetyRationale: safetyRationale,
+                narrowTailoring: narrowTailoring,
+                temporaryOrder: temporaryOrder,
+                independentReview: independentReview
+            )
+        )
     }
 
     /// A flat block of integers: every key required and exactly typed. An

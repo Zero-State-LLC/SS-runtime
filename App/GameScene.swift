@@ -14,9 +14,6 @@ final class GameSession {
     /// D-101 quiet-approach tag and captions, read from the authoritative latch.
     private var quietApproach = QuietApproachProjector()
     private(set) var quietFrame = QuietApproachProjector.Frame(tagVisible: true, caption: nil)
-    /// D-089 "first unaware enemy on screen" copy, derived from the snapshot.
-    private var awarenessHint = AwarenessHintProjector()
-    private(set) var awarenessHintCopy: String?
     private var audioProjector = AudioProjector()
     /// Hurt, stagger, and defeat clips driven by authoritative events.
     private var reactions = (try? ReactionClipTracker.bundled()) ?? .empty
@@ -214,10 +211,6 @@ final class GameSession {
 #if DEBUG
         markStage("audioAndCaptionBoard")
 #endif
-        awarenessHintCopy = awarenessHint.project(simulation.state)
-#if DEBUG
-        markStage("awarenessSnapshotAndHint")
-#endif
         cachedSnapshot = nil
         persistTerminalReceiptIfNeeded()
 #if DEBUG
@@ -278,8 +271,6 @@ final class GameSession {
         reinforcementCopy = nil
         quietApproach.reset()
         quietFrame = QuietApproachProjector.Frame(tagVisible: true, caption: nil)
-        awarenessHint.reset()
-        awarenessHintCopy = nil
         feel.reset()
         reactions.reset()
         audio = AudioProjection.silent
@@ -337,12 +328,16 @@ final class GameSession {
 #endif
 
     var snapshot: PresentationSnapshot {
+        var aliveEnemies = 0
+        for enemy in simulation.state.enemies where enemy.alive {
+            aliveEnemies += 1
+        }
         if let cachedSnapshot,
            cachedSnapshot.tick == simulation.state.tick,
            cachedSnapshot.outcome == simulation.state.outcome,
            cachedSnapshot.upgradePending == simulation.state.upgrade.pending,
            cachedSnapshot.playerIntegrity == simulation.state.player.integrity,
-           cachedSnapshot.enemies.count == simulation.state.enemies.filter(\.alive).count,
+           cachedSnapshot.enemies.count == aliveEnemies,
            cachedSnapshot.camerasDestroyed == simulation.state.destructions.count
         {
             return cachedSnapshot
@@ -352,9 +347,11 @@ final class GameSession {
             let pDir = ClipFrameLibrary.cameraSpaceDirection(forFacing: simulation.state.player.facing)
             built.playerDirection = pDir
             built.player.direction = pDir
-            let velocityById = Dictionary(
-                uniqueKeysWithValues: simulation.state.enemies.filter(\.alive).map { ($0.id, $0.velocity) }
-            )
+            var velocityById: [EntityID: VecQ8] = [:]
+            velocityById.reserveCapacity(aliveEnemies)
+            for enemy in simulation.state.enemies where enemy.alive {
+                velocityById[enemy.id] = enemy.velocity
+            }
             for idx in built.enemies.indices {
                 if let vel = velocityById[built.enemies[idx].id] {
                     built.enemies[idx].direction = ClipFrameLibrary.cameraSpaceDirection(forFacing: vel)
@@ -408,7 +405,17 @@ final class GameScene: SKScene {
     private let instrumentation = RunInstrumentation()
     private let deviceRunTracker = DeviceRunTracker()
     private var terminalEvidenceStored = false
+    private var d021CeilingExported = false
+    nonisolated(unsafe) private var memoryWarningObserver: NSObjectProtocol?
+    nonisolated(unsafe) private var ghostLoadTask: Task<Void, Never>?
     private let renderer = WorldRenderer()
+
+    deinit {
+        if let observer = memoryWarningObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
+        ghostLoadTask?.cancel()
+    }
 #if DEBUG
     private var isLegacyBenchmarkMode = false
 
@@ -592,13 +599,15 @@ final class GameScene: SKScene {
         hud.root.zPosition = 1000
         if hud.root.parent == nil { cameraNode.addChild(hud.root) }
         view.isMultipleTouchEnabled = true
-        NotificationCenter.default.addObserver(
-            forName: UIApplication.didReceiveMemoryWarningNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.instrumentation.noteMemoryWarning()
+        if memoryWarningObserver == nil {
+            memoryWarningObserver = NotificationCenter.default.addObserver(
+                forName: UIApplication.didReceiveMemoryWarningNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.instrumentation.noteMemoryWarning()
+                }
             }
         }
 #if DEBUG
@@ -640,6 +649,16 @@ final class GameScene: SKScene {
         soundEngine.preloadEffects()
         updateViewportAndHUD(for: view)
         redraw()
+    }
+
+    override func willMove(from view: SKView) {
+        if let observer = memoryWarningObserver {
+            NotificationCenter.default.removeObserver(observer)
+            memoryWarningObserver = nil
+        }
+        ghostLoadTask?.cancel()
+        ghostLoadTask = nil
+        super.willMove(from: view)
     }
 
     override func didChangeSize(_ oldSize: CGSize) {
@@ -722,6 +741,8 @@ final class GameScene: SKScene {
             if settings.ghostEnabled {
                 if !session.simulation.isTerminal { loadGhost() }
             } else {
+                ghostLoadTask?.cancel()
+                ghostLoadTask = nil
                 ghost = nil
                 ghostGeneration += 1
             }
@@ -990,20 +1011,27 @@ final class GameScene: SKScene {
             consecutiveCompleteRuns: deviceRunTracker.consecutiveCompleteRuns,
             atlasMemoryBytes: atlasBytes > 0 ? UInt64(atlasBytes) : nil
         )
-        _ = try? ReleaseEvidenceStore.exportDeviceRunEvidence(deviceEvidence)
-        guard deviceRunTracker.consecutiveCompleteRuns >= 3 else { return }
+        do {
+            _ = try ReleaseEvidenceStore.exportDeviceRunEvidence(deviceEvidence)
+        } catch {
+            Self.qaLog.error("QA_DEVICE_EVIDENCE_EXPORT failed: \(String(describing: error), privacy: .public)")
+        }
+        guard deviceRunTracker.consecutiveCompleteRuns >= 3, !d021CeilingExported else { return }
+        d021CeilingExported = true
         // D-021 profiling simulates the peak-density scenarios, the replay
-        // matrix and complete runs. It runs off the main thread so the terminal
-        // surface stays responsive; it may still share the CPU with a run
-        // started immediately after.
+        // matrix and complete runs. It runs off the main thread once upon
+        // reaching the 3-run streak so the terminal surface stays responsive.
         Task.detached(priority: .utility) {
-            guard let simulationCeilings = try? D021CeilingEvaluator.profileAndMeasure(),
-                  let settled = deviceEvidence.settledD021Ceilings(from: simulationCeilings)
-            else { return }
-            _ = try? ReleaseEvidenceStore.exportReleaseCandidateWithBundledPlaytests(
-                deviceEvidence: [deviceEvidence],
-                d021DeviceProfiling: settled
-            )
+            do {
+                let simulationCeilings = try D021CeilingEvaluator.profileAndMeasure()
+                guard let settled = deviceEvidence.settledD021Ceilings(from: simulationCeilings) else { return }
+                _ = try ReleaseEvidenceStore.exportReleaseCandidateWithBundledPlaytests(
+                    deviceEvidence: [deviceEvidence],
+                    d021DeviceProfiling: settled
+                )
+            } catch {
+                Self.qaLog.error("QA_RC_EVIDENCE_EXPORT failed: \(String(describing: error), privacy: .public)")
+            }
         }
     }
 
@@ -1134,6 +1162,8 @@ final class GameScene: SKScene {
     /// Loads today's best and verifies it off the main thread: a full replay
     /// is thousands of ticks. The ghost catches up to the live tick on attach.
     private func loadGhost() {
+        ghostLoadTask?.cancel()
+        ghostLoadTask = nil
         ghost = nil
         ghostGeneration += 1
         guard settings.ghostEnabled,
@@ -1142,8 +1172,10 @@ final class GameScene: SKScene {
         else { return }
         let generation = ghostGeneration
         let seed = dailyRun.seed
-        Task.detached(priority: .utility) { [weak self] in
+        ghostLoadTask = Task.detached(priority: .utility) { [weak self] in
+            guard !Task.isCancelled else { return }
             let verified = GhostRun(record: record, liveIdentity: .current, liveSeed: seed)
+            guard !Task.isCancelled else { return }
             await self?.attachGhost(verified, generation: generation)
         }
     }
@@ -1166,6 +1198,8 @@ final class GameScene: SKScene {
     /// `run-shell-001` TITLE from Pause: exits the Daily Run cleanly without
     /// spawning background ghost verification while parked on `TitleView`.
     func returnToTitle() {
+        ghostLoadTask?.cancel()
+        ghostLoadTask = nil
         dailyRun = nil
         flavour = nil
         ghost = nil
@@ -1183,6 +1217,8 @@ final class GameScene: SKScene {
     func rehearseCourt() -> Bool {
         guard session.beginRehearsal() else { return false }
         resetForNewSimulation()
+        ghostLoadTask?.cancel()
+        ghostLoadTask = nil
         ghost = nil
         ghostGeneration += 1
         terminalEvidenceStored = true
@@ -1476,7 +1512,6 @@ final class GameScene: SKScene {
         hud.captions = session.captionBoard.visible(at: snap.tick, setting: settings.captions)
         hud.reinforcementCopy = session.reinforcementCopy
         hud.quietFrame = session.quietFrame
-        hud.awarenessHintCopy = session.awarenessHintCopy
         hud.render(snap, cameraHUD: session.cameraHUDProjection, paused: runPaused)
         announceForVoiceOver(snap)
     }

@@ -62,6 +62,26 @@ public enum Steering {
 }
 
 public enum EnemySystem {
+    /// Canonical contact-threat selection: living aware enemies overlapping the
+    /// Player, ordered by descending DPS then ascending `EntityID`, capped at 3.
+    public static func topContactThreats(
+        enemies: [EnemyBody],
+        playerPosition: VecQ8
+    ) -> [(dps: Int, id: EntityID)] {
+        var threats: [(dps: Int, id: EntityID)] = []
+        for enemy in enemies where enemy.alive && !enemy.isUnaware {
+            let combined = Int64(PlayerBody.radiusUnits + enemy.radius) * Q8.scale
+            if playerPosition.distanceSquared(to: enemy.position) <= combined * combined {
+                threats.append((enemy.contactDps, enemy.id))
+            }
+        }
+        threats.sort {
+            if $0.dps != $1.dps { return $0.dps > $1.dps }
+            return $0.id < $1.id
+        }
+        return Array(threats.prefix(3))
+    }
+
     public static func step(
         enemies: inout [EnemyBody],
         player: PlayerBody,
@@ -299,6 +319,7 @@ public enum EnemySystem {
                 &enemy,
                 player: player,
                 speed: speed,
+                cycle: content.eliteCycle,
                 bounds: bounds,
                 solids: solids,
                 playerDamage: &playerDamage
@@ -313,6 +334,7 @@ public enum EnemySystem {
         _ enemy: inout EnemyBody,
         player: PlayerBody,
         speed: Int64,
+        cycle: EliteCycleSpec,
         bounds: AABB,
         solids: [(id: String, box: AABB)],
         playerDamage: inout Int
@@ -339,15 +361,16 @@ public enum EnemySystem {
         case .pursue:
             enemy.queryMarkers = DaemonQuery.markers(playerPosition: player.position, facing: player.facing)
             enemy.state = .queryTelegraph
-            enemy.stateTicks = 45
+            enemy.stateTicks = cycle.queryTelegraphTicks
             enemy.velocity = .zero
         case .queryTelegraph:
             enemy.state = .queryResolve
-            enemy.stateTicks = 0
+            enemy.stateTicks = cycle.queryResolveTicks
             stepDaemon(
                 &enemy,
                 player: player,
                 speed: speed,
+                cycle: cycle,
                 bounds: bounds,
                 solids: solids,
                 playerDamage: &playerDamage
@@ -355,23 +378,23 @@ public enum EnemySystem {
         case .queryResolve:
             playerDamage += DaemonQuery.damage(playerPosition: player.position, markers: enemy.queryMarkers)
             enemy.state = .dashTelegraph
-            enemy.stateTicks = 36
+            enemy.stateTicks = cycle.dashTelegraphTicks
             enemy.velocity = .zero
         case .dashTelegraph:
             enemy.state = .dash
-            enemy.stateTicks = 30
+            enemy.stateTicks = cycle.dashTicks
             enemy.velocity = Steering.toward(
                 enemy.position,
-                player.position,
-                speedPerTickQ8: Steering.speedQ8(288)
+                player: player,
+                speedPerTickQ8: Steering.speedQ8(EliteCycleSpec.dashSpeedUnitsPerSecond)
             )
         case .dash:
             enemy.state = .recover
-            enemy.stateTicks = 60
+            enemy.stateTicks = cycle.recoverTicks
             enemy.velocity = .zero
         default:
             enemy.state = .pursue
-            enemy.stateTicks = 120
+            enemy.stateTicks = cycle.pursuitTicks
             let target = CaptainPath.approach(
                 from: enemy.position,
                 to: player.position,

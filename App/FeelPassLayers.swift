@@ -49,6 +49,7 @@ final class NearMissEdgeLayer {
 
     let node = SKNode()
     private var edges: [EntityID: SKShapeNode] = [:]
+    private var edgeOutlines: [EntityID: [VecI]] = [:]
 
     init() {
         node.zPosition = CGFloat(WorldRenderer.Layer.cameraFields.rawValue) + 0.5
@@ -57,6 +58,7 @@ final class NearMissEdgeLayer {
     func reset() {
         node.removeAllChildren()
         edges = [:]
+        edgeOutlines = [:]
     }
 
     /// Ids with a bright edge this frame (for tests and evidence).
@@ -67,6 +69,7 @@ final class NearMissEdgeLayer {
         for (id, edge) in edges where !lit.contains(id) {
             edge.removeFromParent()
             edges.removeValue(forKey: id)
+            edgeOutlines.removeValue(forKey: id)
         }
         let intensity = CGFloat(PatrolNearMiss.edgeIntensity(frame: frame, reducedMotion: reducedMotion))
         for cone in snap.patrolCones where lit.contains(cone.id) {
@@ -80,7 +83,10 @@ final class NearMissEdgeLayer {
                 edges[cone.id] = shape
                 return shape
             }()
-            edge.path = Geometry.polygonPath(cone.outline)
+            if edgeOutlines[cone.id] != cone.outline || edge.path == nil {
+                edge.path = Geometry.polygonPath(cone.outline)
+                edgeOutlines[cone.id] = cone.outline
+            }
             edge.lineWidth = 3
             edge.alpha = intensity
         }

@@ -39,18 +39,11 @@ public enum LethalWarning {
     }
 
     private static func contactWouldExhaust(_ state: WorldState) -> Bool {
-        var threats: [(dps: Int, id: EntityID)] = []
-        for enemy in state.enemies where enemy.alive && !enemy.isUnaware {
-            let combined = Int64(PlayerBody.radiusUnits + enemy.radius) * Q8.scale
-            if state.player.position.distanceSquared(to: enemy.position) <= combined * combined {
-                threats.append((enemy.contactDps, enemy.id))
-            }
-        }
-        threats.sort {
-            if $0.dps != $1.dps { return $0.dps > $1.dps }
-            return $0.id < $1.id
-        }
-        let dps = threats.prefix(3).reduce(0) { $0 + $1.dps }
+        let threats = EnemySystem.topContactThreats(
+            enemies: state.enemies,
+            playerPosition: state.player.position
+        )
+        let dps = threats.reduce(0) { $0 + $1.dps }
         return contactWouldExhaust(
             integrity: state.player.integrity,
             remainderHundredths: state.player.damageRemainderHundredths,
@@ -120,8 +113,10 @@ public enum LethalWarning {
               let boss = state.enemies.first(where: { $0.archetype == .algorithmicModerate && $0.alive })
         else { return false }
         let percent = state.content.player.damageTakenPercent
+        let attacks = state.content.bossSpec.attacks
         switch attack {
         case .safetyRationale:
+            let spec = attacks.safetyRationale
             let heading = Cordic.atan2Milli(
                 y: state.player.position.y.raw - boss.position.y.raw,
                 x: state.player.position.x.raw - boss.position.x.raw
@@ -130,53 +125,55 @@ public enum LethalWarning {
                 origin: boss.position,
                 point: state.player.position,
                 headingMilli: heading,
-                halfFieldMilli: 35_000,
-                rangeUnits: 260
+                halfFieldMilli: spec.halfAngleMilli,
+                rangeUnits: spec.range
             ) && Collision.lineOfFireClear(
                 from: boss.position,
                 to: state.player.position,
                 solids: solids
             )
-            return contains && wouldExhaust(18, state: state, percent: percent)
+            return contains && wouldExhaust(spec.damage, state: state, percent: percent)
         case .narrowTailoring:
+            let spec = attacks.narrowTailoring
             let heading = Cordic.atan2Milli(
                 y: state.player.position.y.raw - boss.position.y.raw,
                 x: state.player.position.x.raw - boss.position.x.raw
             )
             var sum = 0
-            for offset in [-12_000, 0, 12_000] {
-                let velocity = boltVelocity(headingMilli: MilliDeg.normalize(heading + offset), speed: 420)
+            for offset in spec.angles {
+                let velocity = BossSystem.boltVelocity(headingMilli: MilliDeg.normalize(heading + offset), speed: spec.speed)
                 if boltContainsPlayer(
                     from: boss.position,
                     velocity: velocity,
-                    radius: 7,
-                    lifetime: 72,
+                    radius: spec.radius,
+                    lifetime: spec.lifetime,
                     state: state,
                     solids: solids
                 ) {
-                    sum += 9
+                    sum += spec.damage
                 }
             }
             return wouldExhaust(sum, state: state, percent: percent)
         case .temporaryOrder:
             return false
         case .independentReview:
+            let spec = attacks.independentReview
             let toPlayer = Cordic.atan2Milli(
                 y: state.player.position.y.raw - boss.position.y.raw,
                 x: state.player.position.x.raw - boss.position.x.raw
             )
             var sum = 0
-            for lane in BossSystem.independentReviewLanes(toPlayerMilli: toPlayer) {
-                let velocity = boltVelocity(headingMilli: lane, speed: 360)
+            for lane in BossSystem.independentReviewLanes(toPlayerMilli: toPlayer, laneCount: spec.lanes) {
+                let velocity = BossSystem.boltVelocity(headingMilli: lane, speed: spec.speed)
                 if boltContainsPlayer(
                     from: boss.position,
                     velocity: velocity,
-                    radius: 7,
-                    lifetime: 90,
+                    radius: spec.radius,
+                    lifetime: spec.lifetime,
                     state: state,
                     solids: solids
                 ) {
-                    sum += 8
+                    sum += spec.damage
                 }
             }
             return wouldExhaust(sum, state: state, percent: percent)
@@ -189,17 +186,6 @@ public enum LethalWarning {
         var remainder = state.player.damageRemainderHundredths
         let removed = Simulation.scaleDamageTaken(amount, percent: percent, remainder: &remainder)
         return removed >= state.player.integrity
-    }
-
-    /// The velocity `BossSystem.fire` gives a bolt. Duplicated so the
-    /// prediction matches the spawn without firing one.
-    private static func boltVelocity(headingMilli: Int, speed: Int) -> VecQ8 {
-        let unit = Cordic.headingUnit(milliDegrees: headingMilli)
-        let speedQ8 = Steering.speedQ8(speed)
-        return VecQ8(
-            x: Q8(raw: IntMath.mulDivHalfAway(Int64(unit.x), speedQ8, Int64(Cordic.q15))),
-            y: Q8(raw: IntMath.mulDivHalfAway(Int64(unit.y), speedQ8, Int64(Cordic.q15)))
-        )
     }
 
     /// True when the bolt spawned the way `fire` spawns one would hit the

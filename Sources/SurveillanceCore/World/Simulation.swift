@@ -146,7 +146,7 @@ public struct Simulation: Equatable, Sendable {
             solids: liveSolids,
             events: &events
         )
-        let displacement = IsolatedKernel.distanceUnits(previousPosition, state.player.position)
+        let displacement = previousPosition.distanceUnits(to: state.player.position)
         state.player.movedUnitsLastTick = displacement
         state.tutorial.noteDisplacement(displacement)
 
@@ -205,12 +205,14 @@ public struct Simulation: Equatable, Sendable {
                 state.phasesReached.append(runtime.phase.rawValue)
             }
             if let pulse {
-                unmodifiedObservationPulses.append(BossSystem.observationAmount(
-                    base: pulse, numerator: runtime.observationNumerator, signalJammer: false))
+                let ratio = runtime.currentPhaseSpec.observation
+                unmodifiedObservationPulses.append(
+                    BossSystem.observationAmount(base: pulse, ratio: ratio, signalJammer: false)
+                )
                 observationPulses.append(
                     BossSystem.observationAmount(
                         base: pulse,
-                        numerator: runtime.observationNumerator,
+                        ratio: ratio,
                         signalJammer: state.upgrade.signalJammer
                     )
                 )
@@ -863,19 +865,10 @@ public struct Simulation: Equatable, Sendable {
     }
 
     private mutating func resolvePlayerDeathAndContact(tick: UInt64) {
-        var threats: [(dps: Int, id: EntityID)] = []
-        // D-089: an unaware enemy deals no contact damage.
-        for enemy in state.enemies where enemy.alive && !enemy.isUnaware {
-            let combined = Int64(PlayerBody.radiusUnits + enemy.radius) * Q8.scale
-            if state.player.position.distanceSquared(to: enemy.position) <= combined * combined {
-                threats.append((enemy.contactDps, enemy.id))
-            }
-        }
-        threats.sort {
-            if $0.dps != $1.dps { return $0.dps > $1.dps }
-            return $0.id < $1.id
-        }
-        let applied = threats.prefix(3)
+        let applied = EnemySystem.topContactThreats(
+            enemies: state.enemies,
+            playerPosition: state.player.position
+        )
         var dps = 0
         for threat in applied { dps += threat.dps }
         state.player.contactAccumulator += dps
@@ -1067,21 +1060,16 @@ public struct Simulation: Equatable, Sendable {
                     stats: stats,
                     integrityPercent: state.content.patrol.integrityPercent,
                     tick: tick,
-                    nextSpecialTick: Self.firstSpecialTick(route.archetype, spawnTick: tick)
+                    nextSpecialTick: Self.firstSpecialTick(stats: stats, spawnTick: tick)
                 )
             )
         }
     }
 
-    /// The tick of a standard enemy's first special attack, from its spawn.
-    private static func firstSpecialTick(_ archetype: ArchetypeID, spawnTick tick: UInt64) -> UInt64 {
-        switch archetype {
-        case .fogAnalyticsCloud: tick + 120
-        case .cableCarCorrelator: tick + 90
-        case .sutroSignalWitch: tick + 60
-        case .victorianVendor: tick + 90
-        default: tick
-        }
+    /// The tick of a standard enemy's first special attack, read from its
+    /// `combat-content` ability block (`ADR-001`).
+    private static func firstSpecialTick(stats: StandardEnemyStats, spawnTick tick: UInt64) -> UInt64 {
+        tick + UInt64(stats.firstSpecialDelay ?? 0)
     }
 
     private func waveQueue(_ wave: WaveSpec, encounter: String) -> (queue: [ArchetypeID], reinforcements: Int) {
@@ -1126,7 +1114,7 @@ public struct Simulation: Equatable, Sendable {
             lethalVolumes: lethalVolumes()
         ) else { return false }
         let id = state.allocator.next()
-        let nextSpecial = Self.firstSpecialTick(archetype, spawnTick: tick)
+        let nextSpecial = Self.firstSpecialTick(stats: stats, spawnTick: tick)
         state.enemies.append(
             EnemyBody(
                 id: id,
@@ -1208,7 +1196,7 @@ public struct Simulation: Equatable, Sendable {
                 speedUnitsPerSecond: state.content.eliteSpeed,
                 contactDps: state.content.eliteContactDps,
                 state: .pursue,
-                stateTicks: 120,
+                stateTicks: state.content.eliteCycle.pursuitTicks,
                 spawnTick: tick,
                 nextSpecialTick: tick + UInt64(state.content.eliteSpawnDelay),
                 lockPosition: nil,
@@ -1241,7 +1229,7 @@ public struct Simulation: Equatable, Sendable {
         )
         state.bossPhase = "publicSafety"
         state.phasesReached = ["publicSafety"]
-        state.bossRuntime = BossRuntime(bands: state.content.bossPhaseBands)
+        state.bossRuntime = BossRuntime(bands: state.content.bossPhaseBands, spec: state.content.bossSpec)
         events.emit(tick: tick, phase: 16, type: .bossActivated, payload: ["bossId": .string(ArchetypeID.algorithmicModerate.rawValue)])
         events.emit(
             tick: tick,
@@ -1318,14 +1306,8 @@ public struct Simulation: Equatable, Sendable {
     }
 
     private mutating func closeForwardGate(for encounter: String) {
-        let id: String?
-        switch encounter {
-        case "M-A": id = "gate-ma-forward"
-        case "M-B": id = "gate-mb-forward"
-        case "M-C": id = "gate-mc-forward"
-        default: id = nil
-        }
-        guard let id, let index = state.gates.firstIndex(where: { $0.id == id }) else { return }
+        guard let id = ArenaReachability.forwardGateID(for: encounter),
+              let index = state.gates.firstIndex(where: { $0.id == id }) else { return }
         let box = state.gates[index].box
         if Circle(center: state.player.position, radiusUnits: PlayerBody.radiusUnits).penetrates(box) {
             return
