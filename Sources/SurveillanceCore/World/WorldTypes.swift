@@ -107,8 +107,8 @@ public struct TickResult: Equatable, Sendable {
         self.tick = tick
         self.events = events
         self.outcome = outcome
-        self.explicitDigest = lazyState.terminalDigest
-        self.lazyDigestState = lazyState.terminalDigest == nil ? lazyState : nil
+        self.explicitDigest = nil
+        self.lazyDigestState = lazyState
     }
 
     public static func == (lhs: TickResult, rhs: TickResult) -> Bool {

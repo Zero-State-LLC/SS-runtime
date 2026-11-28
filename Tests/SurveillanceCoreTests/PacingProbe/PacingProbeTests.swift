@@ -115,9 +115,12 @@ struct PacingProbeTests {
         // Legal runs may use more seeds than sustained ones
         // (`SS_HEAT_LEGAL_SEEDS`), for a usable win-rate sample.
         let legalSeedCount = environment["SS_HEAT_LEGAL_SEEDS"].flatMap(UInt64.init) ?? seedCount
+        let profiles: [ProbePilot.Profile] = environment["SS_HEAT_ALL_PROFILES"] != nil
+            ? [.firstRun, .competent, .stealth, .loud]
+            : [.stealth, .loud, .competent]
         var jobs: [Job] = []
         for seed in 1...max(seedCount, legalSeedCount) {
-            for profile in [ProbePilot.Profile.stealth, .loud, .competent] {
+            for profile in profiles {
                 for upgrade in UpgradeID.allCases {
                     for sustained in [false, true] where seed <= (sustained ? seedCount : legalSeedCount) {
                         jobs.append(Job(seed: seed, profile: profile, upgrade: upgrade, sustained: sustained))

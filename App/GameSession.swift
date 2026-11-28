@@ -88,6 +88,12 @@ final class GameSession {
         }
     }
 
+    /// Test-only controlled mutation boundary that invalidates `cachedSnapshot`.
+    func withMutableSimulation<T>(_ body: (inout Simulation) throws -> T) rethrows -> T {
+        defer { cachedSnapshot = nil }
+        return try body(&simulation)
+    }
+
 #if DEBUG
     // Opt-in coarse diagnostics only. No clocks or sample accumulation when disabled.
     var benchmarkStepTimingEnabled = false
