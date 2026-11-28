@@ -57,6 +57,25 @@ struct InterruptionTests {
         #expect(!scene.pausesOnInterruption)
     }
 
+    // ADR-002: if the app becomes inactive during the intro and has not returned
+    // to `.active` when the intro finishes, the scene raises Pause before tick 1.
+    @Test func interruptionDuringIntroPausesBeforeFirstAuthoritativeTick() throws {
+        let (scene, view) = makeScene()
+        defer { view.presentScene(nil) }
+        var pauseRequested = false
+        scene.onPauseRequested = { pauseRequested = true }
+        scene.beginDailyRun(try DailyRun(day: DailyRun.Day(utc: Date(timeIntervalSince1970: 1_790_000_000))))
+        scene.sceneIsActive = false
+        var frame: TimeInterval = 1
+        for _ in 0..<150 {
+            scene.update(frame)
+            frame += 1.0 / 60.0
+        }
+        #expect(scene.intro == nil)
+        #expect(pauseRequested)
+        #expect(scene.currentTick == 0, "no authoritative tick may execute while inactive")
+    }
+
     // RS-029: interrupt-and-resume is invisible to the authoritative run.
     @Test func anInterruptionDoesNotChangeTheRun() {
         let (plain, plainView) = makeScene()

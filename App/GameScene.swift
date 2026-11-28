@@ -497,6 +497,18 @@ final class GameScene: SKScene {
     var controlLayout: ControlLayout? { hud.controlLayout }
     /// player-controller-001 PC-008: pause creates no simulation ticks.
     private var runPaused = false
+    /// Tracks SwiftUI `scenePhase == .active` so an interruption during the D-098
+    /// intro automatically raises Pause when the intro finishes (`ADR-002`).
+    var sceneIsActive = true
+    private struct IdleDrawKey: Equatable {
+        var tick: UInt64
+        var outcome: RunOutcome
+        var upgradePending: Bool
+        var runCardPresent: Bool
+        var sizeWidth: Int
+        var sizeHeight: Int
+    }
+    private var idleDrawKey: IdleDrawKey?
     /// Raised when the player presses Pause; SwiftUI owns the surface itself.
     var onPauseRequested: (() -> Void)?
     private var settings: PresentationSettings = .defaults
@@ -672,6 +684,7 @@ final class GameScene: SKScene {
             sceneSize: cameraVisibleSize
         )
         self.projector = projector
+        idleDrawKey = nil
         renderer.outlineWidthUnits = 1 / projector.pointsPerSceneUnit
         hud.configure(
             projector: projector,
@@ -689,6 +702,7 @@ final class GameScene: SKScene {
     func apply(settings: PresentationSettings) {
         let wasGhostEnabled = self.settings.ghostEnabled
         self.settings = settings
+        idleDrawKey = nil
         session.audioSettings = settings.audio
         soundEngine.settings = settings.audio
         vfx.settings = settings.vfx
@@ -725,6 +739,8 @@ final class GameScene: SKScene {
         runPaused = paused
         vfx.setRunPaused(paused)
         soundEngine.setSuspended(paused)
+        instrumentation.frameTimes.noteDiscontinuity()
+        idleDrawKey = nil
         lastDisplayTime = nil
         stepAccumulator = 0
         // Input must not survive a pause boundary.
@@ -740,10 +756,55 @@ final class GameScene: SKScene {
     }
 
     override func update(_ currentTime: TimeInterval) {
+        guard !runPaused else { return }
         let firstCallback = lastDisplayTime == nil
         let rawDelta = lastDisplayTime.map { max(0, currentTime - $0) } ?? (1.0 / 60.0)
         lastDisplayTime = currentTime
         displayDelta = min(rawDelta, 1.0 / 30.0)
+        // D-088 hit-stop: a frozen frame neither steps the simulation nor
+        // redraws the world. No tick, no command, so no digest change.
+        if vfx.consumeHitStopFrame() {
+            instrumentation.frameTimes.recordFrame(timestamp: currentTime)
+            cameraNode.position = vfx.frozenCameraPosition()
+            return
+        }
+        // D-098 intro beat: frames pass, ticks do not. No command is sampled
+        // and the simulation is not stepped until it finishes or is skipped.
+        if advanceIntroIfRunning() {
+            instrumentation.frameTimes.recordFrame(timestamp: currentTime)
+            return
+        }
+        // ADR-002: if the app left the foreground during the intro (where
+        // `pausesOnInterruption` is false per RS-028), pause on the exact frame
+        // the intro completes before tick 1 can advance.
+        if !sceneIsActive, session.simulation.state.outcome == .playing {
+            setPaused(true)
+            onPauseRequested?()
+            return
+        }
+
+#if DEBUG
+        let hasAutopilot = autopilot != nil
+#else
+        let hasAutopilot = false
+#endif
+        let atIdleGate = session.simulation.isTerminal
+            || (session.simulation.state.upgrade.pending && session.pendingUpgradeChoice == nil && !hasAutopilot)
+        if atIdleGate {
+            stepAccumulator = 0
+            instrumentation.frameTimes.noteDiscontinuity()
+            if session.simulation.isTerminal {
+                finishRunIfNeeded()
+                persistDeviceEvidenceIfNeeded()
+            }
+            let key = currentIdleDrawKey()
+            if idleDrawKey != key {
+                idleDrawKey = key
+                redraw()
+            }
+            return
+        }
+        idleDrawKey = nil
         instrumentation.frameTimes.recordFrame(timestamp: currentTime)
         if qaEnabled {
             qaFrames += 1
@@ -752,16 +813,6 @@ final class GameScene: SKScene {
                 Self.qaLog.notice("QA device=\(DeviceTelemetrySample.hardwareModel, privacy: .public) tick=\(self.currentTick, privacy: .public) n=\(summary.sampleCount, privacy: .public) p50=\(summary.p50Ms, privacy: .public) p95=\(summary.p95Ms, privacy: .public) p99=\(summary.p99Ms, privacy: .public) worst=\(summary.worstMs, privacy: .public)")
             }
         }
-        guard !runPaused else { return }
-        // D-088 hit-stop: a frozen frame neither steps the simulation nor
-        // redraws the world. No tick, no command, so no digest change.
-        if vfx.consumeHitStopFrame() {
-            cameraNode.position = vfx.frozenCameraPosition()
-            return
-        }
-        // D-098 intro beat: frames pass, ticks do not. No command is sampled
-        // and the simulation is not stepped until it finishes or is skipped.
-        if advanceIntroIfRunning() { return }
 
         let tickDuration: TimeInterval = 1.0 / 60.0
         let stepsToRun: Int
@@ -786,6 +837,9 @@ final class GameScene: SKScene {
             }
         }
         redraw()
+        if session.simulation.isTerminal || session.simulation.state.upgrade.pending {
+            idleDrawKey = currentIdleDrawKey()
+        }
 #if DEBUG
         if session.simulation.state.tick % 600 == 0, session.simulation.state.tick != frameLogTick {
             frameLogTick = session.simulation.state.tick
@@ -795,6 +849,17 @@ final class GameScene: SKScene {
             )
         }
 #endif
+    }
+
+    private func currentIdleDrawKey() -> IdleDrawKey {
+        IdleDrawKey(
+            tick: session.simulation.state.tick,
+            outcome: session.simulation.state.outcome,
+            upgradePending: session.simulation.state.upgrade.pending,
+            runCardPresent: runCard != nil,
+            sizeWidth: Int(size.width.rounded()),
+            sizeHeight: Int(size.height.rounded())
+        )
     }
 
     private func stepAuthoritativeTick() {
@@ -1098,6 +1163,19 @@ final class GameScene: SKScene {
         redraw()
     }
 
+    /// `run-shell-001` TITLE from Pause: exits the Daily Run cleanly without
+    /// spawning background ghost verification while parked on `TitleView`.
+    func returnToTitle() {
+        dailyRun = nil
+        flavour = nil
+        ghost = nil
+        ghostGeneration += 1
+        session.restartRun(seed: 1)
+        resetForNewSimulation()
+        terminalEvidenceStored = false
+        redraw()
+    }
+
     /// `run-shell.md` § 14 (D-107): resume from the Court snapshot. No intro,
     /// no ghost, input cleared. A rehearsal is not a run, so it is not counted
     /// as device-run evidence either.
@@ -1114,6 +1192,7 @@ final class GameScene: SKScene {
 
     /// Presentation state shared by Restart and Rehearse Court.
     private func resetForNewSimulation() {
+        idleDrawKey = nil
         spokenHUD.reset()
         runCard = nil
         hud.runCard = nil
@@ -1146,6 +1225,7 @@ final class GameScene: SKScene {
               session.pendingUpgradeChoice == nil,
               upgradeSelection.submit(index) else { return false }
         clearGameplayInput()
+        idleDrawKey = nil
         session.pendingUpgradeChoice = index
         return true
     }

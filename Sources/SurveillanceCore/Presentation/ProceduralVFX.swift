@@ -355,11 +355,11 @@ enum ProceduralVFXLoader {
             throw ProceduralVFXError.schemaVersion
         }
         guard let atlas = root["atlas"] as? String, atlas == "combat_vfx.atlas",
-              let maxEmitters = intValue(root["maxConcurrentEmitters"]), maxEmitters > 0, maxEmitters <= 16,
-              let standardHitStop = intValue(root["standardHitStopMs"]), standardHitStop == 50,
-              let captainHitStop = intValue(root["captainHitStopMs"]), captainHitStop == 90,
-              let coalesce = intValue(root["playerDamageCoalesceTicks"]), coalesce == 15,
-              root["forbidFullScreenWhiteFlash"] as? Bool == true,
+              let maxEmitters = JSONScalar.int(root["maxConcurrentEmitters"]), maxEmitters > 0, maxEmitters <= 16,
+              let standardHitStop = JSONScalar.int(root["standardHitStopMs"]), standardHitStop == 50,
+              let captainHitStop = JSONScalar.int(root["captainHitStopMs"]), captainHitStop == 90,
+              let coalesce = JSONScalar.int(root["playerDamageCoalesceTicks"]), coalesce == 15,
+              JSONScalar.bool(root["forbidFullScreenWhiteFlash"]) == true,
               let rawRecipes = root["recipes"] as? [[String: Any]]
         else {
             throw ProceduralVFXError.invalidJSON
@@ -406,7 +406,7 @@ enum ProceduralVFXLoader {
         guard let id = raw["id"] as? String, !id.isEmpty,
               let shape = raw["shape"] as? String, !shape.isEmpty,
               let eventNames = raw["eventTypes"] as? [String], !eventNames.isEmpty,
-              let poolSize = intValue(raw["poolSize"]), poolSize >= 1,
+              let poolSize = JSONScalar.int(raw["poolSize"]), poolSize >= 1,
               let defaultObject = raw["default"] as? [String: Any],
               let reducedObject = raw["reduced"] as? [String: Any]
         else {
@@ -448,11 +448,11 @@ enum ProceduralVFXLoader {
             guard raw[key] != nil else { throw ProceduralVFXError.missingKey(key) }
         }
         guard let language = raw["language"] as? String, !language.isEmpty,
-              let particles = intValue(raw["particleCount"]), particles >= 0,
-              let lifetime = intValue(raw["lifetimeMs"]), lifetime > 0,
-              let hitStop = intValue(raw["hitStopMs"]), hitStop >= 0,
-              let shake = raw["screenShake"] as? Bool,
-              let flash = raw["fullScreenFlash"] as? Bool
+              let particles = JSONScalar.int(raw["particleCount"]), particles >= 0,
+              let lifetime = JSONScalar.int(raw["lifetimeMs"]), lifetime > 0,
+              let hitStop = JSONScalar.int(raw["hitStopMs"]), hitStop >= 0,
+              let shake = JSONScalar.bool(raw["screenShake"]),
+              let flash = JSONScalar.bool(raw["fullScreenFlash"])
         else {
             throw ProceduralVFXError.invalidJSON
         }
@@ -490,11 +490,5 @@ enum ProceduralVFXLoader {
                 break
             }
         }
-    }
-
-    private static func intValue(_ value: Any?) -> Int? {
-        if let value = value as? Int { return value }
-        if let value = value as? NSNumber { return value.intValue }
-        return nil
     }
 }

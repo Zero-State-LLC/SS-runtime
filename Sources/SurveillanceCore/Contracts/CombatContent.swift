@@ -356,8 +356,60 @@ public struct CombatContent: Equatable, Sendable {
             player: try parsePlayer(root["player"])
         )
         // Last, so a payload broken elsewhere still reports that field first.
+        try validateStandardEnemyAbilities(content.standardEnemies)
         try validateUpgrades(root["upgrades"])
         return content
+    }
+
+    /// Validates that all five standard enemy archetypes exist and carry the
+    /// ability blocks that `EnemySystem` requires, eliminating unchecked runtime
+    /// assumptions on malformed custom contracts.
+    static func validateStandardEnemyAbilities(_ enemies: [ArchetypeID: StandardEnemyStats]) throws {
+        let requiredArchetypes: [ArchetypeID] = [
+            .fogAnalyticsCloud,
+            .cableCarCorrelator,
+            .sutroSignalWitch,
+            .autonomousInformant,
+            .victorianVendor
+        ]
+        for archetype in requiredArchetypes {
+            guard let stats = enemies[archetype] else {
+                throw CombatContentError.missingField("standardEnemies.\(archetype.rawValue)")
+            }
+            let basePath = "standardEnemies.\(archetype.rawValue)"
+            switch archetype {
+            case .fogAnalyticsCloud:
+                guard stats.pulse != nil else {
+                    throw CombatContentError.missingField("\(basePath).pulse")
+                }
+            case .cableCarCorrelator:
+                guard stats.charge != nil else {
+                    throw CombatContentError.missingField("\(basePath).charge")
+                }
+            case .sutroSignalWitch:
+                guard stats.shot != nil else {
+                    throw CombatContentError.missingField("\(basePath).shot")
+                }
+                guard let range = stats.range else {
+                    throw CombatContentError.missingField("\(basePath).range")
+                }
+                guard range.count == 2, range[0] >= 0, range[0] <= range[1] else {
+                    throw CombatContentError.wrongType("\(basePath).range")
+                }
+            case .victorianVendor:
+                guard stats.mine != nil else {
+                    throw CombatContentError.missingField("\(basePath).mine")
+                }
+                guard let range = stats.range else {
+                    throw CombatContentError.missingField("\(basePath).range")
+                }
+                guard range.count == 2, range[0] >= 0, range[0] <= range[1] else {
+                    throw CombatContentError.wrongType("\(basePath).range")
+                }
+            case .autonomousInformant, .improperSearchDaemon, .algorithmicModerate:
+                break
+            }
+        }
     }
 
     /// `upgrades` (`upgrades.md`): strictly typed, and every value must equal
@@ -693,7 +745,7 @@ private extension [String: Any] {
         guard let raw = self[field] else {
             throw CombatContentError.missingField("\(within).\(field)")
         }
-        guard let value = raw as? Int else {
+        guard let value = JSONScalar.int(raw) else {
             throw CombatContentError.wrongType("\(within).\(field)")
         }
         return value
@@ -714,7 +766,7 @@ private extension [String: Any] {
     /// present field of the wrong type throws.
     func optionalInt(_ field: String, within: String) throws -> Int? {
         guard let raw = self[field] else { return nil }
-        guard let value = raw as? Int else {
+        guard let value = JSONScalar.int(raw) else {
             throw CombatContentError.wrongType("\(within).\(field)")
         }
         return value
@@ -724,10 +776,14 @@ private extension [String: Any] {
     /// present field of the wrong type throws.
     func optionalInts(_ field: String, within: String) throws -> [Int]? {
         guard let raw = self[field] else { return nil }
-        guard let value = raw as? [Int] else {
+        guard let items = raw as? [Any] else {
             throw CombatContentError.wrongType("\(within).\(field)")
         }
-        return value
+        let values = items.compactMap { JSONScalar.int($0) }
+        guard values.count == items.count else {
+            throw CombatContentError.wrongType("\(within).\(field)")
+        }
+        return values
     }
 
     /// The value of `field` as a required nested object, at `within.field`.
@@ -805,7 +861,7 @@ private extension [String: Any] {
         guard let raw = self[key] else {
             throw CombatContentError.missingField("\(path).\(field)")
         }
-        guard let value = raw as? Int else {
+        guard let value = JSONScalar.int(raw) else {
             throw CombatContentError.wrongType("\(path).\(field)")
         }
         return value

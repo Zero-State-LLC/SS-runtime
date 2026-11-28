@@ -272,6 +272,8 @@ def main() -> int:
 
     sprites = legacy / "Resources/RuntimeSprites"
     audio = legacy / "Resources/Audio/Delivery"
+    versions = json.loads((CONTRACTS / "versions.json").read_text())
+    presentation_version = versions["componentContracts"]["presentationAssets"]
     visual = json.loads((CONTRACTS / "visual-language-001.json").read_text())
     boxes = visual["spriteBoxes"]
     clips = json.loads((CONTRACTS / "clip-metadata-001.json").read_text())["clips"]
@@ -381,7 +383,7 @@ def main() -> int:
 
     # A registered music ID with no admitted bed still needs a catalog entry, or
     # the loader fails closed on an uncovered presentation ID.
-    presentation = json.loads((CONTRACTS / "presentation-assets-003.json").read_text())
+    presentation = json.loads((CONTRACTS / f"{presentation_version}.json").read_text())
     for asset_id in presentation.get("musicAssetIds", []):
         if asset_id in MUSIC_MAP:
             continue

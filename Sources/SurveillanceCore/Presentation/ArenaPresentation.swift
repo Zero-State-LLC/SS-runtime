@@ -56,17 +56,18 @@ enum ArenaPresentationLoader {
             throw ArenaPresentationError.invalidJSON
         }
         guard root["schemaVersion"] as? String == "arena-presentation-001",
-              let arenaVersion = root["arenaVersion"] as? String, !arenaVersion.isEmpty
+              let arenaVersion = root["arenaVersion"] as? String,
+              arenaVersion == ContractVersions.arena
         else {
             throw ArenaPresentationError.schemaVersion
         }
         guard let proj = root["projection"] as? [String: Any],
-              let rot = doubleValue(proj["groundRotationDegrees"]), rot == 45.0,
-              let yScale = doubleValue(proj["groundYScale"]), yScale == 0.5,
+              let rot = JSONScalar.double(proj["groundRotationDegrees"]), rot == 45.0,
+              let yScale = JSONScalar.double(proj["groundYScale"]), yScale == 0.5,
               let skirt = root["exteriorSkirt"] as? [String: Any],
-              let margin = intValue(skirt["marginUnits"]), margin >= 256,
+              let margin = JSONScalar.int(skirt["marginUnits"]), margin >= 256,
               let skirtAsset = skirt["assetId"] as? String, !skirtAsset.isEmpty,
-              let curbWidth = intValue(skirt["boundaryCurbWidthUnits"]), curbWidth >= 1,
+              let curbWidth = JSONScalar.int(skirt["boundaryCurbWidthUnits"]), curbWidth >= 1,
               let rawSolids = root["solids"] as? [[String: Any]], rawSolids.count == 14,
               let omitted = root["omittedDecorationIds"] as? [String]
         else {
@@ -78,19 +79,19 @@ enum ArenaPresentationLoader {
             guard let solidId = row["solidId"] as? String, !solidId.isEmpty,
                   let assetId = row["assetId"] as? String, !assetId.isEmpty,
                   let style = row["styleFamily"] as? String, !style.isEmpty,
-                  let wallHeight = intValue(row["wallHeightUnits"]), wallHeight >= 8,
-                  let fillsDiamond = row["fillsProjectedFootprintDiamond"] as? Bool,
-                  let occludes = row["occludesActorsBehind"] as? Bool,
-                  let occAlpha = doubleValue(row["occlusionAlpha"]), occAlpha > 0 && occAlpha <= 1,
+                  let wallHeight = JSONScalar.int(row["wallHeightUnits"]), wallHeight >= 8,
+                  let fillsDiamond = JSONScalar.bool(row["fillsProjectedFootprintDiamond"]),
+                  let occludes = JSONScalar.bool(row["occludesActorsBehind"]),
+                  let occAlpha = JSONScalar.double(row["occlusionAlpha"]), occAlpha > 0 && occAlpha <= 1,
                   let logical = row["logicalCanvasUnits"] as? [String: Any],
-                  let lw = intValue(logical["width"]), lw >= 64,
-                  let lh = intValue(logical["height"]), lh >= 64,
+                  let lw = JSONScalar.int(logical["width"]), lw >= 64,
+                  let lh = JSONScalar.int(logical["height"]), lh >= 64,
                   let dims = row["deliveryDimensions"] as? [String: Any],
-                  let dw = intValue(dims["width"]), dw >= 64,
-                  let dh = intValue(dims["height"]), dh >= 64,
+                  let dw = JSONScalar.int(dims["width"]), dw >= 64,
+                  let dh = JSONScalar.int(dims["height"]), dh >= 64,
                   let anchor = row["footprintCenterAnchorNormalized"] as? [String: Any],
-                  let ax = doubleValue(anchor["x"]), ax >= 0 && ax <= 1,
-                  let ay = doubleValue(anchor["y"]), ay >= 0 && ay <= 1
+                  let ax = JSONScalar.double(anchor["x"]), ax >= 0 && ax <= 1,
+                  let ay = JSONScalar.double(anchor["y"]), ay >= 0 && ay <= 1
             else {
                 throw ArenaPresentationError.invalidJSON
             }
@@ -122,18 +123,5 @@ enum ArenaPresentationLoader {
             solids: solids,
             omittedDecorationIds: Set(omitted)
         )
-    }
-
-    private static func intValue(_ value: Any?) -> Int? {
-        if let value = value as? Int { return value }
-        if let value = value as? NSNumber { return value.intValue }
-        return nil
-    }
-
-    private static func doubleValue(_ value: Any?) -> Double? {
-        if let value = value as? Double { return value }
-        if let value = value as? Int { return Double(value) }
-        if let value = value as? NSNumber { return value.doubleValue }
-        return nil
     }
 }

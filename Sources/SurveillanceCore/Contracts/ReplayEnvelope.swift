@@ -56,12 +56,14 @@ public struct ReplayEnvelope: Equatable, Sendable {
             return .failure(.incompatibleIdentity(expected: .current, received: identity))
         }
 
-        guard let seedNumber = object["seed"] as? NSNumber else {
+        guard !JSONScalar.isBool(object["seed"]), let seedNumber = object["seed"] as? NSNumber else {
             return .failure(.invalidJSON)
         }
-        let seed = seedNumber.uint64Value
         if seedNumber.doubleValue < 0 {
             return .failure(.invalidSeed)
+        }
+        guard let seed = JSONScalar.uint64(seedNumber) else {
+            return .failure(.invalidJSON)
         }
 
         guard let rawCommands = object["commands"] as? [[String: Any]] else {
@@ -72,14 +74,16 @@ public struct ReplayEnvelope: Equatable, Sendable {
         var previousTick: UInt64 = 0
         var seen: Set<UInt64> = []
         for raw in rawCommands {
-            guard let tickNumber = raw["tick"] as? NSNumber,
-                  let moveX = raw["moveX"] as? Int,
-                  let moveY = raw["moveY"] as? Int,
-                  let dodge = raw["dodgePressed"] as? Bool
+            if let signedTick = JSONScalar.int(raw["tick"]), signedTick < 1 {
+                return .failure(.invalidCommandRange)
+            }
+            guard let tick = JSONScalar.uint64(raw["tick"]),
+                  let moveX = JSONScalar.int(raw["moveX"]),
+                  let moveY = JSONScalar.int(raw["moveY"]),
+                  let dodge = JSONScalar.bool(raw["dodgePressed"])
             else {
                 return .failure(.invalidJSON)
             }
-            let tick = tickNumber.uint64Value
             if tick < 1 { return .failure(.invalidCommandRange) }
             if seen.contains(tick) { return .failure(.duplicateCommandTick(tick)) }
             if previousTick != 0 && tick <= previousTick { return .failure(.nonIncreasingCommandTick) }
@@ -89,7 +93,8 @@ public struct ReplayEnvelope: Equatable, Sendable {
                 return .failure(.invalidCommandRange)
             }
             var upgrade: UInt8?
-            if let choice = raw["upgradeChoiceIndex"] as? Int {
+            if let rawChoice = raw["upgradeChoiceIndex"], !(rawChoice is NSNull) {
+                guard let choice = JSONScalar.int(rawChoice) else { return .failure(.invalidJSON) }
                 if choice < 0 || choice > 2 { return .failure(.invalidCommandRange) }
                 upgrade = UInt8(choice)
             }

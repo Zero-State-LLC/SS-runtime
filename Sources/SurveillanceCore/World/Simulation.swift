@@ -95,10 +95,7 @@ public struct Simulation: Equatable, Sendable {
     }
 
     public var isTerminal: Bool {
-        switch state.outcome {
-        case .success, .failure, .invalid: true
-        default: false
-        }
+        state.outcome.isTerminal
     }
 
     @discardableResult
