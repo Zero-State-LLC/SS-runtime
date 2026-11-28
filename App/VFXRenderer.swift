@@ -53,6 +53,7 @@ final class VFXRenderer {
         pool?.reset()
     }
 
+    var is25DProjected = false
     private let catalog: ProceduralVFXCatalog?
     private var projector = VFXProjector()
     private var hitStop = HitStopClock()
@@ -722,7 +723,7 @@ final class VFXRenderer {
         // settles in, holds, and lifts back to the scene's own level.
         let dim = SKSpriteNode(
             color: .black,
-            size: CGSize(width: CGFloat(PresentationCamera.visibleWidth) * 1.2, height: CGFloat(PresentationCamera.visibleHeight) * 1.2)
+            size: CGSize(width: CGFloat(PresentationCamera.visibleWidth) * 1.5, height: CGFloat(PresentationCamera.visibleHeight) * 1.5)
         )
         dim.alpha = 0
         dim.run(.sequence([
@@ -799,10 +800,16 @@ final class VFXRenderer {
         linked[ObjectIdentifier(root)] = screen
         let halfW = CGFloat(PresentationCamera.visibleWidth) / 2 - 22
         let halfH = CGFloat(PresentationCamera.visibleHeight) / 2 - 22
-        let center = CGPoint(x: snap.camera.center.x, y: snap.camera.center.y)
-        for socket in snap.spawnSockets.prefix(6) {
-            let dx = CGFloat(socket.x) - center.x
-            let dy = CGFloat(socket.y) - center.y
+        let center = is25DProjected
+            ? WorldProjection.toScreen(worldX: CGFloat(snap.camera.center.x), worldY: CGFloat(snap.camera.center.y))
+            : CGPoint(x: snap.camera.center.x, y: snap.camera.center.y)
+        let candidateSockets = snap.activeEncounterSockets.isEmpty ? snap.spawnSockets : snap.activeEncounterSockets
+        for socket in candidateSockets.prefix(6) {
+            let target = is25DProjected
+                ? WorldProjection.toScreen(worldX: CGFloat(socket.x), worldY: CGFloat(socket.y))
+                : CGPoint(x: socket.x, y: socket.y)
+            let dx = target.x - center.x
+            let dy = target.y - center.y
             guard dx != 0 || dy != 0 else { continue }
             let scale = min(halfW / max(abs(dx), 0.001), halfH / max(abs(dy), 0.001), 1)
             let chevron = SKShapeNode(path: {
@@ -837,6 +844,22 @@ extension VFXRenderer {
         label.fontColor = VFXPalette.warning
         label.verticalAlignmentMode = .bottom
         label.horizontalAlignmentMode = .center
+        if is25DProjected {
+            let lift = WorldRenderer.unawareMarkerLift(radius: radius) * WorldProjection.invSqrt2 * 2
+            label.position = CGPoint(x: point.x + lift * 0.5, y: point.y + lift * 0.5)
+            label.zRotation = -WorldProjection.groundRotationRadians
+            label.yScale = 2.0
+            if reduced { return label }
+            label.xScale = 0.4
+            label.yScale = 0.8
+            label.run(.sequence([
+                .group([.scaleX(to: 1.25, duration: 0.08), .scaleY(to: 2.5, duration: 0.08)]),
+                .group([.scaleX(to: 1.0, duration: 0.06), .scaleY(to: 2.0, duration: 0.06)]),
+                .wait(forDuration: max(0, seconds - 0.14 - 0.12)),
+                .fadeOut(withDuration: 0.12)
+            ]))
+            return label
+        }
         label.position = CGPoint(x: point.x, y: point.y + WorldRenderer.unawareMarkerLift(radius: radius))
         if reduced {
             // Static: no scale, no motion; it simply leaves with its pool slot.

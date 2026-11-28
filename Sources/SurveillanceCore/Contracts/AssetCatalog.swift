@@ -64,6 +64,8 @@ public struct AssetRecord: Equatable, Sendable {
     public var dimensions: AssetDimensions?
     public var colorSpace: String?
     public var alpha: String?
+    public var gainDb: Double? = nil
+    public var deliveredSha256: String? = nil
     public var ownerContract: String
     public var notes: String?
 }
@@ -83,7 +85,7 @@ public struct AssetCatalog: Equatable, Sendable {
     public static func bundled() throws -> AssetCatalog {
         try AssetCatalogLoader.decodeAndValidate(
             catalogJSON: BundledResource.data(name: "asset-catalog-001", subdirectory: "contracts"),
-            presentationJSON: BundledResource.data(name: "presentation-assets-003", subdirectory: "contracts")
+            presentationJSON: BundledResource.data(name: ContractVersions.presentationAssets, subdirectory: "contracts")
         )
     }
 
@@ -112,8 +114,8 @@ public enum AssetCatalogError: Equatable, Sendable, Error {
 enum AssetCatalogLoader {
     private static let recordKeys: Set<String> = [
         "schemaVersion", "assetId", "kind", "productionStatus", "runtimeRequired",
-        "provenance", "license", "source", "runtimePath", "sha256", "dimensions",
-        "colorSpace", "alpha", "ownerContract", "notes"
+        "provenance", "license", "source", "runtimePath", "sha256", "deliveredSha256",
+        "dimensions", "colorSpace", "alpha", "gainDb", "ownerContract", "notes"
     ]
     private static let catalogKeys: Set<String> = [
         "schemaVersion", "legacyRepository", "legacyCommit", "specificationCommit", "entries"
@@ -194,6 +196,11 @@ enum AssetCatalogLoader {
         if let sha256, sha256.wholeMatch(of: /^[0-9a-f]{64}$/) == nil {
             throw AssetCatalogError.invalidSHA256(assetId)
         }
+        let deliveredSha256 = optionalString(raw, "deliveredSha256")
+        if let deliveredSha256, deliveredSha256.wholeMatch(of: /^[0-9a-f]{64}$/) == nil {
+            throw AssetCatalogError.invalidSHA256(assetId)
+        }
+        let gainDb = try optionalDouble(raw["gainDb"])
         return AssetRecord(
             schemaVersion: "asset-record-001",
             assetId: assetId,
@@ -208,6 +215,8 @@ enum AssetCatalogLoader {
             dimensions: try optionalDimensions(raw["dimensions"]),
             colorSpace: optionalString(raw, "colorSpace"),
             alpha: optionalString(raw, "alpha"),
+            gainDb: gainDb,
+            deliveredSha256: deliveredSha256,
             ownerContract: try nonemptyString(raw, "ownerContract"),
             notes: optionalString(raw, "notes")
         )
@@ -339,6 +348,18 @@ enum AssetCatalogLoader {
         if let value = value as? NSNumber { return value.intValue }
         return nil
     }
+
+    private static func optionalDouble(_ value: Any?) throws -> Double? {
+        if value == nil || value is NSNull { return nil }
+        guard !JSONScalar.isBool(value), let number = value as? NSNumber else {
+            throw AssetCatalogError.invalidJSON
+        }
+        let d = number.doubleValue
+        guard d.isFinite, d >= -24.0, d <= 6.0 else {
+            throw AssetCatalogError.invalidJSON
+        }
+        return d
+    }
 }
 
 extension AssetCatalog {
@@ -356,5 +377,20 @@ extension AssetCatalog {
             }
         }
         return paths
+    }
+
+    /// Optional per-cue loudness trim in dB (`-24...6`) declared on catalog records.
+    public var deliveredAudioGainDb: [String: Double] {
+        var gains: [String: Double] = [:]
+        for entry in entries
+        where (entry.admissionDecision == .adaptedAdmitted || entry.admissionDecision == .originalAccepted)
+            && entry.record.productionStatus == .accepted
+            && (entry.record.kind == .audio || entry.record.kind == .music)
+        {
+            if let gainDb = entry.record.gainDb {
+                gains[entry.record.assetId] = gainDb
+            }
+        }
+        return gains
     }
 }

@@ -80,6 +80,27 @@ public struct ClipCatalog: Equatable, Sendable {
         "camera_destroy", "camera_field_off", "camera_destroyed_idle"
     ]
 
+    public static let v2ClipIds: [String] = [
+        "player_idle", "player_move", "player_settle", "player_dodge", "player_recover",
+        "player_hurt", "player_defeat", "player_extraction", "player_complete",
+        "fogAnalyticsCloud_anticipate", "fogAnalyticsCloud_commit", "fogAnalyticsCloud_idle", "fogAnalyticsCloud_move", "fogAnalyticsCloud_hurt", "fogAnalyticsCloud_defeat",
+        "cableCarCorrelator_anticipate", "cableCarCorrelator_commit", "cableCarCorrelator_idle", "cableCarCorrelator_move", "cableCarCorrelator_recover", "cableCarCorrelator_hurt", "cableCarCorrelator_defeat",
+        "sutroSignalWitch_anticipate", "sutroSignalWitch_commit", "sutroSignalWitch_idle", "sutroSignalWitch_move", "sutroSignalWitch_hurt", "sutroSignalWitch_defeat",
+        "autonomousInformant_anticipate", "autonomousInformant_commit", "autonomousInformant_idle", "autonomousInformant_hurt", "autonomousInformant_defeat",
+        "victorianVendor_anticipate", "victorianVendor_commit", "victorianVendor_idle", "victorianVendor_move", "victorianVendor_hurt", "victorianVendor_defeat",
+        "improperSearchDaemon_pursuit", "improperSearchDaemon_queryTelegraph",
+        "improperSearchDaemon_queryResolve", "improperSearchDaemon_dashTelegraph",
+        "improperSearchDaemon_dash", "improperSearchDaemon_recover",
+        "improperSearchDaemon_hurt", "improperSearchDaemon_defeat",
+        "algorithmicModerate_idle", "algorithmicModerate_move",
+        "algorithmicModerate_safetyRationale", "algorithmicModerate_narrowTailoring",
+        "algorithmicModerate_temporaryOrder", "algorithmicModerate_independentReview",
+        "algorithmicModerate_phaseTransition", "algorithmicModerate_stagger",
+        "algorithmicModerate_defeat",
+        "camera_operational_idle", "camera_hit", "camera_critical_enter",
+        "camera_destroy", "camera_field_off", "camera_destroyed_idle"
+    ]
+
 
     /// Clip presenting a Captain attack. The rename to attack IDs is what makes
     /// this a derivation rather than a lookup table that could fall out of date.
@@ -96,7 +117,7 @@ public struct ClipCatalog: Equatable, Sendable {
     ]
 
     public static func bundled() throws -> ClipCatalog {
-        try ClipCatalogLoader.decode(SpecBundle.contract("clip-metadata-001"))
+        try ClipCatalogLoader.decode(SpecBundle.contract(ContractVersions.clipMetadata))
     }
 
     public var clipsById: [String: ClipRecord] {

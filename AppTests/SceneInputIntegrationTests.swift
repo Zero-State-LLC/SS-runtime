@@ -30,7 +30,12 @@ struct SceneInputIntegrationTests {
         scene.beginTouch(token: token(stick), atPoints: layout.stickCentre)
         scene.moveTouch(token: token(stick), toPoints: CGPoint(x: layout.stickCentre.x + layout.stickRadius, y: layout.stickCentre.y))
         scene.update(1)
-        #expect(scene.session.commandLog.last?.moveX == Int16(TouchController.maximum))
+        let cmd1 = try #require(scene.session.commandLog.last)
+        let mag1 = hypot(Double(cmd1.moveX), Double(cmd1.moveY))
+        #expect(abs(mag1 - Double(TouchController.maximum)) <= 2)
+        // Pushing pure right on screen moves purely right (`+X`, `0 Y`) in 2.5D scene space.
+        let screenStep = WorldProjection.toScreen(worldX: CGFloat(cmd1.moveX), worldY: CGFloat(cmd1.moveY))
+        #expect(screenStep.x > 30_000 && abs(screenStep.y) <= 2)
         #expect(scene.session.simulation.state.player.position != start)
         scene.beginTouch(token: token(dodge), atPoints: CGPoint(x: layout.dodgeRect.midX, y: layout.dodgeRect.midY))
         scene.update(2)
@@ -41,6 +46,7 @@ struct SceneInputIntegrationTests {
         scene.endTouch(token: token(dodge))
         scene.update(4)
         #expect(scene.session.commandLog.last?.moveX == 0)
+        #expect(scene.session.commandLog.last?.moveY == 0)
     }
 
     @Test func pauseResumeClearsHeldMovementAndBufferedDodge() throws {
@@ -64,7 +70,28 @@ struct SceneInputIntegrationTests {
         #expect(scene.session.commandLog.last?.dodgePressed == false)
         scene.beginTouch(token: token(replacement), atPoints: edge)
         scene.update(4)
-        #expect(scene.session.commandLog.last?.moveX == Int16(TouchController.maximum))
+        let resumedCmd = try #require(scene.session.commandLog.last)
+        #expect(abs(hypot(Double(resumedCmd.moveX), Double(resumedCmd.moveY)) - Double(TouchController.maximum)) <= 2)
+    }
+
+    @Test func simultaneousStickAndDodgeTouchesBothRegister() throws {
+        let (scene, view) = makeScene()
+        defer { view.presentScene(nil) }
+        let layout = try #require(scene.controlLayout)
+        let stick = Finger(), dodge = Finger()
+        let consumedStick = scene.beginTouch(
+            token: token(stick),
+            atPoints: CGPoint(x: layout.stickCentre.x + layout.stickRadius, y: layout.stickCentre.y)
+        )
+        let consumedDodge = scene.beginTouch(
+            token: token(dodge),
+            atPoints: CGPoint(x: layout.dodgeRect.midX, y: layout.dodgeRect.midY)
+        )
+        #expect(!consumedStick && !consumedDodge)
+        scene.update(1)
+        let cmd = try #require(scene.session.commandLog.last)
+        #expect(cmd.moveX != 0)
+        #expect(cmd.dodgePressed == true)
     }
 
     @Test func restartRestoresInitialStateAndClearsInput() throws {

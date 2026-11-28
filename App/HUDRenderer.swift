@@ -27,6 +27,9 @@ final class HUDRenderer {
     /// Cached so touch handling and drawing agree on one geometry.
     private(set) var controlLayout: ControlLayout?
 
+    private var lastExposurePatternKey: String?
+    private var fittedTerminalMedalsValue: String?
+
     func configure(projector: HUDProjector, handedness: Handedness, hudScale: HUDScaleSetting) {
         self.projector = projector
         self.handedness = handedness
@@ -35,11 +38,15 @@ final class HUDRenderer {
         // Geometry changed: drop every node so nothing keeps a stale size.
         root.removeAllChildren()
         nodes = [:]
+        lastExposurePatternKey = nil
+        fittedTerminalMedalsValue = nil
     }
 
     func reset() {
         root.removeAllChildren()
         nodes = [:]
+        lastExposurePatternKey = nil
+        fittedTerminalMedalsValue = nil
     }
 
     // MARK: - Node reuse
@@ -125,18 +132,14 @@ final class HUDRenderer {
 
         let clamped = max(0, min(1, ratio))
         let fillWidth = width * clamped
-        let fill = node("\(key)-fill") { () -> SKShapeNode in
-            let shape = SKShapeNode()
-            shape.strokeColor = .clear
-            return shape
+        let fill = node("\(key)-fill") { () -> SKSpriteNode in
+            let sprite = SKSpriteNode(color: fillColour, size: .zero)
+            sprite.anchorPoint = CGPoint(x: 0, y: 0.5)
+            return sprite
         }
-        fill.path = fillWidth > 0
-            ? CGPath(
-                rect: CGRect(x: 0, y: -height / 2 + 1, width: fillWidth, height: height - 2),
-                transform: nil
-            )
-            : nil
-        fill.fillColor = fillColour
+        fill.color = fillColour
+        fill.size = CGSize(width: fillWidth, height: max(0, height - 2))
+        fill.isHidden = fillWidth <= 0
         fill.position = CGPoint(x: centre.x - width / 2, y: centre.y)
         return mapped
     }
@@ -233,11 +236,15 @@ final class HUDRenderer {
             shape.fillColor = .clear
             return shape
         }
-        marks.path = Self.barPattern(
-            carrier.barPattern,
-            width: width,
-            height: height - 4
-        )
+        let patternKey = "\(carrier.barPattern)|\(Int((width * 100).rounded()))|\(Int((height * 100).rounded()))"
+        if marks.path == nil || lastExposurePatternKey != patternKey {
+            marks.path = Self.barPattern(
+                carrier.barPattern,
+                width: width,
+                height: height - 4
+            )
+            lastExposurePatternKey = patternKey
+        }
         marks.position = CGPoint(x: centre.x - width / 2, y: centre.y)
         marks.strokeColor = HUDPalette.patternInk
         marks.lineWidth = 1 * Self.framingScale
@@ -626,7 +633,8 @@ final class HUDRenderer {
             )
         }
 
-        let stickCentre = projector.scenePoint(fromPoints: layout.stickCentre)
+        let effectiveStickCentrePoints = activeStickCentrePoints ?? layout.stickCentre
+        let stickCentre = projector.scenePoint(fromPoints: effectiveStickCentrePoints)
         let stickRadius = projector.sceneLength(points: Int(layout.stickRadius))
         let base = node("control-stick-base") { () -> SKShapeNode in
             let shape = SKShapeNode(circleOfRadius: stickRadius)
@@ -649,8 +657,8 @@ final class HUDRenderer {
         }
         knob.position = projector.scenePoint(
             fromPoints: CGPoint(
-                x: layout.stickCentre.x + knobOffsetPoints.x,
-                y: layout.stickCentre.y + knobOffsetPoints.y
+                x: effectiveStickCentrePoints.x + knobOffsetPoints.x,
+                y: effectiveStickCentrePoints.y + knobOffsetPoints.y
             )
         )
 
@@ -699,6 +707,7 @@ final class HUDRenderer {
     }
 
     /// Set by `GameScene` each frame from the live controller.
+    var activeStickCentrePoints: CGPoint?
     var knobOffsetPoints: CGPoint = .zero
     var dodgePressed = false
     /// audio-haptics-001 §Accessibility: "Every safety-critical audio event has
@@ -852,9 +861,13 @@ final class HUDRenderer {
             if row.label == RunCard.medalsLabel,
                let value = nodes["terminal-card-value-\(index)"] as? SKLabelNode
             {
-                let room = projector.sceneLength(points: Int(panel.width - inset * 2) - 64)
-                while value.frame.width > room, value.fontSize > 6 {
-                    value.fontSize -= 0.5
+                if fittedTerminalMedalsValue != row.value {
+                    value.fontSize = 12 * Self.framingScale
+                    let room = projector.sceneLength(points: Int(panel.width - inset * 2) - 64)
+                    while value.frame.width > room, value.fontSize > 6 {
+                        value.fontSize -= 0.5
+                    }
+                    fittedTerminalMedalsValue = row.value
                 }
             }
         }
@@ -926,7 +939,11 @@ final class HUDRenderer {
             return node
         }
         if node.text != text { node.text = text }
-        if node.fontSize != size * Self.framingScale { node.fontSize = size * Self.framingScale }
+        if key.hasPrefix("terminal-card-value-"), fittedTerminalMedalsValue == text {
+            // Keep cached fitted fontSize for the medals row.
+        } else if node.fontSize != size * Self.framingScale {
+            node.fontSize = size * Self.framingScale
+        }
         node.fontColor = colour
         node.horizontalAlignmentMode = alignment
         node.position = alignment == .left && leftEdge != nil

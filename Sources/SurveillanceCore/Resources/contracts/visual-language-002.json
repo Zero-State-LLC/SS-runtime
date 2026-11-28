@@ -1,0 +1,194 @@
+{
+  "schemaVersion": "visual-language-002",
+  "visualVersion": "visual-civic-seam-002",
+  "authoringGridUnits": 64,
+  "actorFootprintUnits": {
+    "min": 28,
+    "max": 36
+  },
+  "filtering": "linearWithMipmaps",
+  "criticalContrast": "3:1",
+  "textContrast": "4.5:1",
+  "colorIsNotSoleCarrier": true,
+  "collisionNeverFromSpriteBounds": true,
+  "groundContactMustBeStable": true,
+  "anchorNormalization": "logicalBoxOrSourcePixelRatio",
+  "projection": {
+    "groundRotationDegrees": 45,
+    "groundYScale": 0.5,
+    "facingModel": "cameraSpaceFourSector",
+    "viewportScaleMode": "resizeFill",
+    "framedWorldWidthUnits": 704
+  },
+  "readability": {
+    "runtimeOutlineReadback": false,
+    "playerSeparation": "inkedDarkLineworkAndProjectedFourNotchGroundRing",
+    "enemySeparation": "inkedDarkSilhouetteAndProjectedDashedHostileGroundRing",
+    "buildingOcclusionAlpha": 0.35,
+    "cameraFieldContour": "pairedDarkLight",
+    "vendorMineRing": {
+      "hostileColorHex": "#EF4B47",
+      "outerKeylineColorHex": "#14181D",
+      "outerKeylineUnits": 2,
+      "armingStrokeUnits": 2,
+      "armedStrokeUnits": 4,
+      "sweepingArmArc": true
+    }
+  },
+  "salience": [
+    {
+      "rank": 1,
+      "surface": "player",
+      "distinction": "Unique silhouette, persistent grounding ring, unobscured core"
+    },
+    {
+      "rank": 2,
+      "surface": "lethalTelegraphAndProjectile",
+      "distinction": "Shape, motion, outline, and high local contrast"
+    },
+    {
+      "rank": 3,
+      "surface": "extractionAndCriticalObjective",
+      "distinction": "Stable icon plus directional cue"
+    },
+    {
+      "rank": 4,
+      "surface": "cameraFieldAndDetection",
+      "distinction": "Procedural geometry plus boundary pattern"
+    },
+    {
+      "rank": 5,
+      "surface": "algorithmicModerate",
+      "distinction": "Scale, silhouette, persistent boss marker"
+    },
+    {
+      "rank": 6,
+      "surface": "standardEnemies",
+      "distinction": "Role-readable silhouettes"
+    },
+    {
+      "rank": 7,
+      "surface": "dropsAndUpgrades",
+      "distinction": "Compact pulse and icon"
+    },
+    {
+      "rank": 8,
+      "surface": "environmentInteractables",
+      "distinction": "Contextual rim or icon"
+    },
+    {
+      "rank": 9,
+      "surface": "decoration",
+      "distinction": "Lowest contrast and motion budget"
+    }
+  ],
+  "palette": [
+    {
+      "role": "player",
+      "family": "warmIvoryAmberCore",
+      "nonColorCarrier": "circularGroundingRingAndFourNotchMarker"
+    },
+    {
+      "role": "safeSpace",
+      "family": "coolCyan",
+      "nonColorCarrier": "dashedBoundary"
+    },
+    {
+      "role": "cameraObservation",
+      "family": "cyanWhiteLowState",
+      "nonColorCarrier": "scanLinePatternAndWedgeBoundary"
+    },
+    {
+      "role": "tracked",
+      "family": "amber",
+      "nonColorCarrier": "doubleBoundaryAndTrackedGlyph"
+    },
+    {
+      "role": "hunted",
+      "family": "magentaRed",
+      "nonColorCarrier": "triangularChevronsAndPulseCadence"
+    },
+    {
+      "role": "enemyBody",
+      "family": "desaturatedCivicNavyGray",
+      "nonColorCarrier": "silhouetteAndRoleMarker"
+    },
+    {
+      "role": "playerAttack",
+      "family": "warmWhite",
+      "nonColorCarrier": "roundProjectileAndShortTrail"
+    },
+    {
+      "role": "enemyAttack",
+      "family": "magentaRed",
+      "nonColorCarrier": "diamondProjectileAndSegmentedTrail"
+    },
+    {
+      "role": "extraction",
+      "family": "greenCyan",
+      "nonColorCarrier": "portalBracketsAndExtractIcon"
+    },
+    {
+      "role": "neutralEnvironment",
+      "family": "blueGrayAsphaltConcrete",
+      "nonColorCarrier": "materialTexture"
+    },
+    {
+      "role": "collectible",
+      "family": "gold",
+      "nonColorCarrier": "diamondStarIcon"
+    }
+  ],
+  "spriteBoxes": {
+    "playerAndStandardEnemy": {
+      "width": 64,
+      "height": 64
+    },
+    "improperSearchDaemon": {
+      "width": 80,
+      "height": 80
+    },
+    "algorithmicModerate": {
+      "width": 96,
+      "height": 96
+    },
+    "cameraPole": {
+      "width": 64,
+      "height": 96
+    },
+    "environmentModuleMultiple": 64
+  },
+  "deliveryPixelBoxes": {
+    "playerAndStandardEnemy": {
+      "width": 256,
+      "height": 256
+    },
+    "improperSearchDaemon": {
+      "width": 320,
+      "height": 320
+    },
+    "algorithmicModerate": {
+      "width": 384,
+      "height": 384
+    },
+    "cameraPole": {
+      "width": 256,
+      "height": 384
+    },
+    "groundTile": {
+      "width": 256,
+      "height": 256
+    }
+  },
+  "atlases": [
+    "player.spriteatlas",
+    "enemies_standard.spriteatlas",
+    "captain.spriteatlas",
+    "sf_environment_core.spriteatlas",
+    "sf_environment_props.spriteatlas",
+    "surveillance_ui.spriteatlas",
+    "combat_vfx.spriteatlas",
+    "hud.spriteatlas"
+  ],
+  "deliveryNamePattern": "{domain}_{role}_{state}_{direction}_{frame}@{scale}.png"
+}

@@ -36,7 +36,7 @@ public struct ClipFrameLibrary: Sendable {
     /// Loads the clip contract and pairs it with the accepted catalog entries.
     public static func bundled() throws -> ClipFrameLibrary {
         try make(
-            clipJSON: SpecBundle.contract("clip-metadata-001"),
+            clipJSON: SpecBundle.contract(ContractVersions.clipMetadata),
             catalog: AssetCatalog.bundled()
         )
     }
@@ -143,5 +143,19 @@ public struct ClipFrameLibrary: Sendable {
             return x > 0 ? "e" : "w"
         }
         return y > 0 ? "n" : "s"
+    }
+
+    /// Four camera-space facings (`n`, `e`, `s`, `w` on screen) under the `+45°`
+    /// 2.5D ground rotation (`rx = x - y`, `ry = x + y`). Presentation only.
+    public static func cameraSpaceDirection(forFacing facing: VecQ8) -> String {
+        let x = facing.x.raw
+        let y = facing.y.raw
+        if x == 0 && y == 0 { return "s" }
+        let rx = x - y
+        let ry = x + y
+        if abs(rx) >= abs(ry) {
+            return rx >= 0 ? "e" : "w"
+        }
+        return ry > 0 ? "n" : "s"
     }
 }

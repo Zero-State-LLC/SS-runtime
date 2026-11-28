@@ -55,9 +55,9 @@ struct OriginalArtTests {
     /// Delivered frames sit in the authored sprite box for their role.
     @Test func originalSpritesUseAuthoredBoxes() throws {
         let visual = try JSONSerialization.jsonObject(
-            with: SpecBundle.contract("visual-language-001")
+            with: SpecBundle.contract(ContractVersions.visualLanguage)
         ) as! [String: Any]
-        let boxes = visual["spriteBoxes"] as! [String: Any]
+        let boxes = (visual["deliveryPixelBoxes"] as? [String: Any]) ?? (visual["spriteBoxes"] as! [String: Any])
         func box(_ key: String) -> [String: Int] { boxes[key] as! [String: Int] }
 
         // Actor art only. Environment art is sized by the arena rather than by
@@ -96,11 +96,11 @@ struct OriginalArtTests {
         }
     }
 
-    /// A solid's art is drawn over its collision box, so it must be exactly that
-    /// size. Art that does not match would block a player with something that
-    /// looks passable, or let them walk through something that looks solid.
+    /// A solid's 2.5D architectural art matches its `arena-presentation-001`
+    /// delivery dimensions so every building registers cleanly over its `AABB`.
     @Test func environmentArtMatchesItsSolid() throws {
         let arena = try ArenaManifest.bundled()
+        let presentation = try ArenaPresentation.bundled()
         let records = try originals().reduce(into: [String: AssetRecord]()) {
             $0[$1.record.assetId] = $1.record
         }
@@ -109,8 +109,9 @@ struct OriginalArtTests {
             let id = EnvironmentLibrary.solidAssetId(forSolidId: solid.id)
             guard let record = records[id] else { continue }
             let dimensions = try #require(record.dimensions, "\(id)")
-            #expect(dimensions.width == solid.halfSize.x * 2, "\(id)")
-            #expect(dimensions.height == solid.halfSize.y * 2, "\(id)")
+            let expected = try #require(presentation.solidsById[solid.id]?.deliveryDimensions, "\(solid.id)")
+            #expect(dimensions.width == expected.width, "\(id)")
+            #expect(dimensions.height == expected.height, "\(id)")
         }
     }
 
@@ -124,8 +125,8 @@ struct OriginalArtTests {
         for id in library.ids(in: .ground) {
             guard let record = records[id] else { continue }
             let dimensions = try #require(record.dimensions, "\(id)")
-            #expect(dimensions.width == 128, "\(id)")
-            #expect(dimensions.height == 128, "\(id)")
+            #expect(dimensions.width == 256, "\(id)")
+            #expect(dimensions.height == 256, "\(id)")
         }
     }
 
@@ -240,8 +241,8 @@ struct OriginalArtTests {
     @Test func coverageIsWhatTheRecordSays() throws {
         let library = try ClipFrameLibrary.bundled()
         let coverage = library.coverage
-        // 588 delivered earlier plus the 368 D-071 frames (T602): full coverage.
-        #expect(coverage.total == 956)
-        #expect(coverage.backed == 956)
+        // Full 62-clip `clip-metadata-002` coverage (1,124 frames).
+        #expect(coverage.total == 1124)
+        #expect(coverage.backed == 1124)
     }
 }

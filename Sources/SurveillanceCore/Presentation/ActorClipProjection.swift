@@ -19,13 +19,18 @@ public enum ActorClipProjection {
     public static func clipId(for enemy: EnemyBody, bossRuntime: BossRuntime?) -> String? {
         switch enemy.archetype {
         case .algorithmicModerate:
-            return captainClipId(bossRuntime)
+            return captainClipId(bossRuntime, velocity: enemy.velocity)
         case .improperSearchDaemon:
             return daemonClipId(enemy.state)
         case .fogAnalyticsCloud, .cableCarCorrelator, .sutroSignalWitch,
              .autonomousInformant, .victorianVendor:
-            // D-089 (animation.md § 8a): an unaware enemy presents its idle clip.
-            if enemy.isUnaware { return "\(enemy.archetype.rawValue)_idle" }
+            // D-089 / D-125: a stationary unaware enemy presents its idle clip;
+            // an unaware enemy moving along a patrol or drift presents its walk clip.
+            if enemy.isUnaware {
+                if enemy.velocity == .zero { return "\(enemy.archetype.rawValue)_idle" }
+                if enemy.archetype == .autonomousInformant { return "autonomousInformant_anticipate" }
+                return "\(enemy.archetype.rawValue)_move"
+            }
             return standardClipId(role: enemy.archetype, state: enemy.state, velocity: enemy.velocity)
         }
     }
@@ -45,15 +50,17 @@ public enum ActorClipProjection {
         return "improperSearchDaemon_\(suffix)"
     }
 
-    /// The Captain presents the attack it is winding up, and its transition,
-    /// stagger, and defeat clips otherwise.
-    static func captainClipId(_ runtime: BossRuntime?) -> String? {
+    /// The Captain presents the attack it is winding up, its phase transition,
+    /// and its locomotion (`move` / `idle`) between attacks (`clip-metadata-002`).
+    static func captainClipId(_ runtime: BossRuntime?, velocity: VecQ8 = .zero) -> String? {
         guard let runtime else { return nil }
         if runtime.recoveryRemaining > 0 { return "algorithmicModerate_phaseTransition" }
-        guard let attack = runtime.currentAttack,
-              runtime.telegraphRemaining > 0 || runtime.attackRemaining > 0
-        else { return nil }
-        return ClipCatalog.clipId(for: attack)
+        if let attack = runtime.currentAttack,
+           runtime.telegraphRemaining > 0 || runtime.attackRemaining > 0
+        {
+            return ClipCatalog.clipId(for: attack)
+        }
+        return velocity == .zero ? "algorithmicModerate_idle" : "algorithmicModerate_move"
     }
 
     /// Each standard enemy has one anticipation clip and one commit clip. Only

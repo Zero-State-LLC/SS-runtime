@@ -246,9 +246,21 @@ public struct AudioProjector: Equatable, Sendable {
         }
 
         let voices = stealVoices(candidates.filter(\.consumesEffectVoice))
-        // The lethal haptic has no audio file. It does not take an effects
-        // voice, and silencing effects does not silence it.
-        let hapticOnly = candidates.filter { $0.audioId.isEmpty && $0.haptic != .none }
+        // The lethal warning haptic is never silenced by effectsEnabled == false.
+        let hapticFallbacks: [ProjectedCue]
+        if settings.effectsEnabled {
+            hapticFallbacks = candidates.filter { !$0.consumesEffectVoice && $0.haptic != .none }
+        } else {
+            hapticFallbacks = candidates.compactMap { cue in
+                guard cue.haptic != .none, cue.audioId == "player_lethal_warning" || !cue.consumesEffectVoice else {
+                    return nil
+                }
+                var silent = cue
+                silent.audioId = ""
+                silent.consumesEffectVoice = false
+                return silent
+            }
+        }
         for cue in voices where !cue.caption.isEmpty {
             captionHistory.append(cue.caption)
         }
@@ -257,7 +269,7 @@ public struct AudioProjector: Equatable, Sendable {
         }
 
         return AudioProjection(
-            cues: (settings.effectsEnabled ? voices : []) + hapticOnly,
+            cues: (settings.effectsEnabled ? voices : []) + hapticFallbacks,
             musicState: Self.musicState(world),
             musicBedAssetId: Self.musicBedAssetId(world),
             captions: captionHistory,
@@ -266,10 +278,16 @@ public struct AudioProjector: Equatable, Sendable {
     }
 
     /// The bed a music state plays. Every state maps to `music_<state>`, except
-    /// `boss`, whose bed is selected by the Captain's phase — the state machine
-    /// is unchanged, only which file that one state plays.
+    /// `boss` (selected by phase) and `terminal` (victory vs defeat per D-126).
     public static func musicBedAssetId(_ world: AudioWorldQuery) -> String {
         let state = musicState(world)
+        if state == .terminal {
+            switch world.outcome {
+            case .success: return "music_terminal_victory"
+            case .failure, .invalid: return "music_terminal_defeat"
+            default: return "music_terminal"
+            }
+        }
         guard state == .boss, let phase = world.bossPhase else {
             return "music_\(state.rawValue)"
         }
@@ -525,19 +543,19 @@ public struct AudioProjector: Equatable, Sendable {
         return remaining
     }
 
-    /// Rising edge only, and again only after 60 ticks clear. Empty audio id:
-    /// the cue is reserved until a playable master exists. The HUD card is
-    /// the caption, so this cue does not carry a second one.
+    /// Rising edge only, and again only after 60 ticks clear (D-119 / D-126).
+    /// Plays `player_lethal_warning` with priority 1 and `.warning` haptic; the
+    /// HUD card is the visual caption, so this cue carries no duplicate caption.
     private mutating func appendLethalWarning(on: Bool, into candidates: inout [ProjectedCue]) {
         if on {
             if lethalWarningArmed {
                 candidates.append(
                     ProjectedCue(
-                        audioId: "",
+                        audioId: "player_lethal_warning",
                         haptic: .warning,
                         caption: "",
                         priority: 1,
-                        consumesEffectVoice: false,
+                        consumesEffectVoice: true,
                         sourceEntityId: nil,
                         sector: nil,
                         sequence: 0

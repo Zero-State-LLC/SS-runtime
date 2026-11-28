@@ -139,13 +139,73 @@ final class SpriteLibrary {
 
     private func texture(named name: String) -> SKTexture? {
         if let cached = textures[name] { return cached }
+        if let atlasTexture = AtlasCatalog.shared.texture(forDeliveredFile: name) {
+            atlasTexture.filteringMode = .linear
+            atlasTexture.usesMipmaps = true
+            textures[name] = atlasTexture
+            return atlasTexture
+        }
         guard let url = RuntimeAssetBundle.url(forFile: name),
               let image = UIImage(contentsOfFile: url.path)
         else { return nil }
         let texture = SKTexture(image: image)
-        // visual-language-001: nearestNeighbor. Authored pixels stay crisp.
-        texture.filteringMode = .nearest
+        // visual-language-002: linearWithMipmaps for 4x Retina painterly-inked art.
+        texture.filteringMode = .linear
+        texture.usesMipmaps = true
         textures[name] = texture
         return texture
+    }
+}
+
+/// Preloads and resolves the 8 `visual-language-002` `.spriteatlas` bundles when
+/// compiled into the app bundle, falling back cleanly when running unbundled tests.
+@MainActor
+final class AtlasCatalog {
+    static let shared = AtlasCatalog()
+
+    private var atlases: [String: SKTextureAtlas] = [:]
+    private var atlasByTextureName: [String: SKTextureAtlas] = [:]
+    private(set) var estimatedResidentBytes: Int = 0
+    private var indexed = false
+
+    func preloadIfNeeded() {
+        ensureIndexed()
+        guard !atlases.isEmpty else { return }
+        let list = Array(atlases.values)
+        SKTextureAtlas.preloadTextureAtlases(list) {}
+    }
+
+    func texture(forDeliveredFile fileName: String) -> SKTexture? {
+        ensureIndexed()
+        let stem = Self.atlasTextureStem(for: fileName)
+        guard let atlas = atlasByTextureName[stem] else { return nil }
+        return atlas.textureNamed(stem)
+    }
+
+    private func ensureIndexed() {
+        guard !indexed else { return }
+        indexed = true
+        let names = (try? VisualLanguage.bundled().atlases) ?? []
+        var bytes = 0
+        for rawName in names {
+            let atlasName = rawName.replacingOccurrences(of: ".spriteatlas", with: "")
+            let atlas = SKTextureAtlas(named: atlasName)
+            guard !atlas.textureNames.isEmpty else { continue }
+            atlases[atlasName] = atlas
+            for texName in atlas.textureNames {
+                let normalized = Self.atlasTextureStem(for: texName)
+                atlasByTextureName[normalized] = atlas
+                // Conservative ASTC 4x4 / RGBA estimate for telemetry reporting.
+                bytes += 256 * 256
+            }
+        }
+        estimatedResidentBytes = bytes
+    }
+
+    private static func atlasTextureStem(for name: String) -> String {
+        var s = name
+        if s.hasSuffix(".png") { s = String(s.dropLast(4)) }
+        if let at = s.lastIndex(of: "@") { s = String(s[..<at]) }
+        return s
     }
 }

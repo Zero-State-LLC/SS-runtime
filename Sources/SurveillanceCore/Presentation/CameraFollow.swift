@@ -11,7 +11,10 @@ public struct CameraFollow: Sendable {
     public mutating func reset() { self = Self() }
 
     public mutating func update(player: VecI, heading: VecQ8, bounds: AABB, deltaTime: Double) {
-        let px = Double(player.x), py = Double(player.y)
+        update(playerX: Double(player.x), playerY: Double(player.y), heading: heading, bounds: bounds, deltaTime: deltaTime)
+    }
+
+    public mutating func update(playerX px: Double, playerY py: Double, heading: VecQ8, bounds: AABB, deltaTime: Double) {
         if x == nil {
             anchorX = px; anchorY = py
             x = px; y = py

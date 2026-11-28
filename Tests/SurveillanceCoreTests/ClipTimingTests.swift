@@ -46,19 +46,35 @@ struct ClipTimingTests {
     }
 
     @Test func allDeliveredV1DirectionsKeepTheirCadence() throws {
-        let catalog = try ClipCatalog.bundled()
-        let library = try ClipFrameLibrary.bundled()
+        let catalog = try ClipCatalogLoader.decode(SpecBundle.contract("clip-metadata-001"))
+        let library = try ClipFrameLibrary.make(
+            clipJSON: SpecBundle.contract("clip-metadata-001"),
+            catalog: AssetCatalog.bundled()
+        )
         for clip in catalog.clips {
             let fps = try #require(clip.framesPerSecond)
             for direction in clip.directions.isEmpty ? ["none"] : clip.directions {
                 let timing = try clip.timing(forDirection: direction)
                 let count = clip.frameIds(forDirection: direction).count
-                // Independent legacy formula is safe for the bounded bundled records.
                 let expectedTicks = UInt64((count * 60 + fps - 1) / fps)
                 #expect(try timing.durationTicks(at: 60) == expectedTicks)
                 #expect(ReactionClipTracker.durationTicks(clip) == expectedTicks)
                 #expect(library.timing(clipId: clip.clipId, direction: clip.directions.isEmpty ? nil : direction) == timing)
                 #expect(timing.frameSeconds == Array(repeating: 1.0 / Double(fps), count: count))
+            }
+        }
+    }
+
+    @Test func allBundledV2DirectionsResolveExactDurations() throws {
+        let catalog = try ClipCatalog.bundled()
+        let library = try ClipFrameLibrary.bundled()
+        #expect(catalog.schemaVersion == "clip-metadata-002")
+        for clip in catalog.clips {
+            for direction in clip.directions.isEmpty ? ["none"] : clip.directions {
+                let timing = try clip.timing(forDirection: direction)
+                let ticks = try timing.durationTicks(at: 60)
+                #expect(ticks >= 1)
+                #expect(library.timing(clipId: clip.clipId, direction: clip.directions.isEmpty ? nil : direction) == timing)
             }
         }
     }

@@ -17,15 +17,33 @@ public struct VisualPaletteRole: Equatable, Sendable {
     public var nonColorCarrier: String
 }
 
+public struct VisualProjectionSpec: Equatable, Sendable {
+    public var mode: String
+    public var groundRotationDegrees: Double
+    public var groundYScale: Double
+    public var cameraFacingSpace: String
+}
+
+public struct VisualReadabilitySpec: Equatable, Sendable {
+    public var runtimeOutlineReadback: Bool
+    public var playerGroundRingStyle: String
+    public var enemyGroundRingStyle: String
+    public var buildingOcclusionAlpha: Double
+    public var cameraFieldBorderStyle: String
+}
+
 public struct VisualLanguage: Equatable, Sendable {
     public var schemaVersion: String
     public var visualVersion: String
     public var authoringGridUnits: Int
     public var actorFootprintUnits: VisualRange
     public var filtering: String
+    public var projection: VisualProjectionSpec?
+    public var readability: VisualReadabilitySpec?
     public var salience: [VisualSalienceRank]
     public var palette: [VisualPaletteRole]
     public var spriteBoxes: [String: AssetDimensions]
+    public var deliveryPixelBoxes: [String: AssetDimensions]
     public var environmentModuleMultiple: Int
     public var atlases: [String]
     public var deliveryNamePattern: String
@@ -34,7 +52,7 @@ public struct VisualLanguage: Equatable, Sendable {
     public var groundContactMustBeStable: Bool
 
     public static func bundled() throws -> VisualLanguage {
-        try VisualLanguageLoader.decode(SpecBundle.contract("visual-language-001"))
+        try VisualLanguageLoader.decode(SpecBundle.contract(ContractVersions.visualLanguage))
     }
 }
 
@@ -51,10 +69,13 @@ enum VisualLanguageLoader {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw VisualLanguageError.invalidJSON
         }
-        guard root["schemaVersion"] as? String == "visual-language-001" else {
+        guard let schema = root["schemaVersion"] as? String,
+              schema == "visual-language-001" || schema == "visual-language-002"
+        else {
             throw VisualLanguageError.schemaVersion
         }
-        guard root["visualVersion"] as? String == "visual-civic-seam-001" else {
+        let expectedVersion = schema == "visual-language-002" ? "visual-civic-seam-002" : "visual-civic-seam-001"
+        guard let visualVersion = root["visualVersion"] as? String, visualVersion == expectedVersion else {
             throw VisualLanguageError.schemaVersion
         }
         guard let grid = intValue(root["authoringGridUnits"]), grid == 64 else {
@@ -106,21 +127,75 @@ enum VisualLanguageLoader {
         else {
             throw VisualLanguageError.boxes
         }
+
+        var deliveryBoxes: [String: AssetDimensions] = [:]
+        var projectionSpec: VisualProjectionSpec?
+        var readabilitySpec: VisualReadabilitySpec?
+        let expectedFiltering = schema == "visual-language-002" ? "linearWithMipmaps" : "nearestNeighbor"
+
+        if schema == "visual-language-002" {
+            guard let delivery = root["deliveryPixelBoxes"] as? [String: Any],
+                  let dPlayer = dimension(delivery["playerAndStandardEnemy"], 256, 256),
+                  let dDaemon = dimension(delivery["improperSearchDaemon"], 320, 320),
+                  let dBoss = dimension(delivery["algorithmicModerate"], 384, 384),
+                  let dPole = dimension(delivery["cameraPole"], 256, 384),
+                  let dTile = dimension(delivery["groundTile"], 256, 256)
+            else {
+                throw VisualLanguageError.boxes
+            }
+            deliveryBoxes = [
+                "playerAndStandardEnemy": dPlayer,
+                "improperSearchDaemon": dDaemon,
+                "algorithmicModerate": dBoss,
+                "cameraPole": dPole,
+                "groundTile": dTile
+            ]
+            guard let proj = root["projection"] as? [String: Any],
+                  let mode = proj["mode"] as? String, !mode.isEmpty,
+                  let rot = doubleValue(proj["groundRotationDegrees"]), rot == 45.0,
+                  let yScale = doubleValue(proj["groundYScale"]), yScale == 0.5,
+                  let space = proj["cameraFacingSpace"] as? String, !space.isEmpty,
+                  let read = root["readability"] as? [String: Any],
+                  let outlineReadback = read["runtimeOutlineReadback"] as? Bool, outlineReadback == false,
+                  let pRing = read["playerGroundRingStyle"] as? String, !pRing.isEmpty,
+                  let eRing = read["enemyGroundRingStyle"] as? String, !eRing.isEmpty,
+                  let occAlpha = doubleValue(read["buildingOcclusionAlpha"]), occAlpha > 0 && occAlpha < 1,
+                  let border = read["cameraFieldBorderStyle"] as? String, !border.isEmpty
+            else {
+                throw VisualLanguageError.invalidJSON
+            }
+            projectionSpec = VisualProjectionSpec(
+                mode: mode,
+                groundRotationDegrees: rot,
+                groundYScale: yScale,
+                cameraFacingSpace: space
+            )
+            readabilitySpec = VisualReadabilitySpec(
+                runtimeOutlineReadback: outlineReadback,
+                playerGroundRingStyle: pRing,
+                enemyGroundRingStyle: eRing,
+                buildingOcclusionAlpha: occAlpha,
+                cameraFieldBorderStyle: border
+            )
+        }
+
         guard let atlases = root["atlases"] as? [String], atlases.count == 8,
               let pattern = root["deliveryNamePattern"] as? String, !pattern.isEmpty,
               root["colorIsNotSoleCarrier"] as? Bool == true,
               root["collisionNeverFromSpriteBounds"] as? Bool == true,
               root["groundContactMustBeStable"] as? Bool == true,
-              root["filtering"] as? String == "nearestNeighbor"
+              let filtering = root["filtering"] as? String, filtering == expectedFiltering
         else {
             throw VisualLanguageError.invalidJSON
         }
         return VisualLanguage(
-            schemaVersion: "visual-language-001",
-            visualVersion: "visual-civic-seam-001",
+            schemaVersion: schema,
+            visualVersion: visualVersion,
             authoringGridUnits: grid,
             actorFootprintUnits: VisualRange(min: fpMin, max: fpMax),
-            filtering: "nearestNeighbor",
+            filtering: filtering,
+            projection: projectionSpec,
+            readability: readabilitySpec,
             salience: salience,
             palette: palette,
             spriteBoxes: [
@@ -129,6 +204,7 @@ enum VisualLanguageLoader {
                 "algorithmicModerate": boss,
                 "cameraPole": pole
             ],
+            deliveryPixelBoxes: deliveryBoxes,
             environmentModuleMultiple: envMultiple,
             atlases: atlases,
             deliveryNamePattern: pattern,
@@ -151,6 +227,13 @@ enum VisualLanguageLoader {
     private static func intValue(_ value: Any?) -> Int? {
         if let value = value as? Int { return value }
         if let value = value as? NSNumber { return value.intValue }
+        return nil
+    }
+
+    private static func doubleValue(_ value: Any?) -> Double? {
+        if let value = value as? Double { return value }
+        if let value = value as? Int { return Double(value) }
+        if let value = value as? NSNumber { return value.doubleValue }
         return nil
     }
 }

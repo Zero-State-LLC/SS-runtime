@@ -1,0 +1,695 @@
+{
+  "schemaVersion": "arena-presentation-001",
+  "arenaVersion": "civic-seam-arena-004",
+  "projection": {
+    "groundRotationDegrees": 45,
+    "groundYScale": 0.5,
+    "cameraFacingModel": "screenCardinalFourSector",
+    "topologicalDepthSort": true
+  },
+  "exteriorSkirt": {
+    "marginUnits": 512,
+    "assetId": "env_ground_exterior_skirt",
+    "boundaryCurbWidthUnits": 14
+  },
+  "captainEmitterAnchorNormalized": {
+    "x": 0.5,
+    "y": 0.083333
+  },
+  "streetInfrastructure": {
+    "railProfile": "flushEmbeddedGroove",
+    "railGaugeUnits": 28,
+    "zoneBoundaryCurbWidthUnits": 10,
+    "crosswalks": [
+      {
+        "id": "cw-z01-z02",
+        "center": {
+          "x": 384,
+          "y": 288
+        },
+        "lengthUnits": 160,
+        "widthUnits": 44,
+        "rotationMilliDegrees": 0
+      },
+      {
+        "id": "cw-z02-z03",
+        "center": {
+          "x": 800,
+          "y": 512
+        },
+        "lengthUnits": 192,
+        "widthUnits": 48,
+        "rotationMilliDegrees": 90000
+      },
+      {
+        "id": "cw-z03-z05",
+        "center": {
+          "x": 1488,
+          "y": 736
+        },
+        "lengthUnits": 176,
+        "widthUnits": 48,
+        "rotationMilliDegrees": 90000
+      },
+      {
+        "id": "cw-z06-z07",
+        "center": {
+          "x": 2048,
+          "y": 352
+        },
+        "lengthUnits": 192,
+        "widthUnits": 44,
+        "rotationMilliDegrees": 0
+      }
+    ],
+    "adaTactilePads": [
+      {
+        "id": "ada-z01-east",
+        "position": {
+          "x": 352,
+          "y": 288
+        },
+        "widthUnits": 28,
+        "depthUnits": 14,
+        "rotationMilliDegrees": 0
+      },
+      {
+        "id": "ada-z02-west",
+        "position": {
+          "x": 416,
+          "y": 288
+        },
+        "widthUnits": 28,
+        "depthUnits": 14,
+        "rotationMilliDegrees": 180000
+      },
+      {
+        "id": "ada-z03-south",
+        "position": {
+          "x": 800,
+          "y": 480
+        },
+        "widthUnits": 32,
+        "depthUnits": 14,
+        "rotationMilliDegrees": 90000
+      },
+      {
+        "id": "ada-z06-steps",
+        "position": {
+          "x": 2048,
+          "y": 326
+        },
+        "widthUnits": 36,
+        "depthUnits": 14,
+        "rotationMilliDegrees": 90000
+      }
+    ]
+  },
+  "omittedDecorationIds": [
+    "dec-12",
+    "dec-16"
+  ],
+  "solids": [
+    {
+      "solidId": "solid-01-residential-west",
+      "assetId": "env_solid_01_residential_west",
+      "styleFamily": "victorianCommercial",
+      "wallHeightUnits": 156,
+      "fillsProjectedFootprintDiamond": true,
+      "occludesActorsBehind": true,
+      "occlusionAlpha": 0.35,
+      "logicalCanvasUnits": {
+        "width": 480,
+        "height": 408
+      },
+      "deliveryDimensions": {
+        "width": 960,
+        "height": 816
+      },
+      "footprintCenterAnchorNormalized": {
+        "x": 0.5,
+        "y": 0.306709
+      }
+    },
+    {
+      "solidId": "solid-02-residential-north",
+      "assetId": "env_solid_02_residential_north",
+      "styleFamily": "edwardianApartment",
+      "wallHeightUnits": 148,
+      "fillsProjectedFootprintDiamond": true,
+      "occludesActorsBehind": true,
+      "occlusionAlpha": 0.35,
+      "logicalCanvasUnits": {
+        "width": 432,
+        "height": 376
+      },
+      "deliveryDimensions": {
+        "width": 864,
+        "height": 752
+      },
+      "footprintCenterAnchorNormalized": {
+        "x": 0.5,
+        "y": 0.302722
+      }
+    },
+    {
+      "solidId": "solid-03-transit-kiosk",
+      "assetId": "env_solid_03_transit_kiosk",
+      "styleFamily": "beauxArtsTransitKiosk",
+      "wallHeightUnits": 96,
+      "fillsProjectedFootprintDiamond": true,
+      "occludesActorsBehind": true,
+      "occlusionAlpha": 0.35,
+      "logicalCanvasUnits": {
+        "width": 208,
+        "height": 216
+      },
+      "deliveryDimensions": {
+        "width": 416,
+        "height": 432
+      },
+      "footprintCenterAnchorNormalized": {
+        "x": 0.5,
+        "y": 0.265069
+      }
+    },
+    {
+      "solidId": "solid-04-civic-west",
+      "assetId": "env_solid_04_civic_west",
+      "styleFamily": "classicalCivic",
+      "wallHeightUnits": 168,
+      "fillsProjectedFootprintDiamond": true,
+      "occludesActorsBehind": true,
+      "occlusionAlpha": 0.35,
+      "logicalCanvasUnits": {
+        "width": 432,
+        "height": 400
+      },
+      "deliveryDimensions": {
+        "width": 864,
+        "height": 800
+      },
+      "footprintCenterAnchorNormalized": {
+        "x": 0.5,
+        "y": 0.284558
+      }
+    },
+    {
+      "solidId": "solid-05-civic-dais",
+      "assetId": "env_solid_05_civic_dais",
+      "styleFamily": "civicGraniteDais",
+      "wallHeightUnits": 36,
+      "fillsProjectedFootprintDiamond": true,
+      "occludesActorsBehind": false,
+      "occlusionAlpha": 1.0,
+      "logicalCanvasUnits": {
+        "width": 208,
+        "height": 152
+      },
+      "deliveryDimensions": {
+        "width": 416,
+        "height": 304
+      },
+      "footprintCenterAnchorNormalized": {
+        "x": 0.5,
+        "y": 0.376677
+      }
+    },
+    {
+      "solidId": "solid-06-service-yard-a",
+      "assetId": "env_solid_06_service_yard_a",
+      "styleFamily": "somaBrickWarehouse",
+      "wallHeightUnits": 152,
+      "fillsProjectedFootprintDiamond": true,
+      "occludesActorsBehind": true,
+      "occlusionAlpha": 0.35,
+      "logicalCanvasUnits": {
+        "width": 392,
+        "height": 360
+      },
+      "deliveryDimensions": {
+        "width": 784,
+        "height": 720
+      },
+      "footprintCenterAnchorNormalized": {
+        "x": 0.5,
+        "y": 0.284749
+      }
+    },
+    {
+      "solidId": "solid-07-service-yard-b",
+      "assetId": "env_solid_07_service_yard_b",
+      "styleFamily": "somaLoadingAnnex",
+      "wallHeightUnits": 140,
+      "fillsProjectedFootprintDiamond": true,
+      "occludesActorsBehind": true,
+      "occlusionAlpha": 0.35,
+      "logicalCanvasUnits": {
+        "width": 344,
+        "height": 328
+      },
+      "deliveryDimensions": {
+        "width": 688,
+        "height": 656
+      },
+      "footprintCenterAnchorNormalized": {
+        "x": 0.5,
+        "y": 0.278036
+      }
+    },
+    {
+      "solidId": "solid-08-service-divider",
+      "assetId": "env_solid_08_service_divider",
+      "styleFamily": "somaConcreteDivider",
+      "wallHeightUnits": 84,
+      "fillsProjectedFootprintDiamond": true,
+      "occludesActorsBehind": true,
+      "occlusionAlpha": 0.35,
+      "logicalCanvasUnits": {
+        "width": 256,
+        "height": 224
+      },
+      "deliveryDimensions": {
+        "width": 512,
+        "height": 448
+      },
+      "footprintCenterAnchorNormalized": {
+        "x": 0.5,
+        "y": 0.30611
+      }
+    },
+    {
+      "solidId": "solid-09-grid-island-a",
+      "assetId": "env_solid_09_grid_island_a",
+      "styleFamily": "transitBoardingIsland",
+      "wallHeightUnits": 32,
+      "fillsProjectedFootprintDiamond": true,
+      "occludesActorsBehind": false,
+      "occlusionAlpha": 1.0,
+      "logicalCanvasUnits": {
+        "width": 208,
+        "height": 152
+      },
+      "deliveryDimensions": {
+        "width": 416,
+        "height": 304
+      },
+      "footprintCenterAnchorNormalized": {
+        "x": 0.5,
+        "y": 0.376677
+      }
+    },
+    {
+      "solidId": "solid-10-grid-island-b",
+      "assetId": "env_solid_10_grid_island_b",
+      "styleFamily": "transitBoardingIsland",
+      "wallHeightUnits": 32,
+      "fillsProjectedFootprintDiamond": true,
+      "occludesActorsBehind": false,
+      "occlusionAlpha": 1.0,
+      "logicalCanvasUnits": {
+        "width": 208,
+        "height": 152
+      },
+      "deliveryDimensions": {
+        "width": 416,
+        "height": 304
+      },
+      "footprintCenterAnchorNormalized": {
+        "x": 0.5,
+        "y": 0.376677
+      }
+    },
+    {
+      "solidId": "solid-11-court-column-a",
+      "assetId": "env_solid_11_court_column_a",
+      "styleFamily": "decoCourtPylon",
+      "wallHeightUnits": 136,
+      "fillsProjectedFootprintDiamond": true,
+      "occludesActorsBehind": true,
+      "occlusionAlpha": 0.35,
+      "logicalCanvasUnits": {
+        "width": 176,
+        "height": 240
+      },
+      "deliveryDimensions": {
+        "width": 352,
+        "height": 480
+      },
+      "footprintCenterAnchorNormalized": {
+        "x": 0.5,
+        "y": 0.203206
+      }
+    },
+    {
+      "solidId": "solid-12-court-column-b",
+      "assetId": "env_solid_12_court_column_b",
+      "styleFamily": "decoCourtPylon",
+      "wallHeightUnits": 136,
+      "fillsProjectedFootprintDiamond": true,
+      "occludesActorsBehind": true,
+      "occlusionAlpha": 0.35,
+      "logicalCanvasUnits": {
+        "width": 176,
+        "height": 240
+      },
+      "deliveryDimensions": {
+        "width": 352,
+        "height": 480
+      },
+      "footprintCenterAnchorNormalized": {
+        "x": 0.5,
+        "y": 0.203206
+      }
+    },
+    {
+      "solidId": "solid-13-phoenix-west",
+      "assetId": "env_solid_13_phoenix_west",
+      "styleFamily": "phoenixStepsBalustrade",
+      "wallHeightUnits": 76,
+      "fillsProjectedFootprintDiamond": true,
+      "occludesActorsBehind": true,
+      "occlusionAlpha": 0.35,
+      "logicalCanvasUnits": {
+        "width": 256,
+        "height": 216
+      },
+      "deliveryDimensions": {
+        "width": 512,
+        "height": 432
+      },
+      "footprintCenterAnchorNormalized": {
+        "x": 0.5,
+        "y": 0.317447
+      }
+    },
+    {
+      "solidId": "solid-14-phoenix-east",
+      "assetId": "env_solid_14_phoenix_east",
+      "styleFamily": "phoenixStepsBalustrade",
+      "wallHeightUnits": 76,
+      "fillsProjectedFootprintDiamond": true,
+      "occludesActorsBehind": true,
+      "occlusionAlpha": 0.35,
+      "logicalCanvasUnits": {
+        "width": 256,
+        "height": 216
+      },
+      "deliveryDimensions": {
+        "width": 512,
+        "height": 432
+      },
+      "footprintCenterAnchorNormalized": {
+        "x": 0.5,
+        "y": 0.317447
+      }
+    }
+  ],
+  "propPlacements": [
+    {
+      "decorationId": "dec-22",
+      "assetId": "env_prop_rail_strip",
+      "position": {
+        "x": 766,
+        "y": 328
+      },
+      "rotationMilliDegrees": 30000,
+      "scalePermille": 1000,
+      "projectionSpace": "ground",
+      "anchorNormalized": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "decorationId": "dec-23",
+      "assetId": "env_prop_rail_strip",
+      "position": {
+        "x": 1210,
+        "y": 584
+      },
+      "rotationMilliDegrees": 30000,
+      "scalePermille": 1000,
+      "projectionSpace": "ground",
+      "anchorNormalized": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "decorationId": "dec-01",
+      "assetId": "env_prop_street_tree",
+      "position": {
+        "x": 296,
+        "y": 176
+      },
+      "rotationMilliDegrees": 0,
+      "scalePermille": 1000,
+      "projectionSpace": "upright",
+      "anchorNormalized": {
+        "x": 0.5,
+        "y": 0.125
+      }
+    },
+    {
+      "decorationId": "dec-02",
+      "assetId": "env_prop_newsbox",
+      "position": {
+        "x": 384,
+        "y": 304
+      },
+      "rotationMilliDegrees": 0,
+      "scalePermille": 1000,
+      "projectionSpace": "upright",
+      "anchorNormalized": {
+        "x": 0.5,
+        "y": 0.125
+      }
+    },
+    {
+      "decorationId": "dec-03",
+      "assetId": "env_prop_hydrant_meters",
+      "position": {
+        "x": 156,
+        "y": 420
+      },
+      "rotationMilliDegrees": 0,
+      "scalePermille": 1000,
+      "projectionSpace": "upright",
+      "anchorNormalized": {
+        "x": 0.5,
+        "y": 0.125
+      }
+    },
+    {
+      "decorationId": "dec-05",
+      "assetId": "env_prop_trolley_pole",
+      "position": {
+        "x": 440,
+        "y": 288
+      },
+      "rotationMilliDegrees": 0,
+      "scalePermille": 1000,
+      "projectionSpace": "upright",
+      "anchorNormalized": {
+        "x": 0.5,
+        "y": 0.125
+      }
+    },
+    {
+      "decorationId": "dec-06",
+      "assetId": "env_prop_bus_shelter",
+      "position": {
+        "x": 620,
+        "y": 412
+      },
+      "rotationMilliDegrees": 0,
+      "scalePermille": 1000,
+      "projectionSpace": "upright",
+      "anchorNormalized": {
+        "x": 0.5,
+        "y": 0.125
+      }
+    },
+    {
+      "decorationId": "dec-07",
+      "assetId": "env_prop_signal_mast",
+      "position": {
+        "x": 696,
+        "y": 568
+      },
+      "rotationMilliDegrees": 0,
+      "scalePermille": 1000,
+      "projectionSpace": "upright",
+      "anchorNormalized": {
+        "x": 0.5,
+        "y": 0.125
+      }
+    },
+    {
+      "decorationId": "dec-08",
+      "assetId": "env_prop_bike_rack",
+      "position": {
+        "x": 468,
+        "y": 608
+      },
+      "rotationMilliDegrees": 0,
+      "scalePermille": 1000,
+      "projectionSpace": "upright",
+      "anchorNormalized": {
+        "x": 0.5,
+        "y": 0.125
+      }
+    },
+    {
+      "decorationId": "dec-09",
+      "assetId": "env_prop_parklet",
+      "position": {
+        "x": 872,
+        "y": 548
+      },
+      "rotationMilliDegrees": 0,
+      "scalePermille": 1000,
+      "projectionSpace": "upright",
+      "anchorNormalized": {
+        "x": 0.5,
+        "y": 0.125
+      }
+    },
+    {
+      "decorationId": "dec-10",
+      "assetId": "env_prop_utility_covers",
+      "position": {
+        "x": 1085,
+        "y": 622
+      },
+      "rotationMilliDegrees": 0,
+      "scalePermille": 1000,
+      "projectionSpace": "ground",
+      "anchorNormalized": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "decorationId": "dec-11",
+      "assetId": "env_prop_vent_grate",
+      "position": {
+        "x": 957,
+        "y": 641
+      },
+      "rotationMilliDegrees": 0,
+      "scalePermille": 1000,
+      "projectionSpace": "ground",
+      "anchorNormalized": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "decorationId": "dec-13",
+      "assetId": "env_prop_vent_grate",
+      "position": {
+        "x": 1560,
+        "y": 1180
+      },
+      "rotationMilliDegrees": 0,
+      "scalePermille": 1000,
+      "projectionSpace": "ground",
+      "anchorNormalized": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "decorationId": "dec-14",
+      "assetId": "env_prop_seismic_brace",
+      "position": {
+        "x": 1300,
+        "y": 1420
+      },
+      "rotationMilliDegrees": 0,
+      "scalePermille": 1000,
+      "projectionSpace": "upright",
+      "anchorNormalized": {
+        "x": 0.5,
+        "y": 0.125
+      }
+    },
+    {
+      "decorationId": "dec-17",
+      "assetId": "env_prop_signal_mast",
+      "position": {
+        "x": 1880,
+        "y": 880
+      },
+      "rotationMilliDegrees": 0,
+      "scalePermille": 1000,
+      "projectionSpace": "upright",
+      "anchorNormalized": {
+        "x": 0.5,
+        "y": 0.125
+      }
+    },
+    {
+      "decorationId": "dec-18",
+      "assetId": "env_prop_hydrant_meters",
+      "position": {
+        "x": 1620,
+        "y": 1020
+      },
+      "rotationMilliDegrees": 0,
+      "scalePermille": 1000,
+      "projectionSpace": "upright",
+      "anchorNormalized": {
+        "x": 0.5,
+        "y": 0.125
+      }
+    },
+    {
+      "decorationId": "dec-19",
+      "assetId": "env_prop_utility_covers",
+      "position": {
+        "x": 2048,
+        "y": 840
+      },
+      "rotationMilliDegrees": 0,
+      "scalePermille": 1000,
+      "projectionSpace": "ground",
+      "anchorNormalized": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "decorationId": "dec-20",
+      "assetId": "env_motif_phoenix",
+      "position": {
+        "x": 2048,
+        "y": 300
+      },
+      "rotationMilliDegrees": 0,
+      "scalePermille": 300,
+      "projectionSpace": "ground",
+      "anchorNormalized": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "decorationId": "dec-21",
+      "assetId": "env_prop_street_tree",
+      "position": {
+        "x": 1990,
+        "y": 110
+      },
+      "rotationMilliDegrees": 0,
+      "scalePermille": 1000,
+      "projectionSpace": "upright",
+      "anchorNormalized": {
+        "x": 0.5,
+        "y": 0.125
+      }
+    }
+  ]
+}

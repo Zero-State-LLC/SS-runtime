@@ -5,12 +5,17 @@ Status: PINNED
 | Identity | Value |
 |---|---|
 | Specification repository | `Zero-State-LLC/SS-specs` |
-| Specification commit | `c7f750256d0614cfbfe747fc54bdfe75c368eab4` |
+| Specification commit | `0e0290eda4eb66792cf215f4ba52f0f95ebbd357` |
 | Ruleset | `ss-rules-014` |
 | Content | `civic-seam-content-009` |
 | Arena | `civic-seam-arena-004` |
 | Replay schema | `runtime-kernel-001` |
 | Diagnostic receipt | `run-receipt-002` |
+| Visual language | `visual-language-002` |
+| Clip metadata | `clip-metadata-002` |
+| Presentation assets | `presentation-assets-004` |
+| Arena presentation | `arena-presentation-001` |
+| Run shell | `run-shell-001` |
 
 Changing any pinned identity requires:
 
@@ -90,4 +95,6 @@ D-120 adoption (SS-specs #90): own the existing shell labels `START`, `SETTINGS`
 
 D-121 adoption (SS-specs #91): the Victorian Vendor mine is a clear-filled ring (T1060). One light neutral stroke, white 0.92 at alpha 0.95, weight 2 while arming and 4 once armed. Arm, life, radius, damage, and the cap of two are unchanged. No caption and no asset id. No ruleset or content identity change. The asset catalog's `specificationCommit` moves with this pin; its entries do not.
 
-D-123 / T1061 candidate adoption (SS-specs #115, owner intent accepted 2026-11-15 23:18 UTC): new diagnostic writes declare `run-receipt-002`, preserve Camera/objective evidence and record the selected upgrade as exact ID plus `upgrades-003`. Historical v1 schema and archived bytes remain unchanged. Archive reads report identity recognition without conformance certification; unsupported writer identities fail before side effects. RC-001–RC-008 govern verification. Ruleset, content, arena, replay schema and golden gameplay digests are unchanged. The asset catalog pin field alone follows the specification commit. **SS-specs #115 landed on `main` as `c7f750256d0614cfbfe747fc54bdfe75c368eab4`.** Candidate implementation is not main adoption, defect closure or physical acceptance.
+D-123 / T1061 candidate adoption (SS-specs #115, owner intent accepted 2026-11-15 23:18 UTC): new diagnostic writes declare `run-receipt-002`, preserve Camera/objective evidence and record the selected upgrade as exact ID plus `upgrades-003`. Historical v1 schema and archived bytes remain unchanged. Archive reads report identity recognition without conformance certification; unsupported writer identities fail before side effects. RC-001–RC-008 govern verification. Ruleset, content, arena, replay schema and golden gameplay digests are unchanged. The asset catalog pin field alone follows the specification commit. **Merge SS-specs #115 before this dependent runtime change.** Candidate implementation is not main adoption, defect closure or physical acceptance.
+
+D-122 / D-124 / D-125 / D-126 Stage-1 candidate adoption (`feat/stage1-civic-seam-25d-specs` at `0e0290eda4eb66792cf215f4ba52f0f95ebbd357`): `visual-language-002`, `clip-metadata-002`, `presentation-assets-004`, `arena-presentation-001`, and canonical `run-shell-001` (`PAUSED` overlay, RS-043–RS-046). Ruleset (`ss-rules-014`), content (`civic-seam-content-009`), arena (`civic-seam-arena-004`), replay schema (`runtime-kernel-001`), and all golden fixtures remain byte-frozen with zero digest drift.

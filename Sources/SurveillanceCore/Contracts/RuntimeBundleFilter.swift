@@ -55,8 +55,8 @@ public enum RuntimeBundleFilter {
     }
 
     public static func reachableAssetIds() throws -> Set<String> {
-        try reachableAssetIds(presentationJSON: SpecBundle.contract("presentation-assets-003"))
-            .union(reachableClipFrameIds(clipJSON: SpecBundle.contract("clip-metadata-001")))
+        try reachableAssetIds(presentationJSON: SpecBundle.contract(ContractVersions.presentationAssets))
+            .union(reachableClipFrameIds(clipJSON: SpecBundle.contract(ContractVersions.clipMetadata)))
     }
 
     public static func project(catalog: AssetCatalog, reachable: Set<String>) -> Projection {

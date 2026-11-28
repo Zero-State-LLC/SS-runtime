@@ -58,6 +58,13 @@ final class WorldRenderer {
     }
 
     let root = SKNode()
+    /// True when `root` sits inside `GameScene`'s `+45°` / `0.5` Y-scale 2.5D
+    /// ground container. Upright nodes apply the algebraic inverse `R(-π/4)·S(1,2)`
+    /// permanently in place with zero per-frame reparenting.
+    var is25DProjected = false
+    private let arenaPresentation = try? ArenaPresentation.bundled()
+    private let visualLanguage = try? VisualLanguage.bundled()
+    private var buildingSprites: [String: (sprite: SKSpriteNode, box: AABB, heightUnits: Int)] = [:]
     private var reviewArt: BenchmarkReviewArt?
     private var benchmarkCompleteCamera = false
 #if DEBUG || SS_RENDERER_TEST_SUPPORT
@@ -255,6 +262,7 @@ final class WorldRenderer {
             nodes[layer] = [:]
         }
         solidSignature = nil
+        buildingSprites = [:]
         fogThinning.reset()
         activeClips = [:]
         cameraPaths = [:]
@@ -298,7 +306,8 @@ final class WorldRenderer {
             SKSpriteNode()
         }
         guard let sprite = node as? SKSpriteNode else { return false }
-        sprite.size = CGSize(width: boxWidth, height: boxHeight)
+        sprite.zRotation = is25DProjected ? -WorldProjection.groundRotationRadians : 0
+        sprite.size = CGSize(width: boxWidth, height: is25DProjected ? boxHeight * 2 : boxHeight)
         sprite.anchorPoint = sprites.anchorPoint(
             clipId: clipId,
             boxHeight: boxHeight,
@@ -312,6 +321,9 @@ final class WorldRenderer {
         }
 #endif
         sprite.position = position
+        if is25DProjected, layer == .actors {
+            sprite.zPosition = WorldProjection.depthOffset(worldX: position.x, worldY: position.y)
+        }
 
         let token = "\(clipId)|\(selectedDirection ?? "-")"
         if let occurrence {
@@ -392,6 +404,7 @@ final class WorldRenderer {
         renderDecorations(snap)
         if reviewArt == nil { renderFog(snap, reducedMotion: reducedMotion) }
         renderSolids(snap)
+        updateBuildingOcclusion(snap)
         renderExtraction(snap)
         renderCameras(snap, reducedMotion: reducedMotion)
         renderTelegraphs(snap)
@@ -420,6 +433,43 @@ final class WorldRenderer {
         let minY = CGFloat(bounds.center.y - bounds.halfSize.y)
         let width = CGFloat(bounds.halfSize.x * 2)
         let height = CGFloat(bounds.halfSize.y * 2)
+
+        // `arena-presentation-001` exterior street skirt: extend continuous weathered
+        // street paving 512 world units outside the playable block when 2.5D projected
+        // so full-bleed corners never expose raw background void.
+        if is25DProjected, reviewArt == nil {
+            let skirtMargin = CGFloat(arenaPresentation?.exteriorSkirt.marginUnits ?? 512)
+            let skirtAsset = arenaPresentation?.exteriorSkirt.assetId ?? "env_ground_exterior_skirt"
+            let skirtTexture = environment.texture(assetId: skirtAsset)
+                ?? environment.texture(assetId: "env_ground_asphalt")
+            if let skirtTexture {
+                var sy = minY - skirtMargin
+                while sy < minY + height + skirtMargin {
+                    var sx = minX - skirtMargin
+                    while sx < minX + width + skirtMargin {
+                        let insideArena = sx >= minX && sx < minX + width && sy >= minY && sy < minY + height
+                        if !insideArena {
+                            let sprite = SKSpriteNode(texture: skirtTexture, size: CGSize(width: tile, height: tile))
+                            sprite.name = "exterior-skirt-tile"
+                            sprite.position = CGPoint(x: sx + tile / 2, y: sy + tile / 2)
+                            sprite.colorBlendFactor = 0.22
+                            sprite.color = SKColor(white: 0.18, alpha: 1)
+                            sprite.zPosition = -0.2
+                            layer.addChild(sprite)
+                        }
+                        sx += tile
+                    }
+                    sy += tile
+                }
+                let perimeterCurb = SKShapeNode(rect: CGRect(x: minX, y: minY, width: width, height: height))
+                perimeterCurb.name = "arena-perimeter-curb"
+                perimeterCurb.fillColor = .clear
+                perimeterCurb.strokeColor = Palette.kerb
+                perimeterCurb.lineWidth = 4
+                perimeterCurb.zPosition = 0.15
+                layer.addChild(perimeterCurb)
+            }
+        }
 
         var y = minY
         while y < minY + height {
@@ -664,24 +714,33 @@ final class WorldRenderer {
             decorationsBuilt = true
             return
         }
+        let omitted = arenaPresentation?.omittedDecorationIds ?? []
         var drew = false
         for (index, decoration) in snap.decorations.enumerated() {
+            if omitted.contains(decoration.id) { continue }
             guard let texture = environment.texture(assetId: decoration.assetId) else { continue }
             let scale = CGFloat(decoration.scale) / 1000
+            let plane = EnvironmentTextures.projectionPlane(for: decoration.assetId)
+            let retinaDivisor = environment.deliveredScale(assetId: decoration.assetId)
+            let texW = texture.size().width
+            let texH = texture.size().height
+            let baseW = (texW / retinaDivisor) * scale
+            let baseH = (texH / retinaDivisor) * scale
             let node = SKSpriteNode(
                 texture: texture,
                 size: CGSize(
-                    width: texture.size().width * scale,
-                    height: texture.size().height * scale
+                    width: baseW,
+                    height: (is25DProjected && plane == .upright) ? baseH * 2 : baseH
                 )
             )
-            let plane = EnvironmentTextures.projectionPlane(for: decoration.assetId)
             node.name = "environment-\(plane)-\(index)-\(decoration.assetId)"
             node.position = CGPoint(x: decoration.center.x, y: decoration.center.y)
-            // Counter-clockwise positive, applied directly — a decoration is not
-            // a heading, so it does not go through radians(milliDegrees:), which
-            // negates for the clockwise-positive facing convention.
-            if decoration.rotation != 0 {
+            if is25DProjected && plane == .upright {
+                node.anchorPoint = CGPoint(x: 0.5, y: 0.125)
+                node.zRotation = -WorldProjection.groundRotationRadians
+                node.zPosition = CGFloat(Layer.actors.rawValue - Layer.decorations.rawValue)
+                    + WorldProjection.depthOffset(worldX: CGFloat(decoration.center.x), worldY: CGFloat(decoration.center.y))
+            } else if decoration.rotation != 0 {
                 node.zRotation = CGFloat(decoration.rotation) / 1000 * .pi / 180
             }
             layer.addChild(node)
@@ -710,6 +769,7 @@ final class WorldRenderer {
         let layer = layers[.solids]
         layer?.removeAllChildren()
         nodes[.solids] = [:]
+        buildingSprites = [:]
         for (index, solid) in snap.solids.enumerated() {
             let id = snap.solidIds.indices.contains(index) ? snap.solidIds[index] : nil
 
@@ -763,10 +823,71 @@ final class WorldRenderer {
             foundation.zPosition = -0.1
             layer?.addChild(foundation)
             if let id, let texture = environment.solidTexture(solidId: id) {
-                let node = SKSpriteNode(texture: texture, size: size)
+                let reg = arenaPresentation?.solidsById[id]
+                let matches25DCatalog = reg.map {
+                    Int(texture.size().width.rounded()) == $0.deliveryDimensions.width
+                        && Int(texture.size().height.rounded()) == $0.deliveryDimensions.height
+                } ?? false
+                let node: SKSpriteNode
+                if is25DProjected, let reg, matches25DCatalog {
+                    let logicalW = CGFloat(reg.logicalCanvasUnits.width)
+                    let logicalH = CGFloat(reg.logicalCanvasUnits.height)
+                    node = SKSpriteNode(texture: texture, size: CGSize(width: logicalW, height: logicalH * 2))
+                    // `footprintCenterAnchorNormalized` in `arena-presentation-001` is measured from
+                    // the bottom-left corner (0 = bottom, 1 = top), matching SpriteKit `anchorPoint`.
+                    node.anchorPoint = CGPoint(
+                        x: CGFloat(reg.footprintCenterAnchorNormalized.x),
+                        y: CGFloat(reg.footprintCenterAnchorNormalized.y)
+                    )
+                    node.zRotation = -WorldProjection.groundRotationRadians
+                    node.zPosition = CGFloat(Layer.actors.rawValue - Layer.solids.rawValue)
+                        + WorldProjection.depthOffset(worldX: position.x, worldY: position.y)
+                    if reg.occludesActorsBehind {
+                        buildingSprites[id] = (node, solid, reg.wallHeightUnits)
+                    }
+                } else {
+                    node = SKSpriteNode(texture: texture, size: size)
+                    if is25DProjected, let reg, reg.occludesActorsBehind {
+                        buildingSprites[id] = (node, solid, reg.wallHeightUnits)
+                    }
+                }
                 node.name = "environment-upright-\(EnvironmentLibrary.solidAssetId(forSolidId: id))"
                 node.position = position
                 layer?.addChild(node)
+            }
+        }
+    }
+
+    /// BP-009: fade occluding 2.5D building facades to `0.35` alpha when the
+    /// Player or a living enemy stands behind the southern/eastern wall while
+    /// keeping the ground-contact `solid-footprint` plinth at `1.0` alpha.
+    private func updateBuildingOcclusion(_ snap: PresentationSnapshot) {
+        guard is25DProjected, !buildingSprites.isEmpty else { return }
+        let fadeAlpha = CGFloat(visualLanguage?.readability?.buildingOcclusionAlpha ?? 0.35)
+        for (_, entry) in buildingSprites {
+            let box = entry.box
+            let roofReach = Double(entry.heightUnits * 2 + 24)
+            let spanX = Double(box.halfSize.x + box.halfSize.y + 18)
+            let centerDiff = Double(box.center.x - box.center.y)
+            let frontSum = Double(box.minX + box.minY + 12)
+            let backLimit = Double(box.maxX + box.maxY) + roofReach
+
+            func isBehind(_ ax: Double, _ ay: Double) -> Bool {
+                let sum = ax + ay
+                guard sum > frontSum, sum < backLimit else { return false }
+                return abs((ax - ay) - centerDiff) < spanX
+            }
+
+            var occluded = isBehind(snap.player.exactX, snap.player.exactY)
+            if !occluded {
+                for enemy in snap.enemies where isBehind(enemy.exactX, enemy.exactY) {
+                    occluded = true
+                    break
+                }
+            }
+            let targetAlpha: CGFloat = occluded ? fadeAlpha : 1.0
+            if abs(entry.sprite.alpha - targetAlpha) > 0.01 {
+                entry.sprite.alpha = targetAlpha
             }
         }
     }
@@ -904,9 +1025,13 @@ final class WorldRenderer {
         let key = "camera-\(camera.id.raw)"
         guard let sprite = node(.actors, "sprite-\(key)", make: { SKSpriteNode() }) as? SKSpriteNode
         else { return false }
-        sprite.size = CGSize(width: 64, height: 96)
+        sprite.zRotation = is25DProjected ? -WorldProjection.groundRotationRadians : 0
+        sprite.size = CGSize(width: 64, height: is25DProjected ? 192 : 96)
         sprite.anchorPoint = sprites.anchorPoint(clipId: settledClip, boxHeight: 96, boxWidth: 64)
         sprite.position = CGPoint(x: camera.x, y: camera.y)
+        if is25DProjected {
+            sprite.zPosition = WorldProjection.depthOffset(worldX: CGFloat(camera.x), worldY: CGFloat(camera.y))
+        }
         let token = "camera|\(camera.integrity)|\(reducedMotion)"
         guard activeClips[key] != token else { return true }
         activeClips[key] = token
@@ -991,6 +1116,13 @@ final class WorldRenderer {
                     return badge
                 }
                 marker.position = CGPoint(x: camera.x - 13, y: camera.y + 18)
+                if is25DProjected {
+                    marker.zRotation = -WorldProjection.groundRotationRadians
+                    marker.yScale = 2.0
+                } else {
+                    marker.zRotation = 0
+                    marker.yScale = 1.0
+                }
                 marker.childNode(withName: "notch-0")?.position.x = camera.integrity == 2 ? 0 : -2.5
                 marker.childNode(withName: "notch-1")?.position.x = 2.5
                 marker.childNode(withName: "notch-1")?.isHidden = camera.integrity == 2
@@ -1006,21 +1138,34 @@ final class WorldRenderer {
                 }
                 shape.position = .zero
                 shape.fillColor = camera.detecting ? Palette.cameraFieldDetecting : Palette.cameraField
-                shape.strokeColor = .clear
+                if is25DProjected {
+                    applyPairedFieldContour(shape)
+                } else {
+                    shape.strokeColor = .clear
 #if DEBUG || SS_RENDERER_TEST_SUPPORT
-                applyBenchmarkFieldContrast(shape)
+                    applyBenchmarkFieldContrast(shape)
 #endif
+                }
             }
         }
 
         // D-078: the Captain Camera stands at every emitter, lit where its field
-        // is live. No art yet leaves the emitters bare, as before.
+        // is live. Unified (32, 88) ground-contact anchor matches Municipal Cameras.
         for housing in snap.captainHousings {
             guard let texture = environment.captainTexture(housing) else { continue }
             let sprite = node(.cameraHousings, "captain-\(housing.id)") {
                 SKSpriteNode(texture: texture, size: CGSize(width: 64, height: 96))
             }
-            (sprite as? SKSpriteNode)?.texture = texture
+            if let capSprite = sprite as? SKSpriteNode {
+                capSprite.texture = texture
+                capSprite.zRotation = is25DProjected ? -WorldProjection.groundRotationRadians : 0
+                capSprite.size = CGSize(width: 64, height: is25DProjected ? 192 : 96)
+                capSprite.anchorPoint = CGPoint(x: 0.5, y: 1.0 - 88.0 / 96.0)
+                if is25DProjected {
+                    capSprite.zPosition = CGFloat(Layer.actors.rawValue - Layer.cameraHousings.rawValue)
+                        + WorldProjection.depthOffset(worldX: CGFloat(housing.x), worldY: CGFloat(housing.y))
+                }
+            }
             sprite.position = CGPoint(x: housing.x, y: housing.y)
         }
 
@@ -1033,10 +1178,14 @@ final class WorldRenderer {
                 }
                 shape.position = .zero
                 shape.fillColor = Palette.captainField
-                shape.strokeColor = .clear
+                if is25DProjected {
+                    applyPairedFieldContour(shape)
+                } else {
+                    shape.strokeColor = .clear
 #if DEBUG || SS_RENDERER_TEST_SUPPORT
-                applyBenchmarkFieldContrast(shape)
+                    applyBenchmarkFieldContrast(shape)
 #endif
+                }
             }
         }
         renderPatrolCones(snap)
@@ -1113,18 +1262,78 @@ final class WorldRenderer {
         endLayer(.telegraphs)
     }
 
+    /// `visual-language-002`: paired dark outer + light inner field contour so
+    /// Camera and Captain cones stay legible over bright granite and dark asphalt.
+    private func applyPairedFieldContour(_ shape: SKShapeNode) {
+        let childName = "paired-field-inner"
+        shape.strokeColor = SKColor(white: 0.08, alpha: 0.92)
+        shape.lineWidth = 3
+        let inner: SKShapeNode
+        if let existing = shape.childNode(withName: childName) as? SKShapeNode {
+            inner = existing
+        } else {
+            inner = SKShapeNode()
+            inner.name = childName
+            inner.fillColor = .clear
+            inner.strokeColor = SKColor(white: 0.96, alpha: 0.88)
+            inner.lineWidth = 1.2
+            inner.zPosition = 0.1
+            shape.addChild(inner)
+        }
+        if inner.path !== shape.path {
+            inner.path = shape.path
+        }
+    }
+
     private func renderMines(_ snap: PresentationSnapshot) {
         beginLayer(.mines)
         for mine in snap.mines {
-            let mineNode = node(.mines, "mine-\(mine.id.raw)") {
-                SKShapeNode(circleOfRadius: CGFloat(mine.radius))
-            }
-            mineNode.position = CGPoint(x: mine.x, y: mine.y)
-            if let shape = mineNode as? SKShapeNode {
+            let radius = CGFloat(mine.radius)
+            let position = CGPoint(x: mine.x, y: mine.y)
+            // D-122: 2-unit dark outer keyline so the hazard ring reads cleanly
+            // over bright plaza limestone as well as dark asphalt.
+            let keylineNode = node(.mines, "mine-keyline-\(mine.id.raw)") {
+                let shape = SKShapeNode(circleOfRadius: radius)
                 shape.fillColor = .clear
+                shape.strokeColor = Palette.mineKeyline
+                shape.zPosition = -0.1
+                return shape
+            }
+            keylineNode.position = position
+            (keylineNode as? SKShapeNode)?.lineWidth = mine.armed ? 8 : 6
+
+            let mineNode = node(.mines, "mine-\(mine.id.raw)") {
+                SKShapeNode(circleOfRadius: radius)
+            }
+            mineNode.position = position
+            if let shape = mineNode as? SKShapeNode {
+                shape.fillColor = mine.armed ? Palette.mineArmedWash : .clear
                 shape.strokeColor = Palette.mineStroke
-                // Weight carries arming versus armed. The path stays the radius.
                 shape.lineWidth = mine.armed ? 4 : 2
+            }
+
+            if !mine.armed, mine.armRemaining > 0 {
+                let sweepNode = node(.mines, "mine-sweep-\(mine.id.raw)") {
+                    let shape = SKShapeNode()
+                    shape.fillColor = .clear
+                    shape.strokeColor = Palette.mineStroke
+                    shape.lineWidth = 3.5
+                    shape.zPosition = 0.1
+                    return shape
+                }
+                sweepNode.position = position
+                // Arming countdown sweeps clockwise toward full ring at arm == 0.
+                let totalArm: CGFloat = 45.0
+                let progress = max(0.05, min(1.0, 1.0 - CGFloat(mine.armRemaining) / totalArm))
+                let arc = CGMutablePath()
+                arc.addArc(
+                    center: .zero,
+                    radius: max(2, radius - 3),
+                    startAngle: .pi / 2,
+                    endAngle: .pi / 2 - 2 * .pi * progress,
+                    clockwise: true
+                )
+                (sweepNode as? SKShapeNode)?.path = arc
             }
         }
         endLayer(.mines)
@@ -1145,7 +1354,9 @@ final class WorldRenderer {
     }
 
     private func renderActors(_ snap: PresentationSnapshot, reducedMotion: Bool) {
-        let playerPosition = CGPoint(x: snap.player.x, y: snap.player.y)
+        let playerPosition = is25DProjected
+            ? CGPoint(x: snap.player.exactX, y: snap.player.exactY)
+            : CGPoint(x: snap.player.x, y: snap.player.y)
 #if DEBUG || SS_RENDERER_TEST_SUPPORT
         let previousPlayerClip = activeClips["player"]
         let previousPlayerTexture = (nodes[.actors]?["sprite-player"] as? SKSpriteNode)?.texture
@@ -1204,12 +1415,15 @@ final class WorldRenderer {
             at: playerPosition,
             radius: snap.player.radius,
             silhouette: snap.player.silhouette,
-            faction: .player
+            faction: .player,
+            unaware: false
         )
 
         for enemy in snap.enemies {
             let key = "enemy-\(enemy.id.raw)"
-            let position = CGPoint(x: enemy.x, y: enemy.y)
+            let position = is25DProjected
+                ? CGPoint(x: enemy.exactX, y: enemy.exactY)
+                : CGPoint(x: enemy.x, y: enemy.y)
             let box = Self.spriteBox(for: enemy.role)
             // Reaction first, then the state clip, then the blockout below.
             let candidates: [(String?, ClipOccurrence?)] = [
@@ -1244,7 +1458,8 @@ final class WorldRenderer {
                 at: position,
                 radius: enemy.radius,
                 silhouette: enemy.silhouette,
-                faction: .enemy
+                faction: .enemy,
+                unaware: enemy.unaware
             )
         }
         endLayer(.actorShadows)
@@ -1254,11 +1469,14 @@ final class WorldRenderer {
         for fallen in snap.defeated {
             guard let clipId = fallen.clipId else { continue }
             let box = Self.spriteBox(for: fallen.role)
+            let fallenPos = is25DProjected
+                ? CGPoint(x: fallen.exactX, y: fallen.exactY)
+                : CGPoint(x: fallen.x, y: fallen.y)
             _ = playClip(
                 clipId,
                 direction: fallen.direction,
                 key: "defeated-\(fallen.id.raw)",
-                at: CGPoint(x: fallen.x, y: fallen.y),
+                at: fallenPos,
                 boxWidth: box.width,
                 boxHeight: box.height,
                 layer: .actors, occurrence: fallen.heldClipOccurrence, tick: snap.tick, reducedMotion: reducedMotion
@@ -1289,7 +1507,8 @@ final class WorldRenderer {
         at position: CGPoint,
         radius: Int,
         silhouette: ActorSilhouette,
-        faction: ActorContrast.Faction
+        faction: ActorContrast.Faction,
+        unaware: Bool = false
     ) {
         let size = ActorContrast.shadowSize(radius: radius)
         let shadow = node(.actorShadows, Self.shadowKeyPrefix + key) { () -> SKNode in
@@ -1297,12 +1516,54 @@ final class WorldRenderer {
             sprite.size = CGSize(width: size.width, height: size.height)
             return sprite
         }
-        shadow.position = CGPoint(x: position.x, y: position.y - CGFloat(radius) * Self.shadowDrop)
+        shadow.position = is25DProjected
+            ? position
+            : CGPoint(x: position.x, y: position.y - CGFloat(radius) * Self.shadowDrop)
 #if DEBUG || SS_RENDERER_TEST_SUPPORT
         if key == "player", benchmarkPlayerShadowAtGroundRoot {
             shadow.position = position
         }
 #endif
+
+        // BP-010 (`visual-language-002`): projected ground rings replace per-frame
+        // `OutlineTextures` GPU readback in 2.5D production play.
+        if is25DProjected {
+            if faction == .player {
+                let ring = node(.actorShadows, "player-ground-ring") { () -> SKNode in
+                    let r = CGFloat(radius + 4)
+                    let path = CGMutablePath()
+                    path.addEllipse(in: CGRect(x: -r, y: -r, width: r * 2, height: r * 2))
+                    for angle in [CGFloat(0), .pi / 2, .pi, 3 * .pi / 2] {
+                        path.move(to: CGPoint(x: (r - 2.5) * cos(angle), y: (r - 2.5) * sin(angle)))
+                        path.addLine(to: CGPoint(x: (r + 3.5) * cos(angle), y: (r + 3.5) * sin(angle)))
+                    }
+                    let shape = SKShapeNode(path: path)
+                    shape.fillColor = .clear
+                    shape.strokeColor = Palette.playerGroundRing
+                    shape.lineWidth = 2.0
+                    shape.zPosition = 0.2
+                    return shape
+                }
+                ring.position = position
+            } else if !unaware {
+                let ring = node(.actorShadows, "enemy-ground-ring-\(key)") { () -> SKNode in
+                    let r = CGFloat(radius + 3)
+                    let base = CGPath(ellipseIn: CGRect(x: -r, y: -r, width: r * 2, height: r * 2), transform: nil)
+                    let dashed = base.copy(dashingWithPhase: 0, lengths: [6, 4])
+                    let shape = SKShapeNode(path: dashed)
+                    shape.fillColor = .clear
+                    shape.strokeColor = Palette.enemyGroundRing
+                    shape.lineWidth = 1.75
+                    shape.zPosition = 0.15
+                    return shape
+                }
+                ring.position = position
+            }
+            if spriteDrawn, let sprite = nodes[.actors]?["sprite-\(key)"] as? SKSpriteNode {
+                outlineTargets.append((sprite, faction))
+            }
+            if spriteDrawn { return }
+        }
 
         if spriteDrawn, let sprite = nodes[.actors]?["sprite-\(key)"] as? SKSpriteNode {
             outlineTargets.append((sprite, faction))
@@ -1330,7 +1591,10 @@ final class WorldRenderer {
     /// Points each live sprite's outline at its current frame. Called after
     /// actions are evaluated (`GameScene.didEvaluateActions`) so the outline
     /// never trails the animation, and at the end of every render.
-    func syncOutlines(samplingScale: Int = 1) {
+    func syncOutlines(samplingScale: Int = 1, force: Bool = false) {
+        if is25DProjected, !force, visualLanguage?.readability?.runtimeOutlineReadback == false {
+            return
+        }
         for (sprite, faction) in outlineTargets {
             let outline = (sprite.children.first { $0.name == Self.outlineName } as? SKSpriteNode) ?? {
                 let made = SKSpriteNode()
@@ -1390,26 +1654,40 @@ final class WorldRenderer {
         beginLayer(.projectiles)
         for projectile in snap.projectiles {
             let key = "shot-\(projectile.id.raw)"
+            let curr = is25DProjected
+                ? CGPoint(x: projectile.exactX, y: projectile.exactY)
+                : CGPoint(x: projectile.x, y: projectile.y)
+            let prev = is25DProjected
+                ? CGPoint(x: projectile.exactPreviousX, y: projectile.exactPreviousY)
+                : CGPoint(x: projectile.previousX, y: projectile.previousY)
+            let diameter = CGFloat(projectile.radius * 2)
             let shotNode = node(.projectiles, key) {
                 let shape = SKShapeNode(circleOfRadius: CGFloat(projectile.radius))
-                shape.strokeColor = .clear
+                shape.strokeColor = SKColor(white: 0.08, alpha: 0.85)
+                shape.lineWidth = 1
                 return shape
             }
-            shotNode.position = CGPoint(x: projectile.x, y: projectile.y)
+            shotNode.position = curr
             (shotNode as? SKShapeNode)?.fillColor =
                 projectile.hostile ? Palette.hostileProjectile : Palette.playerProjectile
 
             let trailKey = "trail-\(projectile.id.raw)"
-            let trailNode = node(.projectiles, trailKey) { SKShapeNode() }
-            if let trail = trailNode as? SKShapeNode {
-                let path = CGMutablePath()
-                path.move(to: CGPoint(x: projectile.previousX, y: projectile.previousY))
-                path.addLine(to: CGPoint(x: projectile.x, y: projectile.y))
-                trail.path = path
-                trail.strokeColor = projectile.hostile
+            let trailNode = node(.projectiles, trailKey) {
+                let sprite = SKSpriteNode(color: .white, size: CGSize(width: 1, height: diameter * 0.5))
+                sprite.anchorPoint = CGPoint(x: 0, y: 0.5)
+                return sprite
+            }
+            if let trail = trailNode as? SKSpriteNode {
+                let dx = curr.x - prev.x
+                let dy = curr.y - prev.y
+                let length = hypot(dx, dy)
+                trail.isHidden = length < 0.1
+                trail.position = prev
+                trail.size = CGSize(width: max(0.1, length), height: CGFloat(projectile.radius))
+                trail.zRotation = atan2(dy, dx)
+                trail.color = projectile.hostile
                     ? Palette.hostileProjectileTrail
                     : Palette.playerProjectileTrail
-                trail.lineWidth = CGFloat(projectile.radius)
             }
         }
         endLayer(.projectiles)
@@ -1417,9 +1695,6 @@ final class WorldRenderer {
 
     private func renderMarkers(_ snap: PresentationSnapshot) {
         beginLayer(.markers)
-        // D-089 (animation.md § 8a): a `?` above every unaware enemy, from
-        // the snapshot's `unaware` flag. The glyph's shape carries the state,
-        // so it does not rely on colour.
         for enemy in snap.enemies where enemy.unaware {
             let marker = node(.markers, "unaware-\(enemy.id.raw)") {
                 let label = SKLabelNode(fontNamed: "Menlo-Bold")
@@ -1430,7 +1705,16 @@ final class WorldRenderer {
                 label.horizontalAlignmentMode = .center
                 return label
             }
-            marker.position = CGPoint(x: CGFloat(enemy.x), y: CGFloat(enemy.y) + Self.unawareMarkerLift(radius: enemy.radius))
+            if is25DProjected {
+                let lift = Self.unawareMarkerLift(radius: enemy.radius) * WorldProjection.invSqrt2 * 2
+                marker.position = CGPoint(x: CGFloat(enemy.exactX) + lift * 0.5, y: CGFloat(enemy.exactY) + lift * 0.5)
+                marker.zRotation = -WorldProjection.groundRotationRadians
+                marker.yScale = 2.0
+            } else {
+                marker.position = CGPoint(x: CGFloat(enemy.x), y: CGFloat(enemy.y) + Self.unawareMarkerLift(radius: enemy.radius))
+                marker.zRotation = 0
+                marker.yScale = 1.0
+            }
         }
         for (index, marker) in snap.queryMarkers.enumerated() {
             let ring = node(.markers, "query-\(marker.id.raw)-\(index)") {
@@ -1553,8 +1837,8 @@ enum Palette {
     /// what made a zone boundary read as a cut rather than as a street edge.
     static let kerb = SKColor(white: 0.62, alpha: 0.55)
     static let kerbShadow = SKColor(white: 0.10, alpha: 0.35)
-    static let solidFill = SKColor(white: 0.18, alpha: 1)
-    static let solidStroke = SKColor(white: 0.32, alpha: 1)
+    static let solidFill = SKColor(red: 0.34, green: 0.33, blue: 0.31, alpha: 1)
+    static let solidStroke = SKColor(red: 0.20, green: 0.19, blue: 0.18, alpha: 1)
     static let playerFill = SKColor(white: 0.92, alpha: 1)
     static let playerStroke = SKColor(white: 1, alpha: 0.7)
     static let enemyStroke = SKColor(white: 0.75, alpha: 0.8)
@@ -1577,8 +1861,13 @@ enum Palette {
     static let playerProjectileTrail = SKColor(red: 1, green: 0.94, blue: 0.78, alpha: 0.35)
     static let hostileProjectile = SKColor(red: 0.95, green: 0.45, blue: 0.30, alpha: 1)
     static let hostileProjectileTrail = SKColor(red: 0.95, green: 0.45, blue: 0.30, alpha: 0.30)
-    /// D-121. The ring is this stroke. White 0.92 at alpha 0.95. The fill is clear.
-    static let mineStroke = SKColor(white: 0.92, alpha: 0.95)
+    /// D-122 (`visual-language-002`): high-contrast `#EF4B47` crimson-vermilion
+    /// hazard stroke with a dark outer keyline and subtle armed wash.
+    static let mineStroke = SKColor(red: 239.0 / 255.0, green: 75.0 / 255.0, blue: 71.0 / 255.0, alpha: 0.95)
+    static let mineKeyline = SKColor(white: 0.08, alpha: 0.92)
+    static let mineArmedWash = SKColor(red: 239.0 / 255.0, green: 75.0 / 255.0, blue: 71.0 / 255.0, alpha: 0.14)
+    static let playerGroundRing = SKColor(red: 0.93, green: 0.96, blue: 1.0, alpha: 0.92)
+    static let enemyGroundRing = SKColor(red: 1.0, green: 0.42, blue: 0.24, alpha: 0.88)
     static let telegraphStroke = SKColor(red: 0.95, green: 0.55, blue: 0.35, alpha: 0.9)
     /// D-094 gate barrier: the rail the warning lights sit on, the lights,
     /// and the drawn fallback used only if the barricade art is missing.

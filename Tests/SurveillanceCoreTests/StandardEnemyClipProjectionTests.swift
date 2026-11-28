@@ -61,11 +61,9 @@ import Testing
     }
 }
 
-/// Frames ÷ fps in 60 Hz ticks, the same rule `ReactionClipTracker` uses.
+/// Exact 60 Hz tick duration, using `ReactionClipTracker`'s v1/v2 rule.
 enum ReactionClipTrackerDuration {
     static func ticks(_ clip: ClipRecord) throws -> Int {
-        let fps = try #require(clip.framesPerSecond)
-        let perDirection = clip.directions.isEmpty ? clip.frameIds.count : clip.frameIds.count / clip.directions.count
-        return (perDirection * 60 + fps - 1) / fps
+        Int(ReactionClipTracker.durationTicks(clip))
     }
 }

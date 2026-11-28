@@ -1248,7 +1248,10 @@ final class BenchmarkCaptureTests: XCTestCase {
                 guard let tile = node as? SKSpriteNode else { XCTFail("Patch must be a surface tile"); return }
                 patchCount += 1
                 XCTAssertTrue(road.contains(tile.frame))
-                XCTAssertEqual(tile.texture?.size(), tile.size, "128px/128-unit source density must survive edge cropping")
+                let texSize = tile.texture?.size() ?? .zero
+                let scale = texSize.width / max(1, tile.size.width)
+                XCTAssertTrue(scale == 1 || scale == 2, "Ground tile source density (1x or 2x Retina) must survive edge cropping")
+                XCTAssertEqual(texSize.height, tile.size.height * scale, accuracy: 0.001)
             }
             XCTAssertEqual(patchCount, 11 * 12)
             if style == .paired && integrity == 3 {
