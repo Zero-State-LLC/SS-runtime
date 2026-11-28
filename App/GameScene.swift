@@ -344,6 +344,7 @@ final class GameScene: SKScene {
         self.settings = settings
         idleDrawKey = nil
         session.audioSettings = settings.audio
+        session.receiptMetadata = settings.receiptMetadata
         soundEngine.settings = settings.audio
         vfx.settings = settings.vfx
         soundEngine.mix = AudioEngine.Mix(
@@ -406,14 +407,18 @@ final class GameScene: SKScene {
         // D-088 hit-stop: a frozen frame neither steps the simulation nor
         // redraws the world. No tick, no command, so no digest change.
         if vfx.consumeHitStopFrame() {
-            instrumentation.frameTimes.recordFrame(timestamp: currentTime)
+            if sceneIsActive {
+                instrumentation.frameTimes.recordFrame(timestamp: currentTime)
+            }
             cameraNode.position = vfx.frozenCameraPosition()
             return
         }
         // D-098 intro beat: frames pass, ticks do not. No command is sampled
         // and the simulation is not stepped until it finishes or is skipped.
         if advanceIntroIfRunning() {
-            instrumentation.frameTimes.recordFrame(timestamp: currentTime)
+            if sceneIsActive {
+                instrumentation.frameTimes.recordFrame(timestamp: currentTime)
+            }
             return
         }
         // ADR-002: if the app left the foreground during the intro (where
@@ -438,6 +443,11 @@ final class GameScene: SKScene {
             if session.simulation.isTerminal {
                 finishRunIfNeeded()
                 persistDeviceEvidenceIfNeeded()
+            }
+            if vfx.hasActiveEffectsOrShake {
+                idleDrawKey = nil
+                redraw()
+                return
             }
             let key = currentIdleDrawKey()
             if idleDrawKey != key {
@@ -479,7 +489,8 @@ final class GameScene: SKScene {
             }
         }
         redraw()
-        if session.simulation.isTerminal || session.simulation.state.upgrade.pending {
+        if (session.simulation.isTerminal || session.simulation.state.upgrade.pending),
+           !vfx.hasActiveEffectsOrShake {
             idleDrawKey = currentIdleDrawKey()
         }
 #if DEBUG

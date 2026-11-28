@@ -19,19 +19,35 @@ public enum PlaytestEvidenceLoader {
 
         let sessions = try rawSessions.map { raw -> PlaytestSessionRecord in
             guard let participantId = raw["participantId"] as? String,
-                  let onboarding = raw["completedOnboardingWithoutInstruction"] as? Bool,
-                  let exposure = raw["describedExposureCorrectly"] as? Bool
+                  let onboarding = JSONScalar.bool(raw["completedOnboardingWithoutInstruction"]),
+                  let exposure = JSONScalar.bool(raw["describedExposureCorrectly"])
             else {
                 throw PlaytestEvidenceError.invalidJSON
             }
-            let replay = raw["beganVoluntaryReplay"] as? Bool ?? false
-            let duration = raw["competentRunDurationMinutes"] as? NSNumber
+            let replay: Bool
+            if let rawReplay = raw["beganVoluntaryReplay"], !(rawReplay is NSNull) {
+                guard let parsed = JSONScalar.bool(rawReplay) else {
+                    throw PlaytestEvidenceError.invalidJSON
+                }
+                replay = parsed
+            } else {
+                replay = false
+            }
+            let duration: Double?
+            if let rawDuration = raw["competentRunDurationMinutes"], !(rawDuration is NSNull) {
+                guard let parsed = JSONScalar.double(rawDuration) else {
+                    throw PlaytestEvidenceError.invalidJSON
+                }
+                duration = parsed
+            } else {
+                duration = nil
+            }
             return PlaytestSessionRecord(
                 participantId: participantId,
                 completedOnboardingWithoutInstruction: onboarding,
                 describedExposureCorrectly: exposure,
                 beganVoluntaryReplay: replay,
-                competentRunDurationMinutes: duration?.doubleValue
+                competentRunDurationMinutes: duration
             )
         }
 

@@ -17,9 +17,13 @@ enum ReceiptStore {
     /// finished (`RunOutcome.isTerminal`): treating "not playing" as over
     /// archived the upgrade gate and then never the run's real end.
     @discardableResult
-    static func persistTerminalReceipt(for state: WorldState, baseDirectory: URL? = nil) throws -> ReceiptArchiveEntry? {
+    static func persistTerminalReceipt(
+        for state: WorldState,
+        presentation: PresentationReceiptMetadata = .default,
+        baseDirectory: URL? = nil
+    ) throws -> ReceiptArchiveEntry? {
         guard state.outcome.isTerminal else { return nil }
-        let receipt = RunReceipt(state)
+        let receipt = RunReceipt(state, presentation: presentation)
         return try archive(baseDirectory: baseDirectory).store(receipt)
     }
 }

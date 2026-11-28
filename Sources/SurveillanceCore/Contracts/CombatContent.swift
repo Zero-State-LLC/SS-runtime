@@ -411,9 +411,17 @@ public struct CombatContent: Equatable, Sendable {
     public var patrol: PatrolSpec
     public var player: PlayerDamageSpec
 
-    public static func bundled() -> CombatContent {
+    private static let cachedBundled: CombatContent = {
         let data = BundledResource.data(name: "combat-content-010", subdirectory: "contracts")
-        return try! decode(data)
+        do {
+            return try decode(data)
+        } catch {
+            preconditionFailure("Bundled combat-content-010 failed to decode: \(error)")
+        }
+    }()
+
+    public static func bundled() -> CombatContent {
+        cachedBundled
     }
 
     public static func decode(_ data: Data) throws -> CombatContent {
@@ -936,7 +944,7 @@ public struct CombatContent: Equatable, Sendable {
         var counts: [DetectionState: Int] = [:]
         for key in table.keys.sorted() {
             guard let state = DetectionState(rawValue: key),
-                  let value = table[key] as? Int, value >= 0
+                  let value = JSONScalar.int(table[key]), value >= 0
             else {
                 throw CombatContentError.wrongType("heat.byDetectionState.\(key)")
             }

@@ -24,6 +24,15 @@ enum JSONScalar {
         return Int(number.stringValue)
     }
 
+    /// Strict 64-bit signed integer scalar: rejects JSON booleans, fractional numbers, and overflow.
+    static func int64(_ value: Any?) -> Int64? {
+        guard !isBool(value) else { return nil }
+        if let exact = value as? Int64 { return exact }
+        if let signed = value as? Int { return Int64(signed) }
+        guard let number = value as? NSNumber else { return nil }
+        return Int64(number.stringValue)
+    }
+
     /// Strict unsigned integer scalar: rejects JSON booleans, negatives, fractional numbers, and overflow.
     static func uint64(_ value: Any?) -> UInt64? {
         guard !isBool(value) else { return nil }

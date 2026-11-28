@@ -1,9 +1,3 @@
-public enum HUDScaleSetting: Int, Equatable, Sendable, CaseIterable, Codable {
-    case standard = 1000
-    case large = 1150
-    case extraLarge = 1300
-}
-
 public struct HUDLayoutValidation: Equatable, Sendable {
     public var clippedElements: [String]
     public var controlsMeetTouchTarget: Bool

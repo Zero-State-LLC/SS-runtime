@@ -1,8 +1,8 @@
 import Foundation
 import SpriteKit
-import SurveillanceCore
 import Testing
 @testable import SSRuntime
+@testable import SurveillanceCore
 
 @Suite(.serialized)
 @MainActor
@@ -56,6 +56,25 @@ struct PersistenceLifecycleTests {
             #expect(!url.lastPathComponent.contains(","))
             #expect(!url.lastPathComponent.contains(" "))
             #expect(FileManager.default.fileExists(atPath: url.path))
+
+            let customMeta = PresentationReceiptMetadata(
+                tutorialsEnabled: false,
+                hudScale: .large,
+                handedness: .left,
+                reducedMotion: true,
+                reducedFlash: true,
+                reducedSensory: false
+            )
+            let archived = try #require(
+                ReceiptStore.persistTerminalReceipt(
+                    for: sim.state,
+                    presentation: customMeta,
+                    baseDirectory: root
+                )
+            )
+            #expect(archived.serialized.contains("\"handedness\":\"left\""))
+            #expect(archived.serialized.contains("\"hudScale\":1150"))
+            #expect(archived.serialized.contains("\"reducedMotion\":true"))
         }
     }
 
