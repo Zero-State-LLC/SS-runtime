@@ -188,7 +188,7 @@ enum AssetCatalogLoader {
         guard let kind = AssetKind(rawValue: try nonemptyString(raw, "kind")),
               let status = AssetProductionStatus(rawValue: try nonemptyString(raw, "productionStatus")),
               let provenance = AssetProvenance(rawValue: try nonemptyString(raw, "provenance")),
-              let runtimeRequired = raw["runtimeRequired"] as? Bool
+              let runtimeRequired = JSONScalar.bool(raw["runtimeRequired"])
         else {
             throw AssetCatalogError.invalidJSON
         }
@@ -334,8 +334,8 @@ enum AssetCatalogLoader {
     private static func optionalDimensions(_ value: Any?) throws -> AssetDimensions? {
         if value == nil || value is NSNull { return nil }
         guard let object = value as? [String: Any],
-              let width = intValue(object["width"]),
-              let height = intValue(object["height"]),
+              let width = JSONScalar.int(object["width"]),
+              let height = JSONScalar.int(object["height"]),
               width >= 1, height >= 1
         else {
             throw AssetCatalogError.invalidJSON
@@ -343,19 +343,9 @@ enum AssetCatalogLoader {
         return AssetDimensions(width: width, height: height)
     }
 
-    private static func intValue(_ value: Any?) -> Int? {
-        if let value = value as? Int { return value }
-        if let value = value as? NSNumber { return value.intValue }
-        return nil
-    }
-
     private static func optionalDouble(_ value: Any?) throws -> Double? {
         if value == nil || value is NSNull { return nil }
-        guard !JSONScalar.isBool(value), let number = value as? NSNumber else {
-            throw AssetCatalogError.invalidJSON
-        }
-        let d = number.doubleValue
-        guard d.isFinite, d >= -24.0, d <= 6.0 else {
+        guard let d = JSONScalar.double(value), d >= -24.0, d <= 6.0 else {
             throw AssetCatalogError.invalidJSON
         }
         return d

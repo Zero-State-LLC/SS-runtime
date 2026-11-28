@@ -4,11 +4,11 @@ iPhone runtime for the one-level **Surveillance Survivor** reboot.
 
 ## Canonical specification
 
-- Repository: [scrimshawlife-ctrl/SS-specs](https://github.com/scrimshawlife-ctrl/SS-specs)
+- Repository: [Zero-State-LLC/SS-specs](https://github.com/Zero-State-LLC/SS-specs)
 - Baseline commit: see [SPEC_BASELINE.md](SPEC_BASELINE.md).
-- Ruleset: `ss-rules-014`
-- Content: `civic-seam-content-009`
-- Arena: `civic-seam-arena-004`
+- Ruleset: `ss-rules-015`
+- Content: `civic-seam-content-010`
+- Arena: `civic-seam-arena-005`
 - Replay schema: `runtime-kernel-001`
 
 Runtime behavior must trace to that baseline or a later explicitly adopted specification commit.

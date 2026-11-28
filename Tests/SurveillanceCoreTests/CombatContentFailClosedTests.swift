@@ -180,6 +180,38 @@ struct CombatContentFailClosedTests {
         #expect(phases { $0.removeLast() } == .wrongType("boss.phases"))
     }
 
+    @Test func standardEnemyRequiredAbilitiesFailClosed() {
+        #expect(Self.mutated { root in
+            var enemies = root["standardEnemies"] as! [String: Any]
+            enemies.removeValue(forKey: "fogAnalyticsCloud")
+            root["standardEnemies"] = enemies
+        } == .missingField("standardEnemies.fogAnalyticsCloud"))
+
+        #expect(Self.mutated { root in
+            var enemies = root["standardEnemies"] as! [String: Any]
+            var cloud = enemies["fogAnalyticsCloud"] as! [String: Any]
+            cloud.removeValue(forKey: "pulse")
+            enemies["fogAnalyticsCloud"] = cloud
+            root["standardEnemies"] = enemies
+        } == .missingField("standardEnemies.fogAnalyticsCloud.pulse"))
+
+        #expect(Self.mutated { root in
+            var enemies = root["standardEnemies"] as! [String: Any]
+            var witch = enemies["sutroSignalWitch"] as! [String: Any]
+            witch["range"] = [140]
+            enemies["sutroSignalWitch"] = witch
+            root["standardEnemies"] = enemies
+        } == .wrongType("standardEnemies.sutroSignalWitch.range"))
+
+        #expect(Self.mutated { root in
+            var enemies = root["standardEnemies"] as! [String: Any]
+            var vendor = enemies["victorianVendor"] as! [String: Any]
+            vendor.removeValue(forKey: "mine")
+            enemies["victorianVendor"] = vendor
+            root["standardEnemies"] = enemies
+        } == .missingField("standardEnemies.victorianVendor.mine"))
+    }
+
     /// Decodes `json` and returns the `CombatContentError` it threw, or nil
     /// when decoding unexpectedly succeeds or throws a non-typed error.
     private static func decodingError(json: String) -> CombatContentError? {

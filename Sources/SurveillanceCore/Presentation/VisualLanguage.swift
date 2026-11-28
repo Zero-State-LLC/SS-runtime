@@ -78,12 +78,12 @@ enum VisualLanguageLoader {
         guard let visualVersion = root["visualVersion"] as? String, visualVersion == expectedVersion else {
             throw VisualLanguageError.schemaVersion
         }
-        guard let grid = intValue(root["authoringGridUnits"]), grid == 64 else {
+        guard let grid = JSONScalar.int(root["authoringGridUnits"]), grid == 64 else {
             throw VisualLanguageError.boxes
         }
         guard let footprint = root["actorFootprintUnits"] as? [String: Any],
-              let fpMin = intValue(footprint["min"]),
-              let fpMax = intValue(footprint["max"]),
+              let fpMin = JSONScalar.int(footprint["min"]),
+              let fpMax = JSONScalar.int(footprint["max"]),
               fpMin == 28, fpMax == 36
         else {
             throw VisualLanguageError.boxes
@@ -93,7 +93,7 @@ enum VisualLanguageLoader {
         }
         var salience: [VisualSalienceRank] = []
         for (index, row) in rawSalience.enumerated() {
-            guard let rank = intValue(row["rank"]), rank == index + 1,
+            guard let rank = JSONScalar.int(row["rank"]), rank == index + 1,
                   let surface = row["surface"] as? String, !surface.isEmpty,
                   let distinction = row["distinction"] as? String, !distinction.isEmpty
             else {
@@ -123,7 +123,7 @@ enum VisualLanguageLoader {
               let daemon = dimension(boxes["improperSearchDaemon"], 80, 80),
               let boss = dimension(boxes["algorithmicModerate"], 96, 96),
               let pole = dimension(boxes["cameraPole"], 64, 96),
-              let envMultiple = intValue(boxes["environmentModuleMultiple"]), envMultiple == 64
+              let envMultiple = JSONScalar.int(boxes["environmentModuleMultiple"]), envMultiple == 64
         else {
             throw VisualLanguageError.boxes
         }
@@ -152,14 +152,14 @@ enum VisualLanguageLoader {
             ]
             guard let proj = root["projection"] as? [String: Any],
                   let mode = (proj["viewportScaleMode"] as? String) ?? (proj["mode"] as? String), !mode.isEmpty,
-                  let rot = doubleValue(proj["groundRotationDegrees"]), rot == 45.0,
-                  let yScale = doubleValue(proj["groundYScale"]), yScale == 0.5,
+                  let rot = JSONScalar.double(proj["groundRotationDegrees"]), rot == 45.0,
+                  let yScale = JSONScalar.double(proj["groundYScale"]), yScale == 0.5,
                   let space = (proj["facingModel"] as? String) ?? (proj["cameraFacingSpace"] as? String), !space.isEmpty,
                   let read = root["readability"] as? [String: Any],
-                  let outlineReadback = read["runtimeOutlineReadback"] as? Bool, outlineReadback == false,
+                  let outlineReadback = JSONScalar.bool(read["runtimeOutlineReadback"]), outlineReadback == false,
                   let pRing = (read["playerSeparation"] as? String) ?? (read["playerGroundRingStyle"] as? String), !pRing.isEmpty,
                   let eRing = (read["enemySeparation"] as? String) ?? (read["enemyGroundRingStyle"] as? String), !eRing.isEmpty,
-                  let occAlpha = doubleValue(read["buildingOcclusionAlpha"]), occAlpha > 0 && occAlpha < 1,
+                  let occAlpha = JSONScalar.double(read["buildingOcclusionAlpha"]), occAlpha > 0 && occAlpha < 1,
                   let border = (read["cameraFieldContour"] as? String) ?? (read["cameraFieldBorderStyle"] as? String), !border.isEmpty
             else {
                 throw VisualLanguageError.invalidJSON
@@ -181,9 +181,9 @@ enum VisualLanguageLoader {
 
         guard let atlases = root["atlases"] as? [String], atlases.count == 8,
               let pattern = root["deliveryNamePattern"] as? String, !pattern.isEmpty,
-              root["colorIsNotSoleCarrier"] as? Bool == true,
-              root["collisionNeverFromSpriteBounds"] as? Bool == true,
-              root["groundContactMustBeStable"] as? Bool == true,
+              JSONScalar.bool(root["colorIsNotSoleCarrier"]) == true,
+              JSONScalar.bool(root["collisionNeverFromSpriteBounds"]) == true,
+              JSONScalar.bool(root["groundContactMustBeStable"]) == true,
               let filtering = root["filtering"] as? String, filtering == expectedFiltering
         else {
             throw VisualLanguageError.invalidJSON
@@ -216,24 +216,11 @@ enum VisualLanguageLoader {
 
     private static func dimension(_ value: Any?, _ width: Int, _ height: Int) -> AssetDimensions? {
         guard let object = value as? [String: Any],
-              let w = intValue(object["width"]), w == width,
-              let h = intValue(object["height"]), h == height
+              let w = JSONScalar.int(object["width"]), w == width,
+              let h = JSONScalar.int(object["height"]), h == height
         else {
             return nil
         }
         return AssetDimensions(width: w, height: h)
-    }
-
-    private static func intValue(_ value: Any?) -> Int? {
-        if let value = value as? Int { return value }
-        if let value = value as? NSNumber { return value.intValue }
-        return nil
-    }
-
-    private static func doubleValue(_ value: Any?) -> Double? {
-        if let value = value as? Double { return value }
-        if let value = value as? Int { return Double(value) }
-        if let value = value as? NSNumber { return value.doubleValue }
-        return nil
     }
 }

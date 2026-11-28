@@ -79,10 +79,14 @@ def main() -> int:
     if not source.is_dir():
         return fail(f"not a directory: {source}")
 
-    clips = json.loads((CONTRACTS / "clip-metadata-001.json").read_text())["clips"]
-    presentation = json.loads((CONTRACTS / "presentation-assets-003.json").read_text())
-    visual = json.loads((CONTRACTS / "visual-language-001.json").read_text())
-    boxes = visual["spriteBoxes"]
+    versions = json.loads((CONTRACTS / "versions.json").read_text())
+    clip_version = versions["componentContracts"]["clipMetadata"]
+    presentation_version = versions["componentContracts"]["presentationAssets"]
+    visual_version = versions["componentContracts"]["visualLanguage"]
+    clips = json.loads((CONTRACTS / f"{clip_version}.json").read_text())["clips"]
+    presentation = json.loads((CONTRACTS / f"{presentation_version}.json").read_text())
+    visual = json.loads((CONTRACTS / f"{visual_version}.json").read_text())
+    boxes = visual.get("deliveryPixelBoxes") or visual["spriteBoxes"]
     catalog_path = CONTRACTS / "asset-catalog-001.json"
     catalog = json.loads(catalog_path.read_text())
     already = {
@@ -169,7 +173,7 @@ def main() -> int:
                         kind="sprite",
                         dimensions={"width": width, "height": height},
                         alpha="straight" if has_alpha else "opaque",
-                        owner="clip-metadata-001",
+                        owner=clip_version,
                         note=(
                             f"Original art for {clip['clipId']} [{direction}]. "
                             f"Delivered as {path.stem}."
@@ -198,7 +202,7 @@ def main() -> int:
                 kind="ui",
                 dimensions={"width": width, "height": height},
                 alpha="straight" if has_alpha else "opaque",
-                owner="presentation-assets-003",
+                owner=presentation_version,
                 note=f"Original interface asset. Delivered as {path.stem}.",
             )
         )

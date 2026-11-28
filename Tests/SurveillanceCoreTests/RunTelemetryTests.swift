@@ -55,4 +55,19 @@ struct RunTelemetryTests {
         #expect(PerformanceThresholds.sustainedPresentationFloorFps == 55)
         #expect(PerformanceThresholds.targetPresentationFps == 60)
     }
+
+    @Test func upgradeSelectionPendingIsNotMarkedTerminalInTelemetry() throws {
+        var state = try Simulation.make(seed: 1).state
+        state.outcome = .upgradeSelectionPending
+        state.upgrade.pending = true
+        let pendingSample = RunTelemetrySnapshot(state)
+        #expect(pendingSample.outcome == .upgradeSelectionPending)
+        #expect(!pendingSample.outcomeSummary.terminal)
+
+        for terminalOutcome in [RunOutcome.success, .failure, .invalid] {
+            state.outcome = terminalOutcome
+            let terminalSample = RunTelemetrySnapshot(state)
+            #expect(terminalSample.outcomeSummary.terminal)
+        }
+    }
 }

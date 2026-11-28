@@ -1,5 +1,5 @@
-import Foundation
 import CoreFoundation
+import Foundation
 
 /// `JSONSerialization` bridges both JSON booleans and numbers to `NSNumber`,
 /// so `as? Int` accepts `true` and `as? Bool` accepts `1`. The CoreFoundation
@@ -9,5 +9,37 @@ enum JSONScalar {
     static func isBool(_ value: Any?) -> Bool {
         guard let number = value as? NSNumber else { return false }
         return CFGetTypeID(number) == CFBooleanGetTypeID()
+    }
+
+    static func bool(_ value: Any?) -> Bool? {
+        guard isBool(value), let number = value as? NSNumber else { return nil }
+        return number.boolValue
+    }
+
+    /// Strict integer scalar: rejects JSON booleans, fractional numbers, and overflow.
+    static func int(_ value: Any?) -> Int? {
+        guard !isBool(value) else { return nil }
+        if let exact = value as? Int { return exact }
+        guard let number = value as? NSNumber else { return nil }
+        return Int(number.stringValue)
+    }
+
+    /// Strict unsigned integer scalar: rejects JSON booleans, negatives, fractional numbers, and overflow.
+    static func uint64(_ value: Any?) -> UInt64? {
+        guard !isBool(value) else { return nil }
+        if let exact = value as? UInt64 { return exact }
+        if let signed = value as? Int, signed >= 0 { return UInt64(signed) }
+        guard let number = value as? NSNumber else { return nil }
+        return UInt64(number.stringValue)
+    }
+
+    /// Strict finite double scalar: rejects JSON booleans and NaN/infinite numbers.
+    static func double(_ value: Any?) -> Double? {
+        guard !isBool(value) else { return nil }
+        if let exact = value as? Double, exact.isFinite { return exact }
+        if let signed = value as? Int { return Double(signed) }
+        guard let number = value as? NSNumber else { return nil }
+        let d = number.doubleValue
+        return d.isFinite ? d : nil
     }
 }
