@@ -1,4 +1,5 @@
 import Foundation
+import SurveillanceAutopilot
 import Testing
 @testable import SurveillanceCore
 

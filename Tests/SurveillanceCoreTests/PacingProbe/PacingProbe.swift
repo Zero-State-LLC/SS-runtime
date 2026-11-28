@@ -1,4 +1,5 @@
 import Foundation
+import SurveillanceAutopilot
 @testable import SurveillanceCore
 
 /// T305 pacing probe: plays one whole run headlessly with `ProbePilot`,

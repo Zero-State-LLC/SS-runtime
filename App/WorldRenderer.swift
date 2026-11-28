@@ -65,9 +65,9 @@ final class WorldRenderer {
     private let arenaPresentation = try? ArenaPresentation.bundled()
     private let visualLanguage = try? VisualLanguage.bundled()
     private var buildingSprites: [String: (sprite: SKSpriteNode, box: AABB, heightUnits: Int)] = [:]
+#if DEBUG || SS_RENDERER_TEST_SUPPORT
     private var reviewArt: BenchmarkReviewArt?
     private var benchmarkCompleteCamera = false
-#if DEBUG || SS_RENDERER_TEST_SUPPORT
     // BP-007/008 candidate registration is installed before contrast resources.
     var benchmarkPlayerRegistration: (size: CGSize, anchor: CGPoint)?
     // Isolated BP-008 comparison; retain production shadow placement by default.
@@ -303,6 +303,7 @@ final class WorldRenderer {
         reducedMotion: Bool = false
     ) -> Bool {
         let selectedDirection = occurrence?.direction ?? direction
+#if DEBUG || SS_RENDERER_TEST_SUPPORT
         if key == "player", let art = reviewArt, art.playerPresentation == .staticComposition {
             let sprite = node(layer, "sprite-\(key)") { SKSpriteNode() } as! SKSpriteNode
             sprite.texture = art.player
@@ -312,6 +313,7 @@ final class WorldRenderer {
             sprite.removeAllActions()
             return true
         }
+#endif
         guard sprites.isBacked(clipId: clipId, direction: selectedDirection) else { return false }
         let node = node(layer, "sprite-\(key)") { () -> SKSpriteNode in
             SKSpriteNode()
@@ -413,7 +415,12 @@ final class WorldRenderer {
         self.ghost = ghost
         renderGround(snap)
         renderDecorations(snap)
-        if reviewArt == nil { renderFog(snap, reducedMotion: reducedMotion) }
+#if DEBUG || SS_RENDERER_TEST_SUPPORT
+        let suppressFog = reviewArt != nil
+#else
+        let suppressFog = false
+#endif
+        if !suppressFog { renderFog(snap, reducedMotion: reducedMotion) }
         renderSolids(snap)
         updateBuildingOcclusion(snap)
         renderExtraction(snap)
@@ -445,10 +452,17 @@ final class WorldRenderer {
         let width = CGFloat(bounds.halfSize.x * 2)
         let height = CGFloat(bounds.halfSize.y * 2)
 
+#if DEBUG || SS_RENDERER_TEST_SUPPORT
+        let hasReviewArt = reviewArt != nil
+        let reviewPaving = reviewArt?.paving
+#else
+        let hasReviewArt = false
+        let reviewPaving: SKTexture? = nil
+#endif
         // `arena-presentation-001` exterior street skirt: extend continuous weathered
         // street paving 512 world units outside the playable block when 2.5D projected
         // so full-bleed corners never expose raw background void.
-        if is25DProjected, reviewArt == nil {
+        if is25DProjected, !hasReviewArt {
             let skirtMargin = CGFloat(arenaPresentation?.exteriorSkirt.marginUnits ?? 512)
             let skirtAsset = arenaPresentation?.exteriorSkirt.assetId ?? "env_ground_exterior_skirt"
             let skirtTexture = environment.texture(assetId: skirtAsset)
@@ -488,7 +502,7 @@ final class WorldRenderer {
             while x < minX + width {
                 let centre = CGPoint(x: x + tile / 2, y: y + tile / 2)
                 let assetId = groundAssetId(at: centre, zones: snap.zones)
-                if let texture = reviewArt?.paving ?? environment.texture(assetId: assetId) {
+                if let texture = reviewPaving ?? environment.texture(assetId: assetId) {
                     let node = SKSpriteNode(texture: texture, size: CGSize(width: tile, height: tile))
                     node.position = centre
                     // civic-seam-001 §5b: identical tiles read as an identical
@@ -503,7 +517,7 @@ final class WorldRenderer {
                     // Real paving changes at a kerb, so the zone boundary reads
                     // as a civic detail rather than as an artifact of
                     // rectangular zones.
-                    if reviewArt == nil {
+                    if !hasReviewArt {
                         addSurfaceTransition(
                             around: centre, assetId: assetId, tile: tile, snap: snap, layer: layer
                         )
@@ -513,6 +527,7 @@ final class WorldRenderer {
             }
             y += tile
         }
+#if DEBUG || SS_RENDERER_TEST_SUPPORT
         if let reviewArt {
             for (index, patch) in reviewArt.groundPatches.enumerated() where patch.tileUnits > 0 {
                 let bounds = patch.bounds
@@ -544,6 +559,7 @@ final class WorldRenderer {
                 layer.addChild(node)
             }
         }
+#endif
         groundBuilt = true
     }
 
@@ -714,6 +730,7 @@ final class WorldRenderer {
     /// this only has to draw what it is told.
     private func renderDecorations(_ snap: PresentationSnapshot) {
         guard !decorationsBuilt, let layer = layers[.decorations] else { return }
+#if DEBUG || SS_RENDERER_TEST_SUPPORT
         if let reviewArt {
             for (index, prop) in reviewArt.props.enumerated() {
                 let sprite = SKSpriteNode(texture: prop.texture, size: prop.size)
@@ -725,6 +742,7 @@ final class WorldRenderer {
             decorationsBuilt = true
             return
         }
+#endif
         let omitted = arenaPresentation?.omittedDecorationIds ?? []
         var drew = false
         for (index, decoration) in snap.decorations.enumerated() {
@@ -803,6 +821,7 @@ final class WorldRenderer {
                 continue
             }
 
+#if DEBUG || SS_RENDERER_TEST_SUPPORT
             if let reviewArt, id == reviewArt.buildingID {
                 let placement = reviewArt.building
                 let sprite = SKSpriteNode(texture: placement.texture, size: placement.size)
@@ -812,6 +831,7 @@ final class WorldRenderer {
                 layer?.addChild(sprite)
                 continue
             }
+#endif
             let size = CGSize(
                 width: CGFloat(solid.halfSize.x * 2),
                 height: CGFloat(solid.halfSize.y * 2)
@@ -1007,6 +1027,7 @@ final class WorldRenderer {
     /// BP-004: lifetime belongs to the integrity transition, not its one-tick event.
     /// Repeated snapshots cannot cancel destruction or restart a hit response.
     private func playCamera(_ camera: PresentationSnapshot.CameraSprite, reducedMotion: Bool) -> Bool {
+#if DEBUG || SS_RENDERER_TEST_SUPPORT
         if reviewArt != nil {
             let contact = node(.cameraHousings, "benchmark-camera-contact-\(camera.id.raw)") {
                 let shape = SKShapeNode(ellipseOf: CGSize(width: 22, height: 7))
@@ -1025,6 +1046,7 @@ final class WorldRenderer {
             sprite.removeAllActions()
             return true
         }
+#endif
         let persistent = CameraPresentation.persistentState(integrity: camera.integrity)
         let settledClip = CameraPresentation.clipId(for: persistent)
         let transitionClip = camera.integrity <= 0 ? "camera_destroy" : settledClip
@@ -1083,14 +1105,28 @@ final class WorldRenderer {
             //
             // A destroyed Camera keeps its housing, matching T411 keeping the
             // mount footprint: the pole is still standing, the head is wrecked.
-            if reviewArt == nil, !benchmarkCompleteCamera, let family = camera.housingFamily,
+#if DEBUG || SS_RENDERER_TEST_SUPPORT
+            let suppressHousing = reviewArt != nil || benchmarkCompleteCamera
+#else
+            let suppressHousing = false
+#endif
+            if !suppressHousing, let family = camera.housingFamily,
                let texture = environment.cameraTexture(for: family)
             {
                 let housing = node(.cameraHousings, "housing-\(camera.id.raw)") {
                     SKSpriteNode(texture: texture, size: CGSize(width: 64, height: 96))
                 }
-                (housing as? SKSpriteNode)?.anchorPoint = sprites.anchorPoint(
-                    clipId: camera.clipId, boxHeight: 96, boxWidth: 64)
+                if let housingSprite = housing as? SKSpriteNode {
+                    housingSprite.texture = texture
+                    housingSprite.zRotation = is25DProjected ? -WorldProjection.groundRotationRadians : 0
+                    housingSprite.size = CGSize(width: 64, height: is25DProjected ? 192 : 96)
+                    housingSprite.anchorPoint = sprites.anchorPoint(
+                        clipId: camera.clipId, boxHeight: 96, boxWidth: 64)
+                    if is25DProjected {
+                        housingSprite.zPosition = WorldProjection.depthOffset(
+                            worldX: CGFloat(camera.x), worldY: CGFloat(camera.y))
+                    }
+                }
                 housing.position = position
             }
 

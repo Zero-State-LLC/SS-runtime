@@ -96,20 +96,9 @@ final class EnvironmentTextures {
 
     func texture(assetId: String) -> SKTexture? {
         if let cached = textures[assetId] { return cached }
-        guard let path = library.path(for: assetId) else { return nil }
-        if let atlasTexture = AtlasCatalog.shared.texture(forDeliveredFile: path) {
-            atlasTexture.filteringMode = .linear
-            atlasTexture.usesMipmaps = true
-            textures[assetId] = atlasTexture
-            return atlasTexture
-        }
-        guard let url = RuntimeAssetBundle.url(forFile: path),
-              let image = UIImage(contentsOfFile: url.path)
+        guard let path = library.path(for: assetId),
+              let texture = TextureResolver.loadLinearMipmapped(deliveredFile: path)
         else { return nil }
-        let texture = SKTexture(image: image)
-        // visual-language-002: linearWithMipmaps for 4x Retina painterly-inked art.
-        texture.filteringMode = .linear
-        texture.usesMipmaps = true
         textures[assetId] = texture
         return texture
     }

@@ -3,6 +3,7 @@ import SpriteKit
 import UIKit
 import XCTest
 @testable import SSRuntime
+import SurveillanceAutopilot
 @testable import SurveillanceCore
 
 /// BP-001/BP-006 evidence capture, not visual acceptance or a performance test.

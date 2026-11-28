@@ -44,10 +44,10 @@ public enum CameraPlacement {
         ("Z-02", 4), ("Z-03", 3), ("Z-04", 4), ("Z-05", 4), ("Z-06", 3)
     ]
     /// ASCII `CAMERA01`. Placement never consumes combat, encounter, upgrade, or cosmetic RNG.
-    public static let streamConstant: UInt64 = 0x4341_4D45_5241_3031
+    public static let streamConstant: UInt64 = Xoshiro256StarStar.cameraPlacementStreamConstant
 
     public static func placementSeed(runSeed: UInt64) -> UInt64 {
-        SplitMix64.mix(runSeed ^ streamConstant)
+        Xoshiro256StarStar.cameraPlacementSeed(runSeed: runSeed)
     }
 
     public static func setKey(_ sockets: [CameraSocket]) -> String {

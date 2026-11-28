@@ -19,7 +19,7 @@ public struct CameraDestructionReceiptSummary: Equatable, Sendable {
             camerasDestroyed: destroyed,
             tamperExposureApplied: tamper,
             objectiveDestroyed: destroyed,
-            objectiveTotal: HUDLayout.cameraObjectiveTotal,
+            objectiveTotal: CameraObjectiveRules.total,
             objectiveComplete: state.networkBlackout
         )
     }

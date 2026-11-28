@@ -16,12 +16,8 @@ settings:
     # Archive/build defaults keep this empty; CI enables it explicitly for tests.
     SS_RENDERER_TEST_CONDITIONS: ""
     SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) $(SS_RENDERER_TEST_CONDITIONS)"
-# SurveillanceCore is consumed as the local Swift package, not rebuilt as an
-# Xcode framework target. `BundledResource` loads the spec contracts and
-# fixtures through `Bundle.module`, which only exists for SwiftPM resource
-# targets; a framework target has no `Bundle.module` and would not ship
-# `Resources/contracts` at all. Package tests run via `swift test` (CI
-# core lane) and are not hosted in an iOS test bundle.
+# SurveillanceCore and SurveillanceAutopilot are consumed from the local Swift
+# package (`ADR-004`), never by reaching into `Tests/`.
 packages:
   SurveillanceCore:
     path: .
@@ -31,25 +27,15 @@ targets:
     platform: iOS
     sources:
       - path: App
-      # The T305 probe pilot, shared with the debug autopilot so
-      # `-SSAutopilot run` plays a whole run with the same routing the
-      # pacing probes use. Debug only: Release excludes it below, and
-      # `DebugAutopilot` (its only app user) is `#if DEBUG`.
-      - path: Tests/SurveillanceCoreTests/PacingProbe/ProbePilot.swift
     dependencies:
       - package: SurveillanceCore
         product: SurveillanceCore
+      - package: SurveillanceCore
+        product: SurveillanceAutopilot
     settings:
-      configs:
-        Release:
-          EXCLUDED_SOURCE_FILE_NAMES: ProbePilot.swift
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.zer0state.surveillancesurvivor
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
-        # The generated launch screen was blank, and Xcode's
-        # INFOPLIST_KEY_UILaunchScreen_* sub-keys are not honoured — the
-        # UILaunchScreen dict is emitted empty whatever UIImageName is set to.
-        # A storyboard is the reliable route.
         INFOPLIST_KEY_UILaunchStoryboardName: LaunchScreen
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone:
           - UIInterfaceOrientationLandscapeLeft
@@ -60,12 +46,6 @@ targets:
       testTargets:
         - SSRuntimeTests
 
-  # App/ is built by XcodeGen and was never compiled by `swift test`, so touch
-  # routing, input, and HUD interaction had no automated coverage at all — the
-  # shared root cause of the upgrade-gate restart (#65) and the never-called
-  # TouchController.reset() (#66). These types need UIKit and SpriteKit, so they
-  # cannot be hosted in the SwiftPM package; they are tested here instead, on a
-  # simulator, exactly as they ship.
   SSRuntimeTests:
     type: bundle.unit-test
     platform: iOS
@@ -76,3 +56,5 @@ targets:
       - path: AppTests
     dependencies:
       - target: SSRuntime
+      - package: SurveillanceCore
+        product: SurveillanceAutopilot

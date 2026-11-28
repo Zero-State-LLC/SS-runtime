@@ -158,20 +158,7 @@ final class SpriteLibrary {
 
     private func texture(named name: String) -> SKTexture? {
         if let cached = textures[name] { return cached }
-        if let atlasTexture = AtlasCatalog.shared.texture(forDeliveredFile: name) {
-            atlasTexture.filteringMode = .linear
-            atlasTexture.usesMipmaps = true
-            textures[name] = atlasTexture
-            reverseTextureNames[ObjectIdentifier(atlasTexture)] = name
-            return atlasTexture
-        }
-        guard let url = RuntimeAssetBundle.url(forFile: name),
-              let image = UIImage(contentsOfFile: url.path)
-        else { return nil }
-        let texture = SKTexture(image: image)
-        // visual-language-002: linearWithMipmaps for 4x Retina painterly-inked art.
-        texture.filteringMode = .linear
-        texture.usesMipmaps = true
+        guard let texture = TextureResolver.loadLinearMipmapped(deliveredFile: name) else { return nil }
         textures[name] = texture
         reverseTextureNames[ObjectIdentifier(texture)] = name
         return texture
