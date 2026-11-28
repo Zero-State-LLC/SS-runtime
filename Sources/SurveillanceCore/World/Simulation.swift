@@ -1769,6 +1769,12 @@ public struct Simulation: Equatable, Sendable {
         state.eliteDefeated = true
     }
 
+    mutating func testing_setGateClosed(id: String, closed: Bool) {
+        if let idx = state.gates.firstIndex(where: { $0.id == id }) {
+            state.gates[idx].closed = closed
+        }
+    }
+
     /// D-109 tests: spawn the Daemon and defeat it through the real defeat
     /// path, which releases the Lockdown latch for the Court.
     mutating func testing_defeatElite() {
