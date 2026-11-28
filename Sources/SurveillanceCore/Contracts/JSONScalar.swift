@@ -2,18 +2,32 @@ import CoreFoundation
 import Foundation
 
 /// `JSONSerialization` bridges both JSON booleans and numbers to `NSNumber`,
-/// so `as? Int` accepts `true` and `as? Bool` accepts `1`. The CoreFoundation
-/// type tells them apart. `CoreFoundation` is imported explicitly because
-/// Foundation re-exports it on Darwin but not on Linux.
+/// so `as? Int` accepts `true` and `as? Bool` accepts `1` on Darwin. The
+/// CoreFoundation type ID tells them apart on both Darwin and Linux.
 enum JSONScalar {
     static func isBool(_ value: Any?) -> Bool {
+        #if canImport(ObjectiveC)
         guard let number = value as? NSNumber else { return false }
         return CFGetTypeID(number) == CFBooleanGetTypeID()
+        #else
+        if let number = value as? NSNumber {
+            return CFGetTypeID(unsafeBitCast(number, to: CFTypeRef.self)) == CFBooleanGetTypeID()
+        }
+        return value is Bool
+        #endif
     }
 
     static func bool(_ value: Any?) -> Bool? {
+        #if canImport(ObjectiveC)
         guard isBool(value), let number = value as? NSNumber else { return nil }
         return number.boolValue
+        #else
+        if let number = value as? NSNumber {
+            guard CFGetTypeID(unsafeBitCast(number, to: CFTypeRef.self)) == CFBooleanGetTypeID() else { return nil }
+            return number.boolValue
+        }
+        return value as? Bool
+        #endif
     }
 
     /// Strict integer scalar: rejects JSON booleans, fractional numbers, and overflow.

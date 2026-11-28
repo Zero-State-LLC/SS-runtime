@@ -25,6 +25,8 @@ final class GameScene: SKScene {
     private let combatFeedbackRenderer = CombatFeedbackRenderer()
     private let instrumentation = RunInstrumentation()
     private let deviceRunTracker = DeviceRunTracker()
+    var consecutiveCompleteRuns: Int { deviceRunTracker.consecutiveCompleteRuns }
+    var currentInstrumentationEvidence: RunInstrumentation.Evidence { instrumentation.evidence() }
     private var terminalEvidenceStored = false
     private var d021CeilingExported = false
     nonisolated(unsafe) private var memoryWarningObserver: NSObjectProtocol?
