@@ -29,6 +29,11 @@ struct PeakDensityProfilerTests {
         #expect(D021CeilingEvaluator.gateC011PassesSimulationBounds(ceilings, report: report))
         #expect(ceilings.status == .simulationMeasured)
         #expect(!ceilings.isSettled)
+        // Wave + heat + Transit Patrol exercises > 7 concurrent enemies, Vendor mines, and boss/hostile bolts.
+        #expect(ceilings.peakEnemiesLive > 7)
+        #expect(ceilings.peakMinesLive >= 1)
+        #expect(ceilings.maxConcurrentVFXEmitters == 8)
+        #expect(ceilings.peakVFXTransientPoolCapacity > 0)
     }
 }
 

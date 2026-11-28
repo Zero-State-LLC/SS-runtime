@@ -361,6 +361,20 @@ def check_version_and_pin_parity(root: pathlib.Path) -> list[str]:
             f"asset-catalog-001.json specificationCommit {catalog.get('specificationCommit')!r} != {pin_fields.get('commit')!r}"
         )
 
+    rt_dir = root / "Sources" / "SurveillanceCore" / "Resources" / "RuntimeAssets"
+    if rt_dir.exists():
+        expected_rt = {
+            pathlib.PurePosixPath(entry["record"]["runtimePath"]).name
+            for entry in catalog.get("entries", [])
+            if entry.get("admissionDecision") in ("adaptedAdmitted", "originalAccepted")
+            and entry.get("record", {}).get("runtimePath")
+        }
+        actual_rt = {p.name for p in rt_dir.iterdir() if p.is_file() and not p.name.startswith(".")}
+        for orphan in sorted(actual_rt - expected_rt):
+            violations.append(f"Sources/SurveillanceCore/Resources/RuntimeAssets/{orphan}: orphaned/excluded asset file on disk")
+        for missing in sorted(expected_rt - actual_rt):
+            violations.append(f"Sources/SurveillanceCore/Resources/RuntimeAssets/{missing}: catalog-admitted asset missing on disk")
+
     baseline_md = (root / "SPEC_BASELINE.md").read_text(encoding="utf-8")
     for key in ("commit", "ruleset", "content", "arena", "replaySchema"):
         val = pin_fields.get(key, "")

@@ -20,7 +20,7 @@ struct ReleaseCandidateEvidenceTests {
     @Test func evidenceT907DefaultExpansionGateIsNotComputable() throws {
         let evidence = try ReleaseCandidateEvidenceCollector.collect()
         #expect(evidence.expansionGateDecision == .notComputable)
-        #expect(!evidence.d013Settled)
+        #expect(evidence.d013Settled)
         #expect(!evidence.d021Settled)
     }
 

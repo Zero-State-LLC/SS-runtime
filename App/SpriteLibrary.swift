@@ -196,6 +196,17 @@ final class AtlasCatalog {
         guard !indexed else { return }
         indexed = true
         let names = (try? VisualLanguage.bundled().atlases) ?? []
+        var pixelsByStem: [String: Int] = [:]
+        if let catalog = try? AssetCatalog.bundled() {
+            for entry in catalog.entries {
+                guard let runtimePath = entry.record.runtimePath,
+                      let dims = entry.record.dimensions,
+                      dims.width > 0, dims.height > 0
+                else { continue }
+                let fileName = (runtimePath as NSString).lastPathComponent
+                pixelsByStem[Self.atlasTextureStem(for: fileName)] = dims.width * dims.height
+            }
+        }
         var bytes = 0
         for rawName in names {
             let atlasName = rawName.replacingOccurrences(of: ".spriteatlas", with: "")
@@ -205,8 +216,9 @@ final class AtlasCatalog {
             for texName in atlas.textureNames {
                 let normalized = Self.atlasTextureStem(for: texName)
                 atlasByTextureName[normalized] = atlas
-                // Conservative ASTC 4x4 / RGBA estimate for telemetry reporting.
-                bytes += 256 * 256
+                let pixels = pixelsByStem[normalized] ?? (256 * 256)
+                // Compressed atlas + mipmap pyramid footprint (~1.33 B/px) from actual source dimensions.
+                bytes += (pixels * 4) / 3
             }
         }
         estimatedResidentBytes = bytes

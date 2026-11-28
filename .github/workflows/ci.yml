@@ -84,9 +84,15 @@ jobs:
           sim="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin); ds=[x for v in d["devices"].values() for x in v if "iPhone" in x["name"]]; print(ds[-1]["udid"])')"
           xcodebuild -project SSRuntime.xcodeproj -scheme SSRuntime -sdk iphonesimulator \
             -destination "platform=iOS Simulator,id=$sim" -configuration Release \
+            -derivedDataPath /tmp/DerivedData-Shipping \
             CODE_SIGNING_ALLOWED=NO ENABLE_TESTABILITY=NO \
             SS_RENDERER_TEST_CONDITIONS="" build \
             > /tmp/xcodebuild-shipping.log 2>&1 || { tail -n 120 /tmp/xcodebuild-shipping.log; exit 1; }
+          rt_dir="/tmp/DerivedData-Shipping/Build/Products/Release-iphonesimulator/SSRuntime.app/SurveillanceCore_SurveillanceCore.bundle/RuntimeAssets"
+          png_count="$(find "$rt_dir" -name '*.png' | wc -l | tr -d ' ')"
+          m4a_count="$(find "$rt_dir" -name '*.m4a' | wc -l | tr -d ' ')"
+          test "$png_count" -eq 0 || { echo "Expected 0 duplicate PNGs in shipping RuntimeAssets, got $png_count"; exit 1; }
+          test "$m4a_count" -eq 38 || { echo "Expected 38 M4A cues in shipping RuntimeAssets, got $m4a_count"; exit 1; }
       - name: Build and test SSRuntime for iOS Simulator
         run: |
           set -euo pipefail

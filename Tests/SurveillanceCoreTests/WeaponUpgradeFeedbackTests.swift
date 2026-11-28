@@ -111,8 +111,12 @@ import Testing
         #expect(cards.map(\.selectionIndex) == [0, 1, 2])
         #expect(Set(cards.map(\.symbolName)).count == 3)
         #expect(cards.allSatisfy { !$0.effect.isEmpty && !$0.exclusions.isEmpty })
+        #expect(cards[0].numericSummary.contains("no M-A/M-B heat spawns"))
+        #expect(cards[0].voiceOverLabel.contains("cancels M-A and M-B heat reinforcements"))
         #expect(cards[0].voiceOverLabel.contains("No Tamper or damage reduction"))
+        #expect(cards[1].numericSummary.contains("enemy kill or camera hit"))
         #expect(cards[1].voiceOverLabel.contains("clear line of sight"))
+        #expect(cards[1].voiceOverLabel.contains("Non-lethal enemy hits do not chain"))
         #expect(cards[2].voiceOverLabel.contains("Fog, Observation and Tamper still apply"))
     }
 }

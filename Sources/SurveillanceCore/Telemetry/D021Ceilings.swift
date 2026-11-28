@@ -15,6 +15,8 @@ public struct D021Ceilings: Equatable, Sendable {
     public var peakCivicPoolLive: Int
     public var peakAllocatorNext: UInt64
     public var peakTotalLive: Int
+    public var maxConcurrentVFXEmitters: Int
+    public var peakVFXTransientPoolCapacity: Int
     public var residentMemoryBytes: UInt64?
     public var atlasMemoryBytes: UInt64?
 
@@ -28,6 +30,8 @@ public struct D021Ceilings: Equatable, Sendable {
         peakCivicPoolLive: Int,
         peakAllocatorNext: UInt64,
         peakTotalLive: Int,
+        maxConcurrentVFXEmitters: Int = 8,
+        peakVFXTransientPoolCapacity: Int = 0,
         residentMemoryBytes: UInt64? = nil,
         atlasMemoryBytes: UInt64? = nil
     ) {
@@ -40,12 +44,17 @@ public struct D021Ceilings: Equatable, Sendable {
         self.peakCivicPoolLive = peakCivicPoolLive
         self.peakAllocatorNext = peakAllocatorNext
         self.peakTotalLive = peakTotalLive
+        self.maxConcurrentVFXEmitters = maxConcurrentVFXEmitters
+        self.peakVFXTransientPoolCapacity = peakVFXTransientPoolCapacity
         self.residentMemoryBytes = residentMemoryBytes
         self.atlasMemoryBytes = atlasMemoryBytes
     }
 
     public static func fromSimulation(_ report: PeakDensityReport) -> D021Ceilings {
-        D021Ceilings(
+        let vfxCatalog = try? ProceduralVFXCatalog.bundled()
+        let emitterCap = vfxCatalog?.maxConcurrentEmitters ?? 8
+        let transientCap = vfxCatalog?.recipes.reduce(0) { $0 + $1.poolSize } ?? 0
+        return D021Ceilings(
             status: .simulationMeasured,
             peakCamerasLive: report.aggregate.peakCamerasLive,
             peakEnemiesLive: report.aggregate.peakEnemiesLive,
@@ -53,7 +62,9 @@ public struct D021Ceilings: Equatable, Sendable {
             peakMinesLive: report.aggregate.peakMinesLive,
             peakCivicPoolLive: report.aggregate.peakCivicPoolLive,
             peakAllocatorNext: report.aggregate.peakAllocatorNext,
-            peakTotalLive: report.aggregate.peakTotalLive
+            peakTotalLive: report.aggregate.peakTotalLive,
+            maxConcurrentVFXEmitters: emitterCap,
+            peakVFXTransientPoolCapacity: transientCap
         )
     }
 
@@ -98,7 +109,9 @@ public struct D021Ceilings: Equatable, Sendable {
                 "peakMinesLive": .integer(Int64(peakMinesLive)),
                 "peakCivicPoolLive": .integer(Int64(peakCivicPoolLive)),
                 "peakAllocatorNext": .unsigned(peakAllocatorNext),
-                "peakTotalLive": .integer(Int64(peakTotalLive))
+                "peakTotalLive": .integer(Int64(peakTotalLive)),
+                "maxConcurrentVFXEmitters": .integer(Int64(maxConcurrentVFXEmitters)),
+                "peakVFXTransientPoolCapacity": .integer(Int64(peakVFXTransientPoolCapacity))
             ]),
             "device": .object([
                 "residentMemoryBytes": residentMemoryBytes.map { .unsigned($0) } ?? .null,
