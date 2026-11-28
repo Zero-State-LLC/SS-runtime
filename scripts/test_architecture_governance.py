@@ -27,6 +27,8 @@ FORBIDDEN_CORE_IMPORTS = (
     "Metal",
     "SceneKit",
     "AppKit",
+    "OSLog",
+    "os",
 )
 
 FORBIDDEN_CORE_PATTERNS = (
@@ -40,28 +42,9 @@ FORBIDDEN_CORE_PATTERNS = (
     (r"\bTask\.sleep\b", "Task.sleep nondeterministic delay"),
     (r"\bCFAbsoluteTimeGetCurrent\b", "CFAbsoluteTimeGetCurrent wall-clock"),
     (r"\bCACurrentMediaTime\b", "CACurrentMediaTime wall-clock"),
+    (r"\bContinuousClock\b", "ContinuousClock wall-clock"),
     (r"\bDate\s*\(\s*\)", "Date() ambient wall-clock"),
-)
-
-PRESENTATION_TYPES = (
-    "HUDLayout",
-    "PresentationSnapshot",
-    "AudioProjector",
-    "VFXProjector",
-    "AmbientMotion",
-    "ClipCatalog",
-    "ClipFrameLibrary",
-    "VisualLanguage",
-    "ArenaPresentation",
-    "RunCard",
-    "FeelPassPresenter",
-    "TelegraphProjection",
-    "CameraHUDProjector",
-    "HeatCaptionProjector",
-    "QuietApproachProjector",
-    "DailyRun",
-    "DailyFlavour",
-    "GhostRun",
+    (r"\bDate\.now\b", "Date.now ambient wall-clock"),
 )
 
 DOMAIN_SUBDIRS = (
@@ -78,6 +61,33 @@ DOMAIN_SUBDIRS = (
     "World",
 )
 
+UPPER_OF_DETERMINISM = (
+    "Acceptance",
+    "Arena",
+    "Camera",
+    "Combat",
+    "Enemies",
+    "Events",
+    "Exposure",
+    "Player",
+    "Presentation",
+    "World",
+)
+
+COMPONENT_CONTRACT_MAP = {
+    "runReceipt": "runReceipt",
+    "upgrades": "upgrades",
+    "cameraPlacement": "cameraPlacement",
+    "visualLanguage": "visualLanguage",
+    "animation": "animation",
+    "clipMetadata": "clipMetadata",
+    "presentationAssets": "presentationAssets",
+    "arenaPresentation": "arenaPresentation",
+    "runShell": "runShell",
+    "proceduralVFX": "proceduralVfx",
+    "ambientMotion": "ambientMotion",
+}
+
 STALE_SCRIPT_TOKENS = (
     "civic-seam-arena-004",
     "presentation-assets-002",
@@ -88,9 +98,14 @@ GLOBAL_SWIFT_LOC_LIMIT = 2000
 SIMULATION_FILE_LOC_LIMIT = 750
 GAMESCENE_LOC_LIMIT = 1350
 
+TOP_LEVEL_TYPE_RE = re.compile(
+    r"^(?:public\s+|internal\s+|package\s+)?(?:final\s+)?(?:struct|enum|class|protocol|actor|typealias)\s+([A-Za-z_][A-Za-z0-9_]*)\b",
+    re.MULTILINE,
+)
+
 
 def strip_swift_comments_and_strings(source: str) -> str:
-    """Strip Swift line/block comments and single/multiline string literals."""
+    """Strip Swift line/nested-block comments and normal/multiline/raw string literals."""
     out: list[str] = []
     i = 0
     n = len(source)
@@ -102,11 +117,43 @@ def strip_swift_comments_and_strings(source: str) -> str:
             out.append("\n")
             i = nl + 1
         elif source.startswith("/*", i):
-            end = source.find("*/", i + 2)
-            if end == -1:
-                break
-            out.append("\n" * source.count("\n", i, end + 2))
-            i = end + 2
+            depth = 1
+            j = i + 2
+            while j < n and depth > 0:
+                if source.startswith("/*", j):
+                    depth += 1
+                    j += 2
+                elif source.startswith("*/", j):
+                    depth -= 1
+                    j += 2
+                else:
+                    if source[j] == "\n":
+                        out.append("\n")
+                    j += 1
+            i = j
+        elif source[i] == "#":
+            hashes = 0
+            j = i
+            while j < n and source[j] == "#":
+                hashes += 1
+                j += 1
+            if j < n and source.startswith('"""', j):
+                closing = '"""' + ("#" * hashes)
+                end = source.find(closing, j + 3)
+                if end == -1:
+                    break
+                out.append('""' + ("\n" * source.count("\n", j, end + len(closing))))
+                i = end + len(closing)
+            elif j < n and source[j] == '"':
+                closing = '"' + ("#" * hashes)
+                end = source.find(closing, j + 1)
+                if end == -1:
+                    break
+                out.append('""' + ("\n" * source.count("\n", j, end + len(closing))))
+                i = end + len(closing)
+            else:
+                out.append(source[i])
+                i += 1
         elif source.startswith('"""', i):
             end = source.find('"""', i + 3)
             if end == -1:
@@ -131,6 +178,17 @@ def strip_swift_comments_and_strings(source: str) -> str:
     return "".join(out)
 
 
+def discover_top_level_types(directory: pathlib.Path) -> set[str]:
+    names: set[str] = set()
+    if not directory.exists():
+        return names
+    for path in sorted(directory.rglob("*.swift")):
+        cleaned = strip_swift_comments_and_strings(path.read_text(encoding="utf-8"))
+        for match in TOP_LEVEL_TYPE_RE.finditer(cleaned):
+            names.add(match.group(1))
+    return names
+
+
 def check_core_purity(root: pathlib.Path) -> list[str]:
     violations: list[str] = []
     core_dir = root / "Sources" / "SurveillanceCore"
@@ -138,7 +196,11 @@ def check_core_purity(root: pathlib.Path) -> list[str]:
         rel = path.relative_to(root)
         cleaned = strip_swift_comments_and_strings(path.read_text(encoding="utf-8"))
         for fw in FORBIDDEN_CORE_IMPORTS:
-            if re.search(rf"^\s*import\s+{re.escape(fw)}\b", cleaned, re.MULTILINE):
+            if re.search(
+                rf"^\s*(?:@\w+(?:\([^)]*\))?\s+)*import\s+(?:(?:struct|enum|class|protocol|func|var|let|typealias)\s+)?{re.escape(fw)}\b",
+                cleaned,
+                re.MULTILINE,
+            ):
                 violations.append(f"{rel}: forbidden import {fw} in SurveillanceCore")
         for pattern, label in FORBIDDEN_CORE_PATTERNS:
             if re.search(pattern, cleaned):
@@ -149,17 +211,36 @@ def check_core_purity(root: pathlib.Path) -> list[str]:
 def check_layer_dag_and_targets(root: pathlib.Path) -> list[str]:
     violations: list[str] = []
     core_dir = root / "Sources" / "SurveillanceCore"
-    type_regex = re.compile(r"\b(" + "|".join(re.escape(t) for t in PRESENTATION_TYPES) + r")\b")
-    for sub in DOMAIN_SUBDIRS:
-        subdir = core_dir / sub
-        if not subdir.exists():
-            continue
-        for path in sorted(subdir.rglob("*.swift")):
+
+    # Dynamically discover every top-level type in Presentation/ so new types are covered automatically.
+    presentation_types = sorted(discover_top_level_types(core_dir / "Presentation"))
+    if presentation_types:
+        pres_re = re.compile(r"\b(" + "|".join(re.escape(t) for t in presentation_types) + r")\b")
+        for sub in DOMAIN_SUBDIRS:
+            subdir = core_dir / sub
+            if not subdir.exists():
+                continue
+            for path in sorted(subdir.rglob("*.swift")):
+                rel = path.relative_to(root)
+                cleaned = strip_swift_comments_and_strings(path.read_text(encoding="utf-8"))
+                for match in pres_re.finditer(cleaned):
+                    violations.append(
+                        f"{rel}: domain layer '{sub}' references Presentation type '{match.group(1)}'"
+                    )
+
+    # Determinism/ is a foundational leaf layer and must never depend upward on gameplay/camera/world layers.
+    det_dir = core_dir / "Determinism"
+    upper_types: set[str] = set()
+    for sub in UPPER_OF_DETERMINISM:
+        upper_types |= discover_top_level_types(core_dir / sub)
+    if det_dir.exists() and upper_types:
+        upper_re = re.compile(r"\b(" + "|".join(re.escape(t) for t in sorted(upper_types)) + r")\b")
+        for path in sorted(det_dir.rglob("*.swift")):
             rel = path.relative_to(root)
             cleaned = strip_swift_comments_and_strings(path.read_text(encoding="utf-8"))
-            for match in type_regex.finditer(cleaned):
+            for match in upper_re.finditer(cleaned):
                 violations.append(
-                    f"{rel}: domain layer '{sub}' references Presentation type '{match.group(1)}'"
+                    f"{rel}: leaf layer 'Determinism' references upper-layer type '{match.group(1)}'"
                 )
 
     autopilot_dir = root / "Sources" / "SurveillanceAutopilot"
@@ -176,7 +257,7 @@ def check_layer_dag_and_targets(root: pathlib.Path) -> list[str]:
     else:
         cleaned = strip_swift_comments_and_strings(session_file.read_text(encoding="utf-8"))
         for fw in ("SpriteKit", "UIKit", "SwiftUI"):
-            if re.search(rf"^\s*import\s+{fw}\b", cleaned, re.MULTILINE):
+            if re.search(rf"^\s*(?:@\w+\s+)*import\s+{fw}\b", cleaned, re.MULTILINE):
                 violations.append(f"App/GameSession.swift: forbidden UI framework import {fw}")
 
     project_yml = root / "project.yml"
@@ -234,6 +315,16 @@ def check_version_and_pin_parity(root: pathlib.Path) -> list[str]:
     for key, actual in versions_map.items():
         if pin_fields.get(key) != actual:
             violations.append(f"versions.json mismatch for {key}: {actual!r} != SPEC_PIN {pin_fields.get(key)!r}")
+
+    components = versions.get("componentContracts", {})
+    if components:
+        for swift_name, json_key in COMPONENT_CONTRACT_MAP.items():
+            swift_val = cv_const(swift_name)
+            json_val = components.get(json_key)
+            if swift_val is not None and json_val is not None and swift_val != json_val:
+                violations.append(
+                    f"ContractVersions.{swift_name} ({swift_val!r}) != versions.json componentContracts.{json_key} ({json_val!r})"
+                )
 
     catalog = json.loads(
         (root / "Sources" / "SurveillanceCore" / "Resources" / "contracts" / "asset-catalog-001.json").read_text(
@@ -301,9 +392,15 @@ def check_release_hygiene_and_safety(root: pathlib.Path) -> list[str]:
         for path in sorted(app_dir.rglob("*.swift")):
             rel = path.relative_to(root)
             cleaned = strip_swift_comments_and_strings(path.read_text(encoding="utf-8"))
+            has_add = False
             for line_no, line in enumerate(cleaned.splitlines(), start=1):
-                if "addObserver(" in line and "=" not in line:
-                    violations.append(f"{rel}:{line_no}: NotificationCenter observer token must be stored")
+                if "addObserver(" in line:
+                    has_add = True
+                    lhs = line.split("addObserver(", 1)[0]
+                    if "=" not in lhs or re.search(r"\b_\s*=", lhs):
+                        violations.append(f"{rel}:{line_no}: NotificationCenter observer token must be stored")
+            if has_add and "removeObserver(" not in cleaned:
+                violations.append(f"{rel}: registers NotificationCenter observer without removeObserver cleanup")
     return violations
 
 
@@ -350,14 +447,20 @@ class NegativeGovernanceDetectionTests(unittest.TestCase):
     """Proves every guard actually fails when its invariant is violated."""
 
     def _minimal_valid_tree(self, tmp: pathlib.Path) -> None:
+        (tmp / "Sources" / "SurveillanceCore" / "Determinism").mkdir(parents=True)
+        (tmp / "Sources" / "SurveillanceCore" / "Presentation").mkdir(parents=True)
         (tmp / "Sources" / "SurveillanceCore" / "World").mkdir(parents=True)
         (tmp / "Sources" / "SurveillanceCore" / "Resources" / "contracts").mkdir(parents=True)
         (tmp / "Sources" / "SurveillanceAutopilot").mkdir(parents=True)
         (tmp / "App").mkdir(parents=True)
         (tmp / "scripts").mkdir(parents=True)
 
+        (tmp / "Sources" / "SurveillanceCore" / "Presentation" / "HUDLayout.swift").write_text(
+            "public enum HUDLayout { public static let ref = 844 }\n",
+            encoding="utf-8",
+        )
         (tmp / "Sources" / "SurveillanceCore" / "World" / "Simulation.swift").write_text(
-            'public struct Simulation { let note = "ProcessInfo in string is ignored" }\n',
+            'public struct Simulation { let note = #"ProcessInfo in raw string is ignored"# }\n',
             encoding="utf-8",
         )
         (tmp / "Sources" / "SurveillanceAutopilot" / "ProbePilot.swift").write_text(
@@ -390,6 +493,7 @@ class NegativeGovernanceDetectionTests(unittest.TestCase):
             '  public static let content = "civic-seam-content-010"\n'
             '  public static let arena = "civic-seam-arena-005"\n'
             '  public static let replaySchema = "runtime-kernel-001"\n'
+            '  public static let runReceipt = "run-receipt-002"\n'
             '}\n',
             encoding="utf-8",
         )
@@ -400,6 +504,7 @@ class NegativeGovernanceDetectionTests(unittest.TestCase):
                     "rulesetVersion": "ss-rules-015",
                     "contentVersion": "civic-seam-content-010",
                     "arenaVersion": "civic-seam-arena-005",
+                    "componentContracts": {"runReceipt": "run-receipt-002"},
                 }
             ),
             encoding="utf-8",
@@ -422,17 +527,21 @@ class NegativeGovernanceDetectionTests(unittest.TestCase):
             self.assertEqual(check_release_hygiene_and_safety(tmp), [])
             self.assertEqual(check_module_size_ceilings(tmp), [])
 
-            # 1. Core purity violation
+            # 1. Core purity violation (@preconcurrency import OSLog + Date.now)
             (tmp / "Sources" / "SurveillanceCore" / "World" / "BadCore.swift").write_text(
-                "import SpriteKit\nlet u = UUID()\n",
+                "@preconcurrency import OSLog\nlet d = Date.now\n",
                 encoding="utf-8",
             )
             core_errs = check_core_purity(tmp)
             self.assertEqual(len(core_errs), 2)
 
-            # 2. Upward domain -> presentation reference & GameSession UI import
+            # 2. Dynamic upward domain -> presentation, Determinism -> World, & GameSession UI import
             (tmp / "Sources" / "SurveillanceCore" / "World" / "BadLayer.swift").write_text(
-                "let total = HUDLayout.cameraObjectiveTotal\n",
+                "let w = HUDLayout.ref\n",
+                encoding="utf-8",
+            )
+            (tmp / "Sources" / "SurveillanceCore" / "Determinism" / "BadDet.swift").write_text(
+                "let s: Simulation?\n",
                 encoding="utf-8",
             )
             (tmp / "App" / "GameSession.swift").write_text(
@@ -440,22 +549,22 @@ class NegativeGovernanceDetectionTests(unittest.TestCase):
                 encoding="utf-8",
             )
             dag_errs = check_layer_dag_and_targets(tmp)
-            self.assertEqual(len(dag_errs), 2)
+            self.assertEqual(len(dag_errs), 3)
 
-            # 3. Version drift & stale script token
+            # 3. Version drift (component contract mismatch + stale script token)
             (tmp / "README.md").write_text("`ss-rules-014`\n", encoding="utf-8")
             (tmp / "scripts" / "bad_tool.py").write_text('X = "civic-seam-arena-004"\n', encoding="utf-8")
             pin_errs = check_version_and_pin_parity(tmp)
             self.assertGreaterEqual(len(pin_errs), 2)
 
-            # 4. Release hygiene (`BenchmarkReviewArt`, `try!`, leaked observer)
+            # 4. Release hygiene (`BenchmarkReviewArt`, `try!`, discarded `let _ = addObserver` + missing removeObserver)
             (tmp / "App" / "BenchmarkReviewArt.swift").write_text("struct Unguarded {}\n", encoding="utf-8")
             (tmp / "App" / "BadApp.swift").write_text(
-                "let x = try! foo()\nNotificationCenter.default.addObserver(forName: n, object: nil, queue: nil) { _ in }\n",
+                "let x = try! foo()\nlet _ = NotificationCenter.default.addObserver(forName: n, object: nil, queue: nil) { _ in }\n",
                 encoding="utf-8",
             )
             rel_errs = check_release_hygiene_and_safety(tmp)
-            self.assertEqual(len(rel_errs), 3)
+            self.assertEqual(len(rel_errs), 4)
 
             # 5. File size ceiling violation
             (tmp / "App" / "Giant.swift").write_text("let a = 1\n" * 2005, encoding="utf-8")

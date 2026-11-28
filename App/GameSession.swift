@@ -23,6 +23,7 @@ final class GameSession {
     /// D-094 on-screen caption stack, fed from each tick's captioned cues.
     private(set) var captionBoard = CaptionBoard()
     var audioSettings: PresentationAudioSettings = .enabled
+    var receiptMetadata: PresentationReceiptMetadata = .default
     private(set) var cameraHUDProjection = CameraHUDProjection(
         notchesVisible: false,
         notchFilled: [false, false, false],
@@ -225,7 +226,10 @@ final class GameSession {
 
     private func persistTerminalReceiptIfNeeded() {
         guard !terminalReceiptStored, simulation.state.outcome.isTerminal else { return }
-        if (try? ReceiptStore.persistTerminalReceipt(for: simulation.state)) != nil {
+        if (try? ReceiptStore.persistTerminalReceipt(
+            for: simulation.state,
+            presentation: receiptMetadata
+        )) != nil {
             terminalReceiptStored = true
         }
     }

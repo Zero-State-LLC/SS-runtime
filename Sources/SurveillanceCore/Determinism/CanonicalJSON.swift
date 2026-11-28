@@ -21,39 +21,42 @@ public enum CanonicalJSON: Equatable, Sendable {
     }
 
     public static func parse(_ value: Any) -> CanonicalJSON? {
-        switch value {
-        case is NSNull:
+        if value is NSNull {
             return .null
-        case let value as Bool:
-            return .bool(value)
-        case let value as String:
-            return .string(value)
-        case let value as [Any]:
+        }
+        if let boolValue = JSONScalar.bool(value) {
+            return .bool(boolValue)
+        }
+        if let str = value as? String {
+            return .string(str)
+        }
+        if let rawItems = value as? [Any] {
             var items: [CanonicalJSON] = []
-            items.reserveCapacity(value.count)
-            for item in value {
+            items.reserveCapacity(rawItems.count)
+            for item in rawItems {
                 guard let parsed = parse(item) else { return nil }
                 items.append(parsed)
             }
             return .array(items)
-        case let value as [String: Any]:
+        }
+        if let rawFields = value as? [String: Any] {
             var fields: [String: CanonicalJSON] = [:]
-            for (key, item) in value {
+            for (key, item) in rawFields {
                 guard let parsed = parse(item) else { return nil }
                 fields[key] = parsed
             }
             return .object(fields)
-        case let value as Int:
-            return .integer(Int64(value))
-        case let value as Int64:
-            return .integer(value)
-        case let value as UInt64:
-            return .unsigned(value)
-        case let value as NSNumber:
-            return .integer(value.int64Value)
-        default:
-            return nil
         }
+        if let u = JSONScalar.uint64(value), u > UInt64(Int64.max) {
+            return .unsigned(u)
+        }
+        if let i = JSONScalar.int64(value) {
+            return .integer(i)
+        }
+        if let u = JSONScalar.uint64(value) {
+            return .unsigned(u)
+        }
+        return nil
     }
 
     private func write(to output: inout String) {

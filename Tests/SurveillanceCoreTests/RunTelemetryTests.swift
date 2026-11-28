@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import SurveillanceCore
 
@@ -69,5 +70,17 @@ struct RunTelemetryTests {
             let terminalSample = RunTelemetrySnapshot(state)
             #expect(terminalSample.outcomeSummary.terminal)
         }
+    }
+
+    @Test func canonicalJSONPreservesZeroAndOneAsIntegersAndRejectsFractions() throws {
+        let json = """
+        {"big":15338002204363351319,"f":false,"neg":-7,"one":1,"t":true,"zero":0}
+        """
+        let raw = try JSONSerialization.jsonObject(with: Data(json.utf8))
+        let parsed = try #require(CanonicalJSON.parse(raw))
+        #expect(parsed.serialize() == json.trimmingCharacters(in: .whitespacesAndNewlines))
+
+        let fracRaw = try JSONSerialization.jsonObject(with: Data("{\"bad\":1.5}".utf8))
+        #expect(CanonicalJSON.parse(fracRaw) == nil)
     }
 }

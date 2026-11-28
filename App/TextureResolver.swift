@@ -1,4 +1,5 @@
 import SpriteKit
+import SurveillanceCore
 import UIKit
 
 /// Canonical SpriteKit texture loader for `visual-language-002` delivered files.

@@ -122,6 +122,7 @@ final class VFXRenderer {
     }
 
     var liveEffectCount: Int { pool?.live.count ?? 0 }
+    var hasActiveEffectsOrShake: Bool { liveEffectCount > 0 || shake.remainingFrames > 0 }
     var frozenFrames: Int { hitStop.frozenFrames }
     var freezes: Int { hitStop.freezes }
 
