@@ -4,8 +4,8 @@ Status: PINNED
 
 | Identity | Value |
 |---|---|
-| Specification repository | `scrimshawlife-ctrl/SS-specs` |
-| Specification commit | `194ded987740a330bce50bd23cd0dcdcadebc853` |
+| Specification repository | `Zero-State-LLC/SS-specs` |
+| Specification commit | `dc4c7ccc02294dd8c916ee59a0cf44dd1ad64311` |
 | Ruleset | `ss-rules-014` |
 | Content | `civic-seam-content-009` |
 | Arena | `civic-seam-arena-004` |
