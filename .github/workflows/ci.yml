@@ -88,7 +88,9 @@ jobs:
             CODE_SIGNING_ALLOWED=NO ENABLE_TESTABILITY=NO \
             SS_RENDERER_TEST_CONDITIONS="" build \
             > /tmp/xcodebuild-shipping.log 2>&1 || { tail -n 120 /tmp/xcodebuild-shipping.log; exit 1; }
-          rt_dir="/tmp/DerivedData-Shipping/Build/Products/Release-iphonesimulator/SSRuntime.app/SurveillanceCore_SurveillanceCore.bundle/RuntimeAssets"
+          app_dir="/tmp/DerivedData-Shipping/Build/Products/Release-iphonesimulator/SSRuntime.app"
+          rt_dir="$(find "$app_dir" -type d -name RuntimeAssets | head -n 1)"
+          test -n "$rt_dir" && test -d "$rt_dir" || { echo "Missing RuntimeAssets bundle directory in $app_dir"; ls -la "$app_dir"; exit 1; }
           png_count="$(find "$rt_dir" -name '*.png' | wc -l | tr -d ' ')"
           m4a_count="$(find "$rt_dir" -name '*.m4a' | wc -l | tr -d ' ')"
           test "$png_count" -eq 0 || { echo "Expected 0 duplicate PNGs in shipping RuntimeAssets, got $png_count"; exit 1; }
