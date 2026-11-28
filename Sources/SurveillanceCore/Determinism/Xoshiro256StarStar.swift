@@ -23,8 +23,14 @@ public struct Xoshiro256StarStar: Equatable, Sendable {
     }
 
     /// Placement stream: `CAMERA01` ASCII constant, isolated from combat RNG.
+    public static let cameraPlacementStreamConstant: UInt64 = 0x4341_4D45_5241_3031
+
+    public static func cameraPlacementSeed(runSeed: UInt64) -> UInt64 {
+        SplitMix64.mix(runSeed ^ cameraPlacementStreamConstant)
+    }
+
     public static func cameraPlacement(runSeed: UInt64) -> Xoshiro256StarStar {
-        Xoshiro256StarStar(seed: CameraPlacement.placementSeed(runSeed: runSeed))
+        Xoshiro256StarStar(seed: cameraPlacementSeed(runSeed: runSeed))
     }
 
     /// Cosmetic stream: `COSMET01` ASCII constant, excluded from digest and receipt authority.

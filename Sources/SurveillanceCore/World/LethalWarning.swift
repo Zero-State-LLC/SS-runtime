@@ -4,7 +4,7 @@ import Foundation
 /// damage-taken scale on copies. It writes nothing back, emits no event,
 /// and is not part of the gameplay digest.
 public enum LethalWarning {
-    public static let card = "LETHAL THREAT"
+    public static let card = TutorialCopy.lethalThreat
     public static let contactHorizonTicks = 60
 
     public static func isOn(_ state: WorldState) -> Bool {

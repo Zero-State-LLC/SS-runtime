@@ -5,7 +5,8 @@ let package = Package(
     name: "SSRuntime",
     platforms: [.iOS(.v18), .macOS(.v14)],
     products: [
-        .library(name: "SurveillanceCore", targets: ["SurveillanceCore"])
+        .library(name: "SurveillanceCore", targets: ["SurveillanceCore"]),
+        .library(name: "SurveillanceAutopilot", targets: ["SurveillanceAutopilot"])
     ],
     targets: [
         .target(
@@ -17,9 +18,13 @@ let package = Package(
                 .copy("Resources/SPEC_PIN.txt")
             ]
         ),
+        .target(
+            name: "SurveillanceAutopilot",
+            dependencies: ["SurveillanceCore"]
+        ),
         .testTarget(
             name: "SurveillanceCoreTests",
-            dependencies: ["SurveillanceCore"]
+            dependencies: ["SurveillanceCore", "SurveillanceAutopilot"]
         )
     ]
 )

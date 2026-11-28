@@ -1,3 +1,4 @@
+#if DEBUG || SS_RENDERER_TEST_SUPPORT
 import SpriteKit
 
 /// Review-only texture injection. The test target owns all candidate files.
@@ -230,3 +231,4 @@ enum BenchmarkProjectionFinishing {
         return obscuring.sorted()
     }
 }
+#endif

@@ -101,6 +101,7 @@ public struct ExposureState: Equatable, Sendable {
         public var stateAfter: DetectionState
         public var lockdownEnteredThisTick: Bool
         public var reason: ExposureReason
+        public var jammerReducedExposure: Bool = false
     }
 
     /// D-102 phases 13–14: all eligible deltas, then one final state/Lockdown.
@@ -111,10 +112,13 @@ public struct ExposureState: Equatable, Sendable {
         forceLockdown: Bool = false,
         destroyedCameras: Int = 0,
         fogPulseAmounts: [Int] = [],
-        observationPulseAmounts: [Int] = []
+        observationPulseAmounts: [Int] = [],
+        unmodifiedObservationPulseAmounts: [Int]? = nil
     ) -> Resolution {
         let before = exposure
         let stateBefore = detectionState
+        let priorLockdown = lockdownEntered
+        let priorNoContact = noContactTicks
         var reason: ExposureReason = .cameraContact
         var contact = 0
         var tamper = 0
@@ -126,8 +130,7 @@ public struct ExposureState: Equatable, Sendable {
             } else {
                 exposure = 1000
             }
-            noContactTicks = survivingContactCount > 0 ? 0 : noContactTicks + (survivingContactCount == 0 ? 1 : 0)
-            if survivingContactCount > 0 { noContactTicks = 0 }
+            noContactTicks = survivingContactCount > 0 ? 0 : noContactTicks + 1
         } else if survivingContactCount > 0 {
             noContactTicks = 0
             contact = Self.contactDelta(cameraCount: survivingContactCount, signalJammer: signalJammer)
@@ -162,14 +165,22 @@ public struct ExposureState: Equatable, Sendable {
         }
         // Observation amounts already carry the boss phase and Signal Jammer
         // modifiers. Fog's existing modifier applies here exactly once.
-        let namedPulses = fogPulseAmounts.map {
-            (signalJammer ? Int(IntMath.divHalfAway(Int64($0) * Int64(Self.jammerPulseRatio.numerator), Int64(Self.jammerPulseRatio.denominator))) : $0, ExposureReason.fogPulse)
-        } + observationPulseAmounts.map { ($0, ExposureReason.observationPulse) }
-        for (amount, pulseReason) in namedPulses where exposure < 1000 {
+        for rawFog in fogPulseAmounts where exposure < 1000 {
+            let amount = signalJammer
+                ? Int(IntMath.divHalfAway(Int64(rawFog) * Int64(Self.jammerPulseRatio.numerator), Int64(Self.jammerPulseRatio.denominator)))
+                : rawFog
             let pulseBefore = exposure
             exposure = min(1000, max(0, exposure + amount))
             if exposure != pulseBefore {
-                reason = pulseReason
+                reason = .fogPulse
+                changes.append(Change(before: pulseBefore, after: exposure, reason: reason))
+            }
+        }
+        for amount in observationPulseAmounts where exposure < 1000 {
+            let pulseBefore = exposure
+            exposure = min(1000, max(0, exposure + amount))
+            if exposure != pulseBefore {
+                reason = .observationPulse
                 changes.append(Change(before: pulseBefore, after: exposure, reason: reason))
             }
         }
@@ -187,6 +198,31 @@ public struct ExposureState: Equatable, Sendable {
         detectionState = lockdownEntered ? .lockdown : DetectionState.projected(exposure)
         if lockdownEntered { exposure = 1000 }
 
+        var jammerSaved = false
+        if signalJammer {
+            var unjammed = before
+            if priorLockdown || forceLockdown {
+                unjammed = 1000
+            } else if survivingContactCount > 0 {
+                unjammed += Self.contactDelta(cameraCount: survivingContactCount, signalJammer: false)
+            } else {
+                let floor = Self.tamperFloorPerCamera * destroyedCameras
+                if priorNoContact + 1 > 60, unjammed > floor {
+                    unjammed = max(floor, unjammed - 2)
+                }
+            }
+            for amount in tamperAmounts { unjammed += amount }
+            if forceLockdown { unjammed = 1000 }
+            unjammed = min(1000, max(0, unjammed))
+            for amount in fogPulseAmounts where unjammed < 1000 {
+                unjammed = min(1000, max(0, unjammed + amount))
+            }
+            for amount in (unmodifiedObservationPulseAmounts ?? observationPulseAmounts) where unjammed < 1000 {
+                unjammed = min(1000, max(0, unjammed + amount))
+            }
+            jammerSaved = exposure < unjammed
+        }
+
         return Resolution(
             changes: changes,
             contactDelta: contact,
@@ -196,7 +232,8 @@ public struct ExposureState: Equatable, Sendable {
             stateBefore: stateBefore,
             stateAfter: detectionState,
             lockdownEnteredThisTick: lockdownThisTick,
-            reason: reason
+            reason: reason,
+            jammerReducedExposure: jammerSaved
         )
     }
 }

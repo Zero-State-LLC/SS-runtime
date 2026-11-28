@@ -1,5 +1,6 @@
 #if DEBUG
 import CoreGraphics
+import SurveillanceAutopilot
 import SurveillanceCore
 
 /// DEBUG-only scripted pilot that plays a whole run.
