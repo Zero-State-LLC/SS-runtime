@@ -34,8 +34,8 @@ final class AudioEngine {
         }
     }
 
-    private let engine = AVAudioEngine()
-    private let voices: [PitchedVoice]
+    private var engine: AVAudioEngine?
+    private var voices: [PitchedVoice] = []
     private var pcmBuffers: [String: AVAudioPCMBuffer] = [:]
     private let effectPool = EffectVoicePool()
 
@@ -65,20 +65,23 @@ final class AudioEngine {
     private(set) var interrupted = false
     private var suspended = false
     private var cueTasks: [UUID: Task<Void, Never>] = [:]
+    private static var sessionConfigured = false
     private var dropTask: Task<Void, Never>?
-    private var interruptionObserver: NSObjectProtocol?
+    nonisolated(unsafe) private var interruptionObserver: NSObjectProtocol?
 
     init() {
         let catalog = try? AssetCatalog.bundled()
         deliveredPaths = catalog?.deliveredAudioPaths ?? [:]
         deliveredGainDb = catalog?.deliveredAudioGainDb ?? [:]
-        voices = (0..<Self.voiceCapacity).map { _ in PitchedVoice() }
-        for voice in voices {
-            voice.attach(to: engine, format: Self.canonicalFormat)
-        }
         configureSession()
         prepareHaptics()
         observeInterruptions()
+    }
+
+    deinit {
+        if let observer = interruptionObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
     }
 
     /// Pre-decodes delivered short SFX into RAM once before play begins so the
@@ -92,14 +95,30 @@ final class AudioEngine {
     }
 
     private func configureSession() {
+        guard !Self.sessionConfigured else { return }
+        Self.sessionConfigured = true
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
         try? session.setActive(true)
     }
 
+    @discardableResult
+    private func ensureVoiceGraphAttached() -> AVAudioEngine {
+        if let engine { return engine }
+        let created = AVAudioEngine()
+        let pool = (0..<Self.voiceCapacity).map { _ in PitchedVoice() }
+        for voice in pool {
+            voice.attach(to: created, format: Self.canonicalFormat)
+        }
+        voices = pool
+        engine = created
+        return created
+    }
+
     private func startEngineIfNeeded() {
-        guard !engine.isRunning else { return }
-        try? engine.start()
+        let eng = ensureVoiceGraphAttached()
+        guard !eng.isRunning else { return }
+        try? eng.start()
     }
 
     private func prepareHaptics() {
@@ -164,7 +183,8 @@ final class AudioEngine {
     private func suspendPlayback() {
         cancelDeferredWork()
         effectPool.stopAll()
-        if engine.isRunning { engine.pause() }
+        for voice in voices { voice.stop() }
+        if let engine, engine.isRunning { engine.pause() }
         for player in musicPlayers.values { player.stop() }
         ambience?.stop()
         ambience = nil
@@ -243,6 +263,7 @@ final class AudioEngine {
     func reset() {
         cancelDeferredWork()
         effectPool.stopAll()
+        for voice in voices { voice.stop() }
         for player in musicPlayers.values { player.stop() }
         musicPlayers = [:]
         ambience?.stop()
