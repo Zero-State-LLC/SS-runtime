@@ -279,6 +279,7 @@ final class GameScene: SKScene {
         }
         ghostLoadTask?.cancel()
         ghostLoadTask = nil
+        soundEngine.tearDown()
         super.willMove(from: view)
     }
 
