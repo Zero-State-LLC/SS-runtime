@@ -32,7 +32,7 @@ struct PeakDensityProfilerTests {
         // Wave + heat + Transit Patrol exercises > 7 concurrent enemies, Vendor mines, and boss/hostile bolts.
         #expect(ceilings.peakEnemiesLive > 7)
         #expect(ceilings.peakMinesLive >= 1)
-        #expect(ceilings.maxConcurrentVFXEmitters == 8)
+        #expect(ceilings.maxConcurrentVFXEmitters == (try ProceduralVFXCatalog.bundled().maxConcurrentEmitters))
         #expect(ceilings.peakVFXTransientPoolCapacity > 0)
     }
 }

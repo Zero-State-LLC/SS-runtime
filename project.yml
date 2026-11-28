@@ -50,10 +50,12 @@ targets:
         basedOnDependencyAnalysis: false
         script: |
           if [ "${CONFIGURATION}" = "Release" ] && [ "${ENABLE_TESTABILITY:-NO}" != "YES" ]; then
-            bundle_assets="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/SurveillanceCore_SurveillanceCore.bundle/RuntimeAssets"
-            if [ -d "${bundle_assets}" ]; then
-              find "${bundle_assets}" -type f -name '*.png' -delete
-            fi
+            app_res="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}"
+            for bundle_assets in "${app_res}"/*.bundle/RuntimeAssets; do
+              if [ -d "${bundle_assets}" ]; then
+                find "${bundle_assets}" -type f -name '*.png' -delete
+              fi
+            done
           fi
 
   SSRuntimeTests:

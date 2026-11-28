@@ -30,7 +30,7 @@ public struct D021Ceilings: Equatable, Sendable {
         peakCivicPoolLive: Int,
         peakAllocatorNext: UInt64,
         peakTotalLive: Int,
-        maxConcurrentVFXEmitters: Int = 8,
+        maxConcurrentVFXEmitters: Int = 16,
         peakVFXTransientPoolCapacity: Int = 0,
         residentMemoryBytes: UInt64? = nil,
         atlasMemoryBytes: UInt64? = nil
@@ -52,7 +52,7 @@ public struct D021Ceilings: Equatable, Sendable {
 
     public static func fromSimulation(_ report: PeakDensityReport) -> D021Ceilings {
         let vfxCatalog = try? ProceduralVFXCatalog.bundled()
-        let emitterCap = vfxCatalog?.maxConcurrentEmitters ?? 8
+        let emitterCap = vfxCatalog?.maxConcurrentEmitters ?? 16
         let transientCap = vfxCatalog?.recipes.reduce(0) { $0 + $1.poolSize } ?? 0
         return D021Ceilings(
             status: .simulationMeasured,
