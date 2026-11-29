@@ -161,16 +161,21 @@ final class PropOcclusionMotionTests: XCTestCase {
                     phase = "done"
                 default: break
                 }
-                let player = try XCTUnwrap(scene.childNode(withName: "//sprite-player") as? SKSpriteNode)
+                // Keep scene access directly in the synchronous post-action callback.
+                // Xcode 16.4 diagnoses nested inferred-isolation closures here.
+                guard let player = scene.childNode(withName: "//sprite-player") as? SKSpriteNode else {
+                    throw EvidenceError.invalid("Missing Player sprite")
+                }
                 let playerBounds = bounds(player, in: scene)
                 let playerDepth = depth(player)
                 let names = originals.keys.sorted()
-                let selected = names.filter {
-                    guard let sprite = originals[$0]?.0 else { return false }
+                var selected: [String] = []
+                for name in names {
+                    guard let sprite = originals[name]?.0 else { continue }
                     let canvas = bounds(sprite, in: scene)
                     let overlaps = canvas.minX < playerBounds.maxX && playerBounds.minX < canvas.maxX
                         && canvas.minY < playerBounds.maxY && playerBounds.minY < canvas.maxY
-                    return depth(sprite) > playerDepth && overlaps
+                    if depth(sprite) > playerDepth && overlaps { selected.append(name) }
                 }
                 let shouldCapture = records.isEmpty || phase != previousPhase || selected != previousSelection
                     || snapshot.tick >= lastCaptureTick + 45
@@ -180,7 +185,9 @@ final class PropOcclusionMotionTests: XCTestCase {
                 let restoredAlphas = Dictionary(uniqueKeysWithValues: names.map { ($0, Double(originals[$0]!.0.alpha)) })
                 var capture: [String: Any]?
                 var control: UIImage?
-                let camera = try XCTUnwrap(scene.camera)
+                guard let camera = scene.camera else {
+                    throw EvidenceError.invalid("Missing scene camera")
+                }
                 let crop = CGRect(x: camera.position.x - viewport.width * camera.xScale / 2,
                                   y: camera.position.y - viewport.height * camera.yScale / 2,
                                   width: viewport.width * camera.xScale, height: viewport.height * camera.yScale)
@@ -194,15 +201,19 @@ final class PropOcclusionMotionTests: XCTestCase {
                 for name in names {
                     originals[name]!.0.alpha = selected.contains(name) ? 0.35 : originals[name]!.1
                 }
-                let props: [[String: Any]] = names.map { name in
+                var props: [[String: Any]] = []
+                for name in names {
                     let (sprite, original) = originals[name]!
-                    return ["name": name, "sceneCanvas": rect(bounds(sprite, in: scene)),
-                            "effectiveDepth": Double(depth(sprite)), "originalAlpha": Double(original),
-                            "candidateAlpha": Double(sprite.alpha), "restoredAlpha": restoredAlphas[name]!]
+                    props.append(["name": name, "sceneCanvas": rect(bounds(sprite, in: scene)),
+                                  "effectiveDepth": Double(depth(sprite)), "originalAlpha": Double(original),
+                                  "candidateAlpha": Double(sprite.alpha), "restoredAlpha": restoredAlphas[name]!])
                 }
                 let candidate = try image(view: view, scene: scene, crop: crop)
                 let displayFile = "\(id)-display-\(String(format: "%04d", records.count)).png"
-                try XCTUnwrap(halfScale(candidate).pngData()).write(to: output.appendingPathComponent(displayFile), options: .atomic)
+                guard let displayPNG = halfScale(candidate).pngData() else {
+                    throw EvidenceError.invalid("Could not encode displayed candidate PNG")
+                }
+                try displayPNG.write(to: output.appendingPathComponent(displayFile), options: .atomic)
                 if let control {
                     for name in names { originals[name]!.0.alpha = originals[name]!.1 }
                     let restored = try image(view: view, scene: scene, crop: crop)
