@@ -155,6 +155,11 @@ def validate_replay(path, run):
         if "u" in command and command["u"] is not None:
             integer(command["u"], 0, 255)
         if tick > run["startTick"]:
+            require(not command["d"] and command.get("u") is None and abs(y) <= 1,
+                    "continuation is not straight-axis movement/hold input")
+            if x != 0:
+                expected_axis = round(run["speed"] * 32767)
+                require(abs(abs(x) - expected_axis) <= 1, "actual command magnitude differs from declared speed")
             vectors.append((x, y))
     require(reversed_vectors(vectors), "replay lacks diagnostic movement reversal")
     for phase in ("retreat", "advance", "exit"):
@@ -241,8 +246,8 @@ def validate_run(run, directory, resources, known_paths, metadata_only):
     prop_names = None
     for index, record in enumerate(records):
         fields(record, ("index", "displayTime", "tick", "phase", "playerWorld", "playerSceneCanvas",
-                        "playerEffectiveDepth", "framePath", "selected", "props", "displayFile"),
-               ("capture", "captureDigestBefore", "captureDigestAfter", "clip", "camera"))
+                        "playerEffectiveDepth", "framePath", "selected", "props", "displayFile", "clip"),
+               ("capture", "captureDigestBefore", "captureDigestAfter", "camera"))
         require(integer(record["index"]) == index, "record index discontinuity")
         time = number(record["displayTime"])
         tick = integer(record["tick"], run["startTick"], run["endTick"])
@@ -272,7 +277,7 @@ def validate_run(run, directory, resources, known_paths, metadata_only):
         display = local_file(directory, record["displayFile"])
         if not metadata_only:
             display_sizes.add(image_data(display)[0])
-        if len(positions) > 1 and positions[-1] != positions[-2]:
+        if len(positions) > 1 and positions[-1] != positions[-2] and record["clip"].startswith("player_move"):
             moving_paths.add(frame)
         player = rect(record["playerSceneCanvas"])
         depth = number(record["playerEffectiveDepth"])
