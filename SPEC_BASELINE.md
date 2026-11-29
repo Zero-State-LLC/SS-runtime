@@ -5,7 +5,7 @@ Status: PINNED
 | Identity | Value |
 |---|---|
 | Specification repository | `Zero-State-LLC/SS-specs` |
-| Specification commit | `1254d281967314151ffeaca8752e5925ad487940` |
+| Specification commit | `edeb2226c8ab9840eb4dcfaf3cd29980a0125e56` |
 | Ruleset | `ss-rules-015` |
 | Content | `civic-seam-content-010` |
 | Arena | `civic-seam-arena-005` |
@@ -105,4 +105,4 @@ D-129 Player family adoption (`SS-specs #118` at `bb391385a01c62e9800b7ceaee75c7
 
 D-130 Municipal Camera family adoption (`SS-specs #118` at `83e9be6d7d2bdfc58740b115677b27034f77453d`, owner sign-off 2026-11-29): replaces all 16 Municipal Camera frames (`6` clips × `4` persistent `BP-004` damage tiers) in `RuntimeAssets/` and `App/Assets.xcassets/surveillance_ui.spriteatlas/` with the sculpted Meshy 7 + Blender 4.2.5 LTS SF cast-iron surveillance mast master (`art/camera/camera_master.blend`) and updates `asset-catalog-001.json` hashes. Zero gameplay/ruleset/digest change (`ss-rules-015` unchanged). Physical iPhone `D-020`/`D-021` acceptance remains open.
 
-D-131 Standard Enemy squad adoption (`SS-specs #118` at `1254d281967314151ffeaca8752e5925ad487940`, owner sign-off 2026-11-29): replaces all 520 standard enemy frames (`autonomousInformant`, `cableCarCorrelator`, `fogAnalyticsCloud`, `sutroSignalWitch`, `victorianVendor`) in `RuntimeAssets/` and `App/Assets.xcassets/enemies_standard.spriteatlas/` with sculpted Meshy 7 + Blender 4.2.5 LTS masters (`art/enemies/*/`) and updates `asset-catalog-001.json` hashes. Zero gameplay/ruleset/digest change (`ss-rules-015` unchanged). Physical iPhone `D-020`/`D-021` acceptance remains open.
+D-131 Standard Enemy squad adoption (`SS-specs #118` at `edeb2226c8ab9840eb4dcfaf3cd29980a0125e56`, owner sign-off 2026-11-29): replaces all 520 standard enemy frames (`autonomousInformant`, `cableCarCorrelator`, `fogAnalyticsCloud`, `sutroSignalWitch`, `victorianVendor`) in `RuntimeAssets/` and `App/Assets.xcassets/enemies_standard.spriteatlas/` with sculpted Meshy 7 + Blender 4.2.5 LTS masters (`art/enemies/*/`) and updates `asset-catalog-001.json` hashes. Zero gameplay/ruleset/digest change (`ss-rules-015` unchanged). Physical iPhone `D-020`/`D-021` acceptance remains open.
