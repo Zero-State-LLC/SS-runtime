@@ -193,13 +193,20 @@ struct WholeScenePlateExportTests {
             session: legalSession
         )
 
+        // BP-009 comparison only: preserve the shipping control and the exact legal snapshot.
+        // Canvas overlap is conservative evidence, never collision or production policy.
+        let propComparisons = try [false, true].map {
+            try exportPropOcclusionComparison(session: legalSession, reducedMotion: $0)
+        }
+
         let manifest: [String: Any] = [
             "schemaVersion": "whole-scene-plates-002",
             "specificationCommit": ContractVersions.specificationCommit,
             "rulesetVersion": ContractVersions.ruleset,
             "visualVersion": "visual-civic-seam-002",
             "status": "CAPTURED_AWAITING_OWNER_ACCEPTANCE",
-            "plates": [quietMeta, legalMeta, denseMeta, seRight, seLeft]
+            "plates": [quietMeta, legalMeta, denseMeta, seRight, seLeft],
+            "propOcclusionComparisons": propComparisons
         ]
         let manifestData = try JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys])
         try manifestData.write(to: Self.outDir.appendingPathComponent("manifest.json"), options: .atomic)
@@ -392,6 +399,91 @@ struct WholeScenePlateExportTests {
         }
         #expect(files.count == cases.count)
         #expect(session.simulation.state.digest() == digestBefore)
+    }
+
+    /// BP-009's controlled foreground-prop comparison, not an admitted renderer treatment.
+    /// No root, geometry, camera, texture, layer or authoritative state is changed.
+    private func exportPropOcclusionComparison(session: GameSession, reducedMotion: Bool) throws -> [String: Any] {
+        let viewport = CGSize(width: 704, height: 326)
+        let view = SKView(frame: CGRect(origin: .zero, size: viewport))
+        view.isPaused = true
+        let scene = GameScene(size: viewport, session: session)
+        var settings = PresentationSettings.defaults
+        settings.audio = .init(effectsEnabled: false, hapticsEnabled: false, musicEnabled: false)
+        settings.vfx.reducedMotion = reducedMotion
+        scene.apply(settings: settings)
+        view.presentScene(scene)
+        defer { view.presentScene(nil) }
+        scene.skipIntroIfRunning()
+        let digest = session.simulation.state.digest()
+        let player = try #require(scene.childNode(withName: "//sprite-player") as? SKSpriteNode)
+        let camera = try #require(scene.camera)
+        let crop = CGRect(x: camera.position.x - viewport.width * camera.xScale / 2,
+                          y: camera.position.y - viewport.height * camera.yScale / 2,
+                          width: viewport.width * camera.xScale, height: viewport.height * camera.yScale)
+
+        func bounds(_ sprite: SKSpriteNode) -> CGRect {
+            let x0 = -sprite.size.width * sprite.anchorPoint.x
+            let y0 = -sprite.size.height * sprite.anchorPoint.y
+            let points = [CGPoint(x: x0, y: y0), CGPoint(x: x0 + sprite.size.width, y: y0),
+                          CGPoint(x: x0, y: y0 + sprite.size.height),
+                          CGPoint(x: x0 + sprite.size.width, y: y0 + sprite.size.height)]
+                .map { scene.convert($0, from: sprite) }
+            let xs = points.map(\.x), ys = points.map(\.y)
+            return CGRect(x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!)
+        }
+        func depth(_ node: SKNode) -> CGFloat {
+            var result: CGFloat = 0
+            var current: SKNode? = node
+            while let n = current { result += n.zPosition; current = n.parent }
+            return result
+        }
+        func rectRecord(_ rect: CGRect) -> [String: Double] {
+            ["x": Double(rect.minX), "y": Double(rect.minY), "width": Double(rect.width), "height": Double(rect.height)]
+        }
+        let playerBounds = bounds(player)
+        let playerDepth = depth(player)
+        var props: [SKSpriteNode] = []
+        scene.enumerateChildNodes(withName: "//environment-upright-*") { node, _ in
+            if let sprite = node as? SKSpriteNode, sprite.name?.contains("env_prop_") == true {
+                props.append(sprite)
+            }
+        }
+        props.sort { ($0.name ?? "") < ($1.name ?? "") }
+        _ = try #require(props.first, "Expected delivered upright props in the legal comparison scene")
+        let overlapping = props.filter { depth($0) > playerDepth && bounds($0).intersects(playerBounds) }
+        let originalAlphas = overlapping.map(\.alpha)
+        defer { for (sprite, alpha) in zip(overlapping, originalAlphas) { sprite.alpha = alpha } }
+        let records: [[String: Any]] = props.map { sprite in
+            let origin = scene.convert(.zero, from: sprite)
+            return ["name": sprite.name ?? "", "sceneRoot": [Double(origin.x), Double(origin.y)],
+                    "sceneCanvas": rectRecord(bounds(sprite)), "effectiveDepth": Double(depth(sprite)),
+                    "originalAlpha": Double(sprite.alpha),
+                    "foregroundCanvasOverlap": overlapping.contains { $0 === sprite }]
+        }
+        let prefix = reducedMotion ? "06-prop-occlusion-reduced-motion" : "06-prop-occlusion-normal"
+        var files: [String] = []
+        func capture(_ suffix: String) throws -> UIImage {
+            let texture = try #require(view.texture(from: scene, crop: crop))
+            let image = UIImage(cgImage: texture.cgImage())
+            try writePNG(image, filename: "\(prefix)-\(suffix)-native.png", into: &files)
+            try writePNG(scaled(image, size: CGSize(width: 352, height: 163)), filename: "\(prefix)-\(suffix)-half.png", into: &files)
+            try writePNG(grayscale(image), filename: "\(prefix)-\(suffix)-grayscale.png", into: &files)
+            return image
+        }
+        let control = try capture("shipping-control")
+        for sprite in overlapping { sprite.alpha = 0.35 }
+        _ = try capture("candidate-alpha035")
+        for (sprite, alpha) in zip(overlapping, originalAlphas) { sprite.alpha = alpha }
+        let restored = try capture("restored-control")
+        #expect(control.pngData() == restored.pngData(), "Comparison must restore exact shipping pixels")
+        #expect(session.simulation.state.digest() == digest)
+        let origin = scene.convert(.zero, from: player)
+        return ["status": "COMPARISON_ONLY_NOT_ADOPTED", "tick": session.snapshot.tick, "digest": digest,
+                "reducedMotion": reducedMotion, "playerSceneRoot": [Double(origin.x), Double(origin.y)],
+                "playerSceneCanvas": rectRecord(playerBounds), "playerEffectiveDepth": Double(playerDepth),
+                "candidateAlpha": 0.35, "classifier": "foreground depth plus projected canvas overlap, not pixel coverage",
+                "props": records, "files": files]
     }
 
     private func renderAndExportSuite(
