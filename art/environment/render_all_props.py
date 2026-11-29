@@ -6,6 +6,7 @@ import math
 import subprocess
 from pathlib import Path
 import bpy
+from bpy_extras.object_utils import world_to_camera_view
 import mathutils
 
 ENV_DIR = Path(__file__).resolve().parent
@@ -116,8 +117,13 @@ def apply_painterly_d124(obj: bpy.types.Object) -> None:
             links.new(mix.outputs["Result"], base)
 
 
-def fit_ortho_camera(meshes: list[bpy.types.Object], w: int, h: int, azim_deg: float, elev_deg: float, pad: float = 1.18) -> None:
-    """Automatically frame all meshes inside (w, h) with guaranteed non-clipping padding."""
+def fit_ortho_camera(meshes: list[bpy.types.Object], w: int, h: int, azim_deg: float, elev_deg: float, pad: float = 1.18, *, ground_root: tuple[float, float, float] | None = None) -> None:
+    """Frame meshes, optionally registering an authored root without changing scale.
+
+    Root registration uses arena-presentation-001's (0.5, 0.125) anchor.
+    A root that cannot fit at the original scale fails instead of silently
+    shrinking art or clipping it. Unknown Meshy roots remain unregistered.
+    """
     cam_data = bpy.data.cameras.new("PropCam")
     cam_data.type = "ORTHO"
     cam_obj = bpy.data.objects.new("PropCam", cam_data)
@@ -152,13 +158,31 @@ def fit_ortho_camera(meshes: list[bpy.types.Object], w: int, h: int, azim_deg: f
         ortho = max(span_y, span_x / aspect)
     cam_data.ortho_scale = ortho
 
-    # Shift camera along its local X/Y so the object is centered (slightly biased downward to match 0.125 anchor)
+    # First retain the original fitted scale and centered frame. This alone does
+    # not register a ground contact; only an explicit authored root can do that.
     cx = 0.5 * (min_x + max_x)
     cy = 0.5 * (min_y + max_y)
     right = cam_obj.matrix_world.to_3x3() @ mathutils.Vector((1, 0, 0))
     up = cam_obj.matrix_world.to_3x3() @ mathutils.Vector((0, 1, 0))
     cam_obj.location += right * cx + up * cy
     bpy.context.view_layer.update()
+
+    if ground_root is not None:
+        root = mathutils.Vector(ground_root)
+        local_root = cam_obj.matrix_world.inverted() @ root
+        view_height = ortho / max(1.0, aspect)
+        # Target X=0.5 is the center. Target Y=0.125 is 0.375 below it.
+        cam_obj.location += right * local_root.x + up * (local_root.y + 0.375 * view_height)
+        bpy.context.view_layer.update()
+        projected = world_to_camera_view(bpy.context.scene, cam_obj, root)
+        if abs(projected.x - 0.5) > 1e-5 or abs(projected.y - 0.125) > 1e-5:
+            raise ValueError(f"Ground root failed registration: {tuple(projected)}")
+        # Four source pixels reserve the existing postpass's two-pixel ink edge.
+        for obj in meshes:
+            for vertex in obj.data.vertices:
+                p = world_to_camera_view(bpy.context.scene, cam_obj, obj.matrix_world @ vertex.co)
+                if not (4 / w <= p.x <= 1 - 4 / w and 4 / h <= p.y <= 1 - 4 / h):
+                    raise ValueError("Registered ground root clips at unchanged scale; needs explicit source review")
 
 
 def render_meshy_props() -> None:
@@ -210,7 +234,7 @@ def render_blender_upright_props() -> None:
     o = bpy.context.active_object
     o.data.materials.append(m_iron)
     objs.append(o)
-    fit_ortho_camera(objs, 128, 640, 0.0, 28.0, pad=1.22)
+    fit_ortho_camera(objs, 128, 640, 0.0, 28.0, pad=1.22, ground_root=(0.0, 0.0, 0.0))
     raw = OUT_DIR / "_raw_env_prop_trolley_pole.png"
     bpy.context.scene.render.filepath = str(raw)
     bpy.ops.render.render(write_still=True)
@@ -236,6 +260,8 @@ def render_blender_upright_props() -> None:
         bar = bpy.context.active_object
         bar.data.materials.append(m_steel)
         objs.append(bar)
+    # SS-runtime#280: its center-ground root needs a scale-changing source review.
+    # Preserve the existing rack until that decision; do not claim it registered.
     fit_ortho_camera(objs, 384, 192, -35.0, 34.0, pad=1.22)
     raw = OUT_DIR / "_raw_env_prop_bike_rack.png"
     bpy.context.scene.render.filepath = str(raw)
@@ -265,7 +291,7 @@ def render_blender_upright_props() -> None:
     g.scale = (0.30, 0.16, 0.36)
     g.data.materials.append(m_gusset)
     objs.append(g)
-    fit_ortho_camera(objs, 256, 512, -25.0, 28.0, pad=1.22)
+    fit_ortho_camera(objs, 256, 512, -25.0, 28.0, pad=1.22, ground_root=(0.0, 0.0, 0.0))
     raw = OUT_DIR / "_raw_env_prop_seismic_brace.png"
     bpy.context.scene.render.filepath = str(raw)
     bpy.ops.render.render(write_still=True)

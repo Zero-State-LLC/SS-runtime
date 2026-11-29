@@ -4,6 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import shutil
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 import numpy as np
@@ -24,6 +28,31 @@ def sha256_file(path: Path) -> str:
 
 
 class EnvironmentPipelineTests(unittest.TestCase):
+    def test_registered_procedural_roots_and_exports_preserve_scale(self) -> None:
+        blender = os.environ.get('SS_BLENDER') or shutil.which('blender')
+        self.assertIsNotNone(blender, 'Set SS_BLENDER or put Blender 4.2.5 LTS on PATH for source-registration verification')
+        self.assertTrue(Path(blender).is_file(), f'Blender executable does not exist: {blender}')
+        presentation = json.loads((REPO_ROOT / 'Sources/SurveillanceCore/Resources/contracts/arena-presentation-001.json').read_text())
+        anchors = {p['assetId']: p['anchorNormalized'] for p in presentation['propPlacements'] if 'anchorNormalized' in p}
+        catalog = {r['assetId']: r for r in self._target_records()}
+        baseline_scales = {'env_prop_trolley_pole': 4.828309059143066,
+                           'env_prop_seismic_brace': 3.218318462371826}
+        with tempfile.TemporaryDirectory() as directory:
+            run = subprocess.run([blender, '--background', '--factory-startup', '--python-exit-code', '1',
+                                  '--python', str(ENV_DIR / 'check_prop_registration.py'), '--',
+                                  '--check', '--render-to', directory], capture_output=True, text=True, timeout=60)
+            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+            lines = [line.removeprefix('PROP_REGISTRATION=') for line in run.stdout.splitlines()
+                     if line.startswith('PROP_REGISTRATION=')]
+            self.assertEqual(len(lines), 1)
+            measured = {r['assetId']: r for r in json.loads(lines[0])}
+            for aid, scale in baseline_scales.items():
+                with self.subTest(asset=aid):
+                    self.assertAlmostEqual(measured[aid]['rootXY'][0], anchors[aid]['x'], places=5)
+                    self.assertAlmostEqual(measured[aid]['rootXY'][1], anchors[aid]['y'], places=5)
+                    self.assertEqual(measured[aid]['orthoScale'], scale, 'Registration must not change displayed object scale')
+                    self.assertEqual(sha256_file(Path(directory) / catalog[aid]['runtimePath']), catalog[aid]['sha256'])
+
     def _target_records(self) -> list[dict]:
         cat = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
         return [
