@@ -15,8 +15,15 @@ final class PropOcclusionMotionTests: XCTestCase {
     private let viewport = CGSize(width: 704, height: 326)
     private let startDigest = "0da84d57869cf45436ba06cff8656d30c790e94ac67c8daf1e946c7935136bfe"
     private var output: URL {
+#if targetEnvironment(simulator)
+        // Use the same host export root as WholeScenePlateExportTests. XCTest
+        // can run in a cloned simulator whose temporary container is not the
+        // one queried by CI after testing (#281). Required writes fail closed.
+        URL(fileURLWithPath: "/tmp/ss-whole-scene-plates/prop-motion-debug", isDirectory: true)
+#else
         FileManager.default.temporaryDirectory
             .appendingPathComponent("ss-whole-scene-plates/prop-motion-debug", isDirectory: true)
+#endif
     }
 
     private enum EvidenceError: Error {
