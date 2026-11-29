@@ -159,6 +159,62 @@ struct WholeScenePlateExportTests {
         try? manifestData.write(to: Self.hostOutDir.appendingPathComponent("manifest.json"), options: .atomic)
     }
 
+    /// D-129 Gate P (anti-mannequin single-pose gate): renders the Blender 4.2.5 LTS south-idle
+    /// candidate inside the real `704 × 326` `GameScene` / `WorldRenderer` / `HUDRenderer` at native,
+    /// `50%` (`352 × 163`), and grayscale without mutating the shipping Player asset bundle (BP-006).
+    @Test func exportGatePSouthIdleComparisonPlates() throws {
+        try FileManager.default.createDirectory(at: Self.outDir, withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(at: Self.hostOutDir, withIntermediateDirectories: true)
+
+        let bundle = Bundle(for: BenchmarkCaptureTests.self)
+        let candidateURL = try #require(
+            bundle.url(forResource: "gate-p-player-idle-s-01@4x", withExtension: "png", subdirectory: "BenchmarkAssets")
+                ?? bundle.url(forResource: "gate-p-player-idle-s-01@4x", withExtension: "png"),
+            "Missing Gate P candidate PNG in test bundle"
+        )
+        let candidateImage = try #require(UIImage(contentsOfFile: candidateURL.path))
+        let candidateTex = SKTexture(image: candidateImage)
+        candidateTex.filteringMode = .linear
+        candidateTex.usesMipmaps = true
+
+        let session = GameSession(simulation: try Simulation.make(seed: 1))
+        session.audioSettings = .init(effectsEnabled: false, hapticsEnabled: false, musicEnabled: false)
+        for _ in 0..<95 {
+            steer(session, toward: CGPoint(x: 470, y: 360))
+            session.step()
+            if session.snapshot.player.x >= 440 { break }
+        }
+
+        let viewport = CGSize(width: 704, height: 326)
+        let view = SKView(frame: CGRect(origin: .zero, size: viewport))
+        view.isPaused = true
+        let scene = GameScene(size: viewport, session: session)
+        var settings = PresentationSettings.defaults
+        settings.audio = .init(effectsEnabled: false, hapticsEnabled: false, musicEnabled: false)
+        scene.apply(settings: settings)
+        view.presentScene(scene)
+        defer { view.presentScene(nil) }
+        scene.skipIntroIfRunning()
+
+        let digestBefore = session.simulation.state.digest()
+        let playerSprite = try #require(scene.childNode(withName: "//sprite-player") as? SKSpriteNode)
+        playerSprite.removeAllActions()
+        playerSprite.texture = candidateTex
+
+        let camera = try #require(scene.camera)
+        let halfW = viewport.width * camera.xScale / 2
+        let halfH = viewport.height * camera.yScale / 2
+        let crop = CGRect(x: camera.position.x - halfW, y: camera.position.y - halfH, width: halfW * 2, height: halfH * 2)
+        let tex = try #require(view.texture(from: scene, crop: crop))
+        let nativeImage = UIImage(cgImage: tex.cgImage())
+
+        var files: [String] = []
+        try writePNG(nativeImage, filename: "gate-p-south-idle-native-704x326.png", into: &files)
+        try writePNG(scaled(nativeImage, size: CGSize(width: 352, height: 163)), filename: "gate-p-south-idle-half-352x163.png", into: &files)
+        try writePNG(grayscale(nativeImage), filename: "gate-p-south-idle-grayscale-704x326.png", into: &files)
+        #expect(session.simulation.state.digest() == digestBefore)
+    }
+
     private func renderAndExportSuite(
         prefix: String,
         session: GameSession,
