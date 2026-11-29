@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "asset-provenance-001",
+  "decisionId": "D-130",
+  "creator": "Zero State LLC (owner-directed procedural Blender 4.2.5 LTS hard-surface pipeline)",
+  "creationDate": "2026-11-29",
+  "tool": "Blender",
+  "toolVersion": "4.2.5 LTS (27be13ad2d5a)",
+  "license": "Owned original work product, Zero State LLC (100% original procedural Blender geometry, 0 external assets)",
+  "commercialUseBasis": "Original hard-surface Blender 4.2.5 LTS geometry and scripted D-124 painterly-inked post-pass",
+  "prohibitedReferenceConfirmed": true,
+  "logicalCanvas": {
+    "width": 64,
+    "height": 96
+  },
+  "texturePixels": {
+    "width": 256,
+    "height": 384
+  },
+  "groundAnchorLogical": {
+    "x": 32,
+    "y": 88
+  },
+  "groundAnchorPixels": {
+    "x": 128,
+    "y": 352
+  },
+  "sourceMasterFile": "art/camera/camera_master.blend",
+  "sourceMasterSha256": "b4d3344d4f8c29b462a45064b0963ce7ed8818e066ae1bad3e444b932a923951",
+  "familyCandidateDir": "art/camera/candidates/family",
+  "familyFrameCount": 16,
+  "familyClips": [
+    "camera_operational_idle",
+    "camera_hit",
+    "camera_critical_enter",
+    "camera_destroy",
+    "camera_field_off",
+    "camera_destroyed_idle"
+  ],
+  "familyStatus": "CANDIDATE_AWAITING_OWNER_FAMILY_SIGNOFF"
+}

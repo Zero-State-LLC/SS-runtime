@@ -276,6 +276,74 @@ struct WholeScenePlateExportTests {
         #expect(session.simulation.state.digest() == digestBefore)
     }
 
+    /// D-130 (BP-006 staged Municipal Camera family review): renders all 4 persistent damage tiers
+    /// (`OPERATIONAL`, `DAMAGED`, `CRITICAL`, `DESTROYED`) on the visible street-corner Camera inside
+    /// the real `704 × 326` `GameScene` alongside the adopted D-129 Player without mutating shipping assets.
+    @Test func exportCameraFamilyFourTierComparisonPlates() throws {
+        try FileManager.default.createDirectory(at: Self.outDir, withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(at: Self.hostOutDir, withIntermediateDirectories: true)
+
+        let bundle = Bundle(for: BenchmarkCaptureTests.self)
+        let cases: [(resource: String, filename: String)] = [
+            ("candidate-camera-operational@4x", "camera-tier-01-operational-704x326.png"),
+            ("candidate-camera-damaged@4x", "camera-tier-02-damaged-704x326.png"),
+            ("candidate-camera-critical@4x", "camera-tier-03-critical-704x326.png"),
+            ("candidate-camera-destroyed@4x", "camera-tier-04-destroyed-704x326.png"),
+        ]
+
+        let session = GameSession(simulation: try Simulation.make(seed: 1))
+        session.audioSettings = .init(effectsEnabled: false, hapticsEnabled: false, musicEnabled: false)
+        for _ in 0..<110 {
+            steer(session, toward: CGPoint(x: 520, y: 390))
+            session.step()
+            if session.snapshot.player.x >= 490 { break }
+        }
+
+        let viewport = CGSize(width: 704, height: 326)
+        let view = SKView(frame: CGRect(origin: .zero, size: viewport))
+        view.isPaused = true
+        let scene = GameScene(size: viewport, session: session)
+        var settings = PresentationSettings.defaults
+        settings.audio = .init(effectsEnabled: false, hapticsEnabled: false, musicEnabled: false)
+        scene.apply(settings: settings)
+        view.presentScene(scene)
+        defer { view.presentScene(nil) }
+        scene.skipIntroIfRunning()
+
+        let digestBefore = session.simulation.state.digest()
+        var camSprites: [SKSpriteNode] = []
+        scene.enumerateChildNodes(withName: "//sprite-camera-*") { node, _ in
+            if let sp = node as? SKSpriteNode { camSprites.append(sp) }
+        }
+        #expect(!camSprites.isEmpty, "Expected visible Municipal Camera sprites in GameScene")
+
+        let camera = try #require(scene.camera)
+        let halfW = viewport.width * camera.xScale / 2
+        let halfH = viewport.height * camera.yScale / 2
+        let crop = CGRect(x: camera.position.x - halfW, y: camera.position.y - halfH, width: halfW * 2, height: halfH * 2)
+
+        var files: [String] = []
+        for entry in cases {
+            let url = try #require(
+                bundle.url(forResource: entry.resource, withExtension: "png", subdirectory: "BenchmarkAssets")
+                    ?? bundle.url(forResource: entry.resource, withExtension: "png"),
+                "Missing staged Camera PNG \(entry.resource) in test bundle"
+            )
+            let img = try #require(UIImage(contentsOfFile: url.path))
+            let tex = SKTexture(image: img)
+            tex.filteringMode = .linear
+            tex.usesMipmaps = true
+            for sp in camSprites {
+                sp.removeAllActions()
+                sp.texture = tex
+            }
+            let plateTex = try #require(view.texture(from: scene, crop: crop))
+            try writePNG(UIImage(cgImage: plateTex.cgImage()), filename: entry.filename, into: &files)
+        }
+        #expect(files.count == cases.count)
+        #expect(session.simulation.state.digest() == digestBefore)
+    }
+
     private func renderAndExportSuite(
         prefix: String,
         session: GameSession,
