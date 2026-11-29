@@ -148,6 +148,25 @@ class CameraPipelineTests(unittest.TestCase):
             diff = float(np.abs(arrays[a] - arrays[b]).mean())
             self.assertGreater(diff, 0.35, f"Persistent states {a} vs {b} are too visually similar (diff={diff:.3f})")
 
+    def test_shipping_camera_bundle_and_catalog_match_adopted_family(self) -> None:
+        """D-130 BP-006: shipping RuntimeAssets, surveillance_ui.spriteatlas, and asset-catalog-001 match adopted 16 frames."""
+        runtime_assets = REPO_ROOT / "Sources" / "SurveillanceCore" / "Resources" / "RuntimeAssets"
+        sprite_atlas = REPO_ROOT / "App" / "Assets.xcassets" / "surveillance_ui.spriteatlas"
+        catalog_path = REPO_ROOT / "Sources" / "SurveillanceCore" / "Resources" / "contracts" / "asset-catalog-001.json"
+        catalog_hashes = {
+            e["record"]["assetId"]: e["record"]["sha256"]
+            for e in json.loads(catalog_path.read_text(encoding="utf-8"))["entries"]
+            if e["record"]["assetId"].startswith("actor_camera_")
+        }
+        self.assertEqual(len(catalog_hashes), 16)
+        for fid, expected_hash in catalog_hashes.items():
+            cand = FAMILY_DIR / f"{fid}@4x.png"
+            rt = runtime_assets / f"{fid}@4x.png"
+            atlas = sprite_atlas / f"{fid}.png"
+            self.assertEqual(sha256_file(cand), expected_hash, f"Candidate hash mismatch for {fid}")
+            self.assertEqual(sha256_file(rt), expected_hash, f"RuntimeAssets hash mismatch for {fid}")
+            self.assertEqual(sha256_file(atlas), expected_hash, f"surveillance_ui.spriteatlas hash mismatch for {fid}")
+
 
 if __name__ == "__main__":
     unittest.main()
