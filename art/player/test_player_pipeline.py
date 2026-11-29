@@ -105,6 +105,83 @@ class PlayerPipelineTests(unittest.TestCase):
             center_x = (left + right) / 2.0
             self.assertLessEqual(abs(center_x - 128.0), 16.0, f"Character off-center horizontally ({center_x})")
 
+    def test_complete_204_frame_player_family_matches_clip_metadata_002_and_is_distinct(self) -> None:
+        """Slices 5 & 6 (#270, #271): all 9 clips x 4 distinct non-mirrored facings (204 frames)."""
+        from PIL import ImageOps
+        import numpy as np
+
+        family_dir = ART_DIR / "candidates" / "family"
+        clip_meta_path = (
+            ART_DIR.parent.parent
+            / "Sources"
+            / "SurveillanceCore"
+            / "Resources"
+            / "contracts"
+            / "clip-metadata-002.json"
+        )
+        clips = [
+            c
+            for c in json.loads(clip_meta_path.read_text())["clips"]
+            if c["clipId"].startswith("player_")
+        ]
+        self.assertEqual(len(clips), 9)
+
+        total_frames = 0
+        for clip in clips:
+            clip_id = clip["clipId"]
+            by_dir: dict[str, list[str]] = {}
+            for fid in clip["frameIds"]:
+                parts = fid.split("_")
+                facing = parts[-2]
+                png_path = family_dir / f"{fid}@4x.png"
+                self.assertTrue(png_path.is_file(), f"Missing rendered family frame: {png_path}")
+                im = Image.open(png_path).convert("RGBA")
+                self.assertEqual(im.size, (256, 256), f"{fid} must be 256x256")
+                self.assertIsNotNone(im.getbbox(), f"{fid} must not be blank")
+                alpha = np.asarray(im)[..., 3]
+                border_max = max(
+                    int(alpha[0].max()),
+                    int(alpha[-1].max()),
+                    int(alpha[:, 0].max()),
+                    int(alpha[:, -1].max()),
+                )
+                self.assertLessEqual(
+                    border_max,
+                    10,
+                    f"{fid} clips the 256x256 canvas border (max border alpha={border_max})",
+                )
+                by_dir.setdefault(facing, []).append(sha256_file(png_path))
+                total_frames += 1
+
+            # Every frame inside a clip+facing must be genuinely distinct (BP-003: zero duplicated frames).
+            for facing, hashes in by_dir.items():
+                self.assertEqual(
+                    len(set(hashes)),
+                    len(hashes),
+                    f"{clip_id} ({facing}) contains duplicate frames ({len(set(hashes))}/{len(hashes)} unique)",
+                )
+
+        self.assertEqual(total_frames, 204)
+
+        # Verify 4 neutral facings are distinct and East is NOT a horizontal mirror of West (asymmetric gear).
+        idle_hashes = {
+            d: sha256_file(family_dir / f"actor_player_idle_{d}_01@4x.png")
+            for d in ("n", "e", "s", "w")
+        }
+        self.assertEqual(len(set(idle_hashes.values())), 4, "All 4 facings must be distinct")
+
+        im_e = np.asarray(Image.open(family_dir / "actor_player_idle_e_01@4x.png").convert("RGBA"), dtype=np.int16)
+        im_w_flipped = np.asarray(
+            ImageOps.mirror(Image.open(family_dir / "actor_player_idle_w_01@4x.png").convert("RGBA")),
+            dtype=np.int16,
+        )
+        mean_abs_diff = float(np.abs(im_e - im_w_flipped).mean())
+        self.assertGreater(
+            mean_abs_diff,
+            1.0,
+            f"East facing appears mirrored from West (mean_abs_diff={mean_abs_diff:.3f}); asymmetric gear must be authored",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

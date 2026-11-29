@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Scripted, deterministic D-124 painterly-inked post-pass applied identically to every exported frame."""
+"""Scripted, deterministic D-124 painterly-inked post-pass applied identically to every exported frame.
+
+Usage:
+  Single file: python3 art/player/postpass.py <raw.png> <final.png>
+  Batch dir:   python3 art/player/postpass.py --batch <raw_dir> <final_dir>
+"""
 from __future__ import annotations
 
 import sys
@@ -42,5 +47,19 @@ def apply_postpass(raw_png: Path, final_png: Path) -> None:
     composite.save(final_png, format="PNG", optimize=True, compress_level=9)
 
 
+def main() -> None:
+    if len(sys.argv) == 4 and sys.argv[1] == "--batch":
+        raw_dir = Path(sys.argv[2])
+        final_dir = Path(sys.argv[3])
+        for raw_png in sorted(raw_dir.glob("*.png")):
+            apply_postpass(raw_png, final_dir / raw_png.name)
+    elif len(sys.argv) == 3:
+        apply_postpass(Path(sys.argv[1]), Path(sys.argv[2]))
+    else:
+        raise SystemExit(
+            "Usage: postpass.py <raw.png> <final.png> | postpass.py --batch <raw_dir> <final_dir>"
+        )
+
+
 if __name__ == "__main__":
-    apply_postpass(Path(sys.argv[1]), Path(sys.argv[2]))
+    main()
