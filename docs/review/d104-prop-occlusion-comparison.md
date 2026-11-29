@@ -4,9 +4,9 @@
 
 ## Measured problem and source explanation
 
-The repaired ordinary-command legal replay at tick1500 has Player root `(898.5390625,576.27734375)` and parklet dec-09 root `(872,548)`. Fresh Debug and Release whole-scene images from runtime `ee74db8`, CI46237137515, are byte-identical. In native, half-scale, grayscale and SE-right views the parklet hides the Player body while the ground cue remains visible.
+The repaired ordinary-command legal replay at tick1500 has Player root `(898.5390625,576.27734375)` and the rendered parklet dec-09 root `(869,555)` from `civic-seam-arena-005`. Fresh Debug and Release whole-scene images from runtime `ee74db8`, CI46237137515, are byte-identical. In native, half-scale, grayscale and SE-right views the parklet hides the Player body while the ground cue remains visible.
 
-`renderDecorations` promotes upright props to actor depth using `WorldProjection.depthOffset`. The parklet root sum1420 is below the Player sum1474.81640625, so it is drawn in front. `updateBuildingOcclusion` only visits registered building sprites, not upright props. This explains why the existing building-opacity treatment does not affect the parklet. Source registration is a separate investigation: a canvas or bounding-box center is not automatically an authored ground contact.
+`renderDecorations` promotes upright props to actor depth using `WorldProjection.depthOffset`. The parklet root sum1424 is below the Player sum1474.81640625, so it is drawn in front. `updateBuildingOcclusion` only visits registered building sprites, not upright props. This explains why the existing building-opacity treatment does not affect the parklet. The first source inspection read `arena-presentation-001`'s dec-09 position `(872,548)`, but native node evidence instead projects to `(222.0315094,503.460022)`, matching the arena snapshot root `(869,555)` actually consumed by `renderDecorations`. Eight decoration positions differ between those two pinned contracts. This discrepancy is recorded, not silently resolved by moving props or changing authoritative arena content. Source registration is a separate investigation: a canvas or bounding-box center is not automatically an authored ground contact.
 
 ## Controlled comparison
 
@@ -28,6 +28,12 @@ The separate scratch probe at `/home/myslef/.jcode/scratch/parklet-registration-
 
 The existing postpass adds a lower-edge shadow, so its alpha bounds cannot select a physical contact root. A source-root decision is required before a targeted parklet PNG correction can be treated as registered. Neither a convenient feasible vertex nor an opaque screenshot can substitute for that decision.
 
+## Observed native comparison
+
+Release job141274975054 in run46240179383 at code revision `6b38f10` passed all138 app tests. The comparison selects only `environment-upright-9-env_prop_parklet`. Its effective depth is12.11069584 versus Player12.10572448, with intersecting scene canvases (parklet approximately126.03,491.46,192,96; Player195.87,513.43,64,64). Native changed pixels are confined to bbox(573,210,788,386) in the1408x652 image. Control/restored PNGs byte-match for native/half/grayscale in both motion modes. Every prior shipping and existing comparison PNG is byte-identical to the `ee74db8` artifact.
+
+Direct native/half-scale/grayscale inspection shows alpha0.35 exposes the Player body and complete ground ring while preserving the faint foreground parklet. This improves localization in this one still. It does not select production behavior, prove the source root, certify small-scale faction separation, or cover moving entry/exit, reversal and overlapping-occluder lifecycle. The original opaque control remains deliberately visible in the evidence.
+
 ## Validation boundary
 
-Linux Swift frontend parsing and whitespace checks can validate syntax only. Both macOS app configurations must execute the exporter, retain the added PNGs and metadata, and prove restoration. The exact-head run and visual findings will be recorded with the review evidence after CI. Previously retained images are not proof this new comparison executed.
+The first comparison commit `abd8d37` passed Linux syntax parsing but failed real macOS compilation because `.zero` was ambiguous between CGPoint and CGRect overloads. Commit `6b38f10` uses explicit `CGPoint.zero`; no assertion was weakened. Exact-head final CI and Debug artifact parity remain recorded in the external integration evidence rather than being inferred from the earlier Release pass. Source art, runtime renderer and gameplay are unchanged by these comparison commits.
