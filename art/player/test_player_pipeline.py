@@ -182,6 +182,27 @@ class PlayerPipelineTests(unittest.TestCase):
             f"East facing appears mirrored from West (mean_abs_diff={mean_abs_diff:.3f}); asymmetric gear must be authored",
         )
 
+    def test_shipping_player_bundle_and_catalog_match_adopted_family(self) -> None:
+        """Slice 7 (#272): shipping RuntimeAssets, player.spriteatlas, and asset-catalog-001 match adopted 204 frames."""
+        family_dir = ART_DIR / "candidates" / "family"
+        repo_root = ART_DIR.parents[1]
+        runtime_assets = repo_root / "Sources" / "SurveillanceCore" / "Resources" / "RuntimeAssets"
+        sprite_atlas = repo_root / "App" / "Assets.xcassets" / "player.spriteatlas"
+        catalog_path = repo_root / "Sources" / "SurveillanceCore" / "Resources" / "contracts" / "asset-catalog-001.json"
+        catalog_hashes = {
+            e["record"]["assetId"]: e["record"]["sha256"]
+            for e in json.loads(catalog_path.read_text(encoding="utf-8"))["entries"]
+            if e["record"]["assetId"].startswith("actor_player_")
+        }
+        self.assertEqual(len(catalog_hashes), 204)
+        for fid, expected_hash in catalog_hashes.items():
+            cand = family_dir / f"{fid}@4x.png"
+            rt = runtime_assets / f"{fid}@4x.png"
+            atlas = sprite_atlas / f"{fid}.png"
+            self.assertEqual(sha256_file(cand), expected_hash, f"Candidate hash mismatch for {fid}")
+            self.assertEqual(sha256_file(rt), expected_hash, f"RuntimeAssets hash mismatch for {fid}")
+            self.assertEqual(sha256_file(atlas), expected_hash, f"player.spriteatlas hash mismatch for {fid}")
+
 
 if __name__ == "__main__":
     unittest.main()
