@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""TDD reproducibility, registration, and provenance tests for the Player source pipeline (D-129 / BP-002).
+
+Seams verified (agreed in 2026-11-28 grilling Q8):
+  - Reproducibility: identical Blender recipe + inputs produce bit-identical SHA-256 PNGs.
+  - Registration: 256x256 RGBA (@4x of 64x64 logical), non-blank, feet grounded at (128, 224)
+    (anchor (32, 56) * 4) with clean bottom margin and non-empty opaque silhouette.
+  - Provenance: `provenance.json` satisfies visual-production.md §4 and BP-002 export records.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from PIL import Image
+
+ART_DIR = Path(__file__).resolve().parent
+RENDER_SCRIPT = ART_DIR / "render_player.py"
+PROVENANCE_PATH = ART_DIR / "provenance.json"
+DEFAULT_BLENDER = Path(os.environ.get("BLENDER_BIN", str(Path.home() / "tools/blender-4.2/blender")))
+
+
+def sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+class PlayerPipelineTests(unittest.TestCase):
+    def test_provenance_record_meets_visual_production_section4_and_bp002(self) -> None:
+        self.assertTrue(PROVENANCE_PATH.is_file(), f"Missing {PROVENANCE_PATH}")
+        data = json.loads(PROVENANCE_PATH.read_text())
+        required = [
+            "schemaVersion",
+            "decisionId",
+            "creator",
+            "creationDate",
+            "tool",
+            "toolVersion",
+            "meshyTaskId",
+            "meshyModel",
+            "license",
+            "commercialUseBasis",
+            "prohibitedReferenceConfirmed",
+            "logicalCanvas",
+            "texturePixels",
+            "groundAnchorLogical",
+            "groundAnchorPixels",
+            "sourceMasterFile",
+            "sourceMasterSha256",
+            "turnaroundReferenceFile",
+            "turnaroundReferenceSha256",
+        ]
+        for field in required:
+            self.assertIn(field, data, f"Missing required provenance field: {field}")
+        self.assertEqual(data["decisionId"], "D-129")
+        self.assertTrue(data["prohibitedReferenceConfirmed"])
+        self.assertEqual(data["logicalCanvas"], {"width": 64, "height": 64})
+        self.assertEqual(data["texturePixels"], {"width": 256, "height": 256})
+        self.assertEqual(data["groundAnchorLogical"], {"x": 32, "y": 56})
+        self.assertEqual(data["groundAnchorPixels"], {"x": 128, "y": 224})
+        self.assertEqual(len(data["sourceMasterSha256"]), 64)
+
+    def test_blender_south_idle_export_is_bit_reproducible_and_grounded(self) -> None:
+        self.assertTrue(DEFAULT_BLENDER.is_file(), f"Missing Blender binary at {DEFAULT_BLENDER}")
+        self.assertTrue(RENDER_SCRIPT.is_file(), f"Missing render script at {RENDER_SCRIPT}")
+        with tempfile.TemporaryDirectory() as tmp1, tempfile.TemporaryDirectory() as tmp2:
+            out1 = Path(tmp1) / "actor_player_idle_s_01@4x.png"
+            out2 = Path(tmp2) / "actor_player_idle_s_01@4x.png"
+            for out_path in (out1, out2):
+                cmd = [
+                    str(DEFAULT_BLENDER),
+                    "--background",
+                    "--factory-startup",
+                    "--python-exit-code", "1",
+                    "--python", str(RENDER_SCRIPT),
+                    "--",
+                    "--mode", "gate-p",
+                    "--output", str(out_path),
+                ]
+                proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+                self.assertEqual(proc.returncode, 0, f"Blender failed:\n{proc.stdout}\n{proc.stderr}")
+                self.assertTrue(out_path.is_file(), f"Expected rendered sprite at {out_path}")
+
+            self.assertEqual(
+                sha256_file(out1),
+                sha256_file(out2),
+                "Same Blender recipe + inputs must produce bit-identical SHA-256 PNGs",
+            )
+
+            im = Image.open(out1).convert("RGBA")
+            self.assertEqual(im.size, (256, 256))
+            # Check opaque character silhouette (alpha >= 180) so soft ground contact shadow
+            # below the boot soles does not skew foot-contact measurement.
+            solid_mask = im.split()[3].point(lambda a: 255 if a >= 180 else 0)
+            bbox = solid_mask.getbbox()
+            self.assertIsNotNone(bbox, "Rendered sprite must not be blank")
+            left, top, right, bottom = bbox
+            # Boot soles must land near y=224 (anchor 56 * 4) within +-14 px, centered near x=128.
+            self.assertGreaterEqual(bottom, 214, f"Feet too high (bottom={bottom}, expected ~224)")
+            self.assertLessEqual(bottom, 240, f"Feet too low (bottom={bottom}, expected ~224)")
+            center_x = (left + right) / 2.0
+            self.assertLessEqual(abs(center_x - 128.0), 16.0, f"Character off-center horizontally ({center_x})")
+
+
+if __name__ == "__main__":
+    unittest.main()
