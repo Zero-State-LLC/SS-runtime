@@ -67,6 +67,7 @@ class SyntheticEvidenceTests(unittest.TestCase):
                               "phase": phase, "playerWorld": [x, 0],
                               "playerSceneCanvas": {"x": x, "y": 0, "width": 1, "height": 1},
                               "playerEffectiveDepth": 1, "framePath": self.frames[index % 2],
+                              "clip": "player_move|s",
                               "selected": [self.parklet] if selected else [], "props": [prop],
                               "displayFile": f"SYNTHETIC-{'changed' if selected else 'control'}-half.png",
                               "captureDigestBefore": "b" * 64, "captureDigestAfter": "b" * 64,
@@ -76,9 +77,10 @@ class SyntheticEvidenceTests(unittest.TestCase):
                         record["capture"][treatment] = {kind: f"SYNTHETIC-{label}-{kind}.png"
                                                         for kind in ("native", "half", "grayscale")}
                     run["records"].append(record)
+                axis = round(speed * 32767)
                 replay = dict(validator.VERSIONS, seed=1, ticks=1510, digest="a" * 64,
                               commands=[{"t": t, "x": x, "y": 0, "d": False}
-                                        for t, x in ((1, 1), (1501, 32767), (1504, -32767), (1508, 32767))])
+                                        for t, x in ((1, 1), (1501, axis), (1504, -axis), (1508, axis))])
                 (self.base / run["replayFile"]).write_text(json.dumps(replay))
                 self.manifest["runs"].append(run)
         self.path = self.base / "manifest.json"
@@ -238,6 +240,28 @@ class SyntheticEvidenceTests(unittest.TestCase):
             mutate(replay)
             path.write_text(json.dumps(replay))
             self.reject()
+
+    def test_speed_label_must_match_actual_input(self):
+        self.current_run["speed"] = 0.5
+        self.reject("command magnitude")
+
+    def test_non_locomotion_frames_do_not_prove_movement_playback(self):
+        for record in self.current_run["records"]:
+            record["clip"] = "player_hit|s"
+        self.reject("moving frame paths")
+
+    def test_missing_clip_fails_closed(self):
+        del self.record["clip"]
+        self.reject("missing=.*clip")
+
+    def test_continuation_cannot_dodge_or_choose_upgrade(self):
+        path = self.base / self.current_run["replayFile"]
+        baseline = json.loads(path.read_text())
+        for changes in ({"d": True}, {"u": 0}, {"y": 100}):
+            replay = copy.deepcopy(baseline)
+            replay["commands"][1].update(changes)
+            path.write_text(json.dumps(replay))
+            self.reject("straight-axis")
 
     def test_duplicate_json_keys(self):
         self.path.write_text('{"runs": [], "runs": []}')
