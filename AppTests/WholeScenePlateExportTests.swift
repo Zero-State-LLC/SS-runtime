@@ -455,7 +455,7 @@ struct WholeScenePlateExportTests {
         let originalAlphas = overlapping.map(\.alpha)
         defer { for (sprite, alpha) in zip(overlapping, originalAlphas) { sprite.alpha = alpha } }
         let records: [[String: Any]] = props.map { sprite in
-            let origin = scene.convert(.zero, from: sprite)
+            let origin = scene.convert(CGPoint.zero, from: sprite)
             return ["name": sprite.name ?? "", "sceneRoot": [Double(origin.x), Double(origin.y)],
                     "sceneCanvas": rectRecord(bounds(sprite)), "effectiveDepth": Double(depth(sprite)),
                     "originalAlpha": Double(sprite.alpha),
@@ -478,7 +478,7 @@ struct WholeScenePlateExportTests {
         let restored = try capture("restored-control")
         #expect(control.pngData() == restored.pngData(), "Comparison must restore exact shipping pixels")
         #expect(session.simulation.state.digest() == digest)
-        let origin = scene.convert(.zero, from: player)
+        let origin = scene.convert(CGPoint.zero, from: player)
         return ["status": "COMPARISON_ONLY_NOT_ADOPTED", "tick": session.snapshot.tick, "digest": digest,
                 "reducedMotion": reducedMotion, "playerSceneRoot": [Double(origin.x), Double(origin.y)],
                 "playerSceneCanvas": rectRecord(playerBounds), "playerEffectiveDepth": Double(playerDepth),
