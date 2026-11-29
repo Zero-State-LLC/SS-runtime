@@ -25,7 +25,7 @@ ACTOR_SPECS = {
         "size": (320, 320),
         "expected_frames": 164,
         "neutral_clip": "pursuit",
-        "atlas": "enemies_standard.spriteatlas",
+        "atlas": "captain.spriteatlas",
     },
     "algorithmicModerate": {
         "size": (384, 384),
