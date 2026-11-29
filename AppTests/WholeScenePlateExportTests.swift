@@ -1,5 +1,6 @@
 import CoreImage
 import SpriteKit
+import SurveillanceAutopilot
 @testable import SSRuntime
 @testable import SurveillanceCore
 import Testing
@@ -30,10 +31,64 @@ struct WholeScenePlateExportTests {
             session.moveX = 0
             session.moveY = 0
         } else {
-            session.moveX = Int16((dx / dist * 1_000).rounded())
-            session.moveY = Int16((dy / dist * 1_000).rounded())
+            session.moveX = Int16((dx / dist * Double(PlayerCommand.axisMaximum)).rounded())
+            session.moveY = Int16((dy / dist * Double(PlayerCommand.axisMaximum)).rounded())
         }
         session.dodgePressed = dodge
+    }
+
+    private enum CaptureSetupError: Error {
+        case notReady(name: String, tick: UInt64)
+    }
+
+    /// Throw before rendering or writing a success manifest. A bounded loop is not proof of readiness.
+    private func requireSetup(_ ready: Bool, name: String, session: GameSession) throws {
+        guard ready else { throw CaptureSetupError.notReady(name: name, tick: session.snapshot.tick) }
+    }
+
+    private func legalEncounterReady(_ session: GameSession) -> Bool {
+        let snap = session.snapshot
+        guard let encounter = session.simulation.state.encounters["M-A"] else { return false }
+        return encounter.activated && !encounter.completed
+            && snap.player.exactX >= 860
+            && snap.enemies.filter { !$0.unaware }.count >= 3
+            && snap.projectiles.contains { !$0.hostile }
+    }
+
+    private func denseEncounterReady(_ session: GameSession) -> Bool {
+        let snap = session.snapshot
+        guard let encounter = session.simulation.state.encounters["M-C"] else { return false }
+        return encounter.activated && !encounter.completed && snap.detection == .lockdown
+            && snap.enemies.count >= 5 && !snap.mines.isEmpty
+            && (!snap.telegraphs.isEmpty || !snap.projectiles.isEmpty)
+    }
+
+    @Test func steerUsesFullCommandAxisAndStopsAtTarget() throws {
+        let session = GameSession(simulation: try Simulation.make(seed: 1))
+        let p = session.snapshot.player
+        steer(session, toward: CGPoint(x: p.exactX + 100, y: p.exactY))
+        #expect(session.moveX == PlayerCommand.axisMaximum)
+        #expect(session.moveY == 0)
+        steer(session, toward: CGPoint(x: p.exactX - 100, y: p.exactY))
+        #expect(session.moveX == -PlayerCommand.axisMaximum)
+        steer(session, toward: CGPoint(x: p.exactX + 100, y: p.exactY + 100))
+        let magnitude = hypot(Double(session.moveX), Double(session.moveY))
+        #expect(abs(magnitude - Double(PlayerCommand.axisMaximum)) < 1)
+        steer(session, toward: CGPoint(x: p.exactX, y: p.exactY))
+        #expect(session.moveX == 0 && session.moveY == 0)
+        #expect(!session.dodgePressed)
+    }
+
+    @Test func unpreparedCapturesFailClosed() throws {
+        let session = GameSession(simulation: try Simulation.make(seed: 1))
+        let readiness = [session.snapshot.player.x >= 460, legalEncounterReady(session), denseEncounterReady(session)]
+        for ready in readiness {
+            #expect(!ready)
+            #expect(throws: CaptureSetupError.self) {
+                try requireSetup(ready, name: "unprepared regression", session: session)
+            }
+        }
+        try requireSetup(true, name: "positive gate regression", session: session)
     }
 
     @Test func exportWholeSceneReviewPlatesFromShippingRenderer() throws {
@@ -49,6 +104,7 @@ struct WholeScenePlateExportTests {
             quietSession.step()
             if quietSession.snapshot.player.x >= 460 { break }
         }
+        try requireSetup(quietSession.snapshot.player.x >= 460, name: "quiet corridor", session: quietSession)
         let quietMeta = try renderAndExportSuite(
             prefix: "01-quiet-corridor",
             session: quietSession,
@@ -56,36 +112,28 @@ struct WholeScenePlateExportTests {
             includeDeuteranopia: false
         )
 
-        // 2. Legal encounter in M-A Civic Plaza Audit (Player firing Civic Pulse, aware standard enemies,
-        //    Camera field, upright 2.5D civic architecture, ordinary HUD on).
+        // 2. Ordinary-command replay into active M-A with a friendly Civic Pulse and >=3 aware
+        //    snapshot enemies. Camera fields and enemy visibility still require crop review.
         let legalSession = GameSession(simulation: try Simulation.make(seed: 1))
         legalSession.audioSettings = .init(effectsEnabled: false, hapticsEnabled: false, musicEnabled: false)
-        for stepIdx in 0..<700 {
+        var pilot = ProbePilot(profile: .competent, arena: legalSession.simulation.state.arena)
+        for _ in 0..<1_800 {
             let snap = legalSession.snapshot
             if snap.upgradePending {
                 legalSession.pendingUpgradeChoice = UpgradeID.ricochetPulse.selectionIndex
                 legalSession.moveX = 0
                 legalSession.moveY = 0
                 legalSession.dodgePressed = false
-                legalSession.step()
-                continue
-            }
-            let target: CGPoint
-            if snap.player.exactX < 410 {
-                target = CGPoint(x: 420, y: 420)
-            } else if snap.player.exactX < 900, snap.enemies.filter({ !$0.unaware }).count < 2 {
-                target = CGPoint(x: 960, y: 576)
             } else {
-                target = CGPoint(x: 920 + Double((stepIdx / 30) % 2) * 80, y: 560)
+                let command = pilot.command(snap)
+                legalSession.moveX = command.moveX
+                legalSession.moveY = command.moveY
+                legalSession.dodgePressed = command.dodge
             }
-            steer(legalSession, toward: target, dodge: stepIdx % 90 == 45)
             legalSession.step()
-            let current = legalSession.snapshot
-            let awareCount = current.enemies.filter { !$0.unaware }.count
-            if current.player.exactX >= 860, awareCount >= 3, !current.projectiles.isEmpty {
-                break
-            }
+            if legalEncounterReady(legalSession) { break }
         }
+        try requireSetup(legalEncounterReady(legalSession), name: "legal M-A encounter", session: legalSession)
         let legalMeta = try renderAndExportSuite(
             prefix: "02-legal-encounter",
             session: legalSession,
@@ -93,8 +141,9 @@ struct WholeScenePlateExportTests {
             includeDeuteranopia: false
         )
 
-        // 3. Dense legal encounter in M-C Lockdown Ring (forced Lockdown tint, >= 5 live enemies,
-        //    Vendor receiptMine hostile keyline ring, Witch sutroBolts / telegraphs, ordinary HUD on).
+        // 3. Staged dense fixture in M-C Lockdown Ring, NOT an ordinary-command legal replay.
+        //    Existing scenario hooks force encounter/position/upgrade/Lockdown and restore Integrity.
+        //    Snapshot population does not establish visibility of mines, bolts or telegraphs.
         var denseSim = try Simulation.make(seed: 1)
         denseSim.testing_completeEncounter("M-A")
         denseSim.testing_completeEncounter("M-B")
@@ -120,11 +169,9 @@ struct WholeScenePlateExportTests {
             let orbit = CGPoint(x: 1664 + cos(angle) * 72, y: 832 + sin(angle) * 72)
             steer(denseSession, toward: orbit, dodge: stepIdx % 75 == 30)
             denseSession.step()
-            let cur = denseSession.snapshot
-            if cur.enemies.count >= 5, !cur.mines.isEmpty, (!cur.telegraphs.isEmpty || !cur.projectiles.isEmpty) {
-                break
-            }
+            if denseEncounterReady(denseSession) { break }
         }
+        try requireSetup(denseEncounterReady(denseSession), name: "staged dense Lockdown", session: denseSession)
         let denseMeta = try renderAndExportSuite(
             prefix: "03-dense-lockdown-encounter",
             session: denseSession,
@@ -147,7 +194,7 @@ struct WholeScenePlateExportTests {
         )
 
         let manifest: [String: Any] = [
-            "schemaVersion": "whole-scene-plates-001",
+            "schemaVersion": "whole-scene-plates-002",
             "specificationCommit": ContractVersions.specificationCommit,
             "rulesetVersion": ContractVersions.ruleset,
             "visualVersion": "visual-civic-seam-002",
@@ -184,6 +231,7 @@ struct WholeScenePlateExportTests {
             session.step()
             if session.snapshot.player.x >= 440 { break }
         }
+        try requireSetup(session.snapshot.player.x >= 440, name: "Player comparison corridor", session: session)
 
         let viewport = CGSize(width: 704, height: 326)
         let view = SKView(frame: CGRect(origin: .zero, size: viewport))
@@ -237,6 +285,7 @@ struct WholeScenePlateExportTests {
             session.step()
             if session.snapshot.player.x >= 440 { break }
         }
+        try requireSetup(session.snapshot.player.x >= 440, name: "Player comparison corridor", session: session)
 
         let viewport = CGSize(width: 704, height: 326)
         let view = SKView(frame: CGRect(origin: .zero, size: viewport))
@@ -298,6 +347,7 @@ struct WholeScenePlateExportTests {
             session.step()
             if session.snapshot.player.x >= 490 { break }
         }
+        try requireSetup(session.snapshot.player.x >= 490, name: "Camera comparison corridor", session: session)
 
         let viewport = CGSize(width: 704, height: 326)
         let view = SKView(frame: CGRect(origin: .zero, size: viewport))
@@ -411,9 +461,13 @@ struct WholeScenePlateExportTests {
             "logicalViewport": "704x326",
             "backingPixels": "\(cg.width)x\(cg.height)",
             "scaleFactor": view.contentScaleFactor,
-            "enemiesVisible": snap.enemies.count,
-            "minesVisible": snap.mines.count,
-            "projectilesVisible": snap.projectiles.count,
+            "snapshotEnemyCount": snap.enemies.count,
+            "snapshotMineCount": snap.mines.count,
+            "snapshotFriendlyProjectileCount": snap.projectiles.filter { !$0.hostile }.count,
+            "snapshotAwareEnemyCount": snap.enemies.filter { !$0.unaware }.count,
+            "populationScope": "authoritative snapshot, not viewport visibility",
+            "setupKind": prefix == "03-dense-lockdown-encounter" ? "staged-scenario-hooks" : "ordinary-commands",
+            "snapshotProjectileCount": snap.projectiles.count,
             "files": files
         ]
     }
