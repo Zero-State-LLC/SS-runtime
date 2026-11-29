@@ -87,6 +87,26 @@ class StandardEnemyPipelineTests(unittest.TestCase):
             self.assertEqual(len(idle_hashes), 4, f"{actor} must have 4 distinct neutral facings")
         self.assertEqual(total_frames, 520)
 
+    def test_shipping_standard_enemies_match_adopted_520_frames(self) -> None:
+        runtime_assets = REPO_ROOT / "Sources" / "SurveillanceCore" / "Resources" / "RuntimeAssets"
+        sprite_atlas = REPO_ROOT / "App" / "Assets.xcassets" / "enemies_standard.spriteatlas"
+        catalog_path = REPO_ROOT / "Sources" / "SurveillanceCore" / "Resources" / "contracts" / "asset-catalog-001.json"
+        prefixes = tuple(f"actor_{a}_" for a in ACTORS)
+        catalog_hashes = {
+            e["record"]["assetId"]: e["record"]["sha256"]
+            for e in json.loads(catalog_path.read_text(encoding="utf-8"))["entries"]
+            if e["record"]["assetId"].startswith(prefixes)
+        }
+        self.assertEqual(len(catalog_hashes), 520)
+        for fid, expected_hash in catalog_hashes.items():
+            actor = fid.split("_")[1]
+            cand = ENEMIES_DIR / actor / "candidates" / "family" / f"{fid}@4x.png"
+            rt = runtime_assets / f"{fid}@4x.png"
+            atlas = sprite_atlas / f"{fid}.png"
+            self.assertEqual(sha256_file(cand), expected_hash)
+            self.assertEqual(sha256_file(rt), expected_hash)
+            self.assertEqual(sha256_file(atlas), expected_hash)
+
 
 if __name__ == "__main__":
     unittest.main()
