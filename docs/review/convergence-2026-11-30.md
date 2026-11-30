@@ -105,7 +105,24 @@ On November 30, 2026, full native `swift test` ran against the combined runtime 
 
 Follow-up defect #287 closes a missing continuous check: the existing `spec-parity` job now fetches exact historical commit `56bf0224fabcf69bc16abf73f19312bf7838e81a` before running all six source-binding regressions. The additive wiring test was observed red before repair. Updated local guards passed 6 runtime-audit + 6 source-binding + 6 architecture + 2 isolation checks. A fresh shallow checkout failed only its historical-success assertion before the fetch, then all six passed after the exact GitHub fetch. See `docs/review/source-binding-ci.md`.
 
-Superseded own CI runs `46332419754` and `46331653286` were cancelled to free queue capacity. Current-head checks were preserved. Hosted run `46332610498` at `d6205410` is monitored separately; pending jobs are not reported as passed. SS-specs119 remains open without an owner decision.
+Superseded own CI runs `46332419754`, `46331653286` and `46332610498` were cancelled to free queue capacity. Their cancellation is not a test regression. Current-head checks were preserved. SS-specs119 remains open without an owner decision.
+
+### Final hosted verification and artifact revalidation
+
+Run `46334175199` at exact integration head `661793683fb43cc874be6950d47444f5daf65bda` completed successfully on November 30, 2026. All five jobs passed: Swift, app Debug, app Release, spec-parity and device-sitting. Debug completed at 02:07:49 UTC. Spec-parity includes the exact historical fetch and six new source-binding regressions. The Release shipping build without test hooks also passed.
+
+Downloaded `SSRuntime.xcresult` summaries report **Debug 184 tests, Release 141 tests, zero failures and zero skips**. Device/configuration counts include dynamic-parameter executions (187 and 144 respectively), so those are not substituted for the summary test counts. The Debug Swift Testing log separately reports 144 tests passed in 194.842 seconds; both configuration logs contain `TEST SUCCEEDED`.
+
+Artifacts from that same run:
+
+| Artifact | GitHub artifact ID | GitHub archive SHA-256 |
+|---|---|---|
+| app-tests-Debug | 15340433836 | 62445a72abac49d3b4cba24ec80190841257384647df4b4fcef0b3d9d7a52fa1 |
+| app-tests-Release | 15340246824 | 507eb016f20c55a6b066dea3828e0426361a01c7a7e523123d08d815a4ead111 |
+
+Both were downloaded under `$JCODE_SCRATCH_DIR/ss-convergence-evidence/latest-{debug,release}-artifact`. Full image validation, without `--metadata-only`, ran against `latest-debug-artifact/ss-whole-scene-plates/prop-motion-debug/manifest.json` using the scratch venv and `scripts/validate_prop_motion.py`. Result: `COMPARISON_EVIDENCE_VALID`, four runs, `imagesValidated: true`. Retained output: `latest-motion-validation.log`. This does not certify simulation replay, shipping adoption, multi-occluder behavior, physical-device FPS or visual acceptance.
+
+The scoped repair heads also have all five hosted checks successful: PR283 `72acb763`, PR284 `4b49f6d2`, PR285 `e417580a`. At 02:10 UTC all three and draft PR286 were open with no reviews. Required substantive independent review and the dependent specification stack remain adoption gates. The final evidence commit changes only this ledger and `docs/handoff/NEXT.md`; hosted success is attributed to the exact verified head above, not to a future documentation-only CI run.
 
 ### Explicit specification gate
 
