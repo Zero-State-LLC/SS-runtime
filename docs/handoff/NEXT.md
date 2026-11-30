@@ -1,4 +1,27 @@
-# Receipt v2 and PR Reconciliation Handoff
+# Convergence repair handoff
+
+Updated: November 30, 2026 (UTC).
+
+## Current work
+
+Branch `fix/convergence-native-evidence` integrates the independently scoped registration, camera-space reaction and timestamp-fixture repairs on runtime `0668465`, pinned to SS-specs `5d559319fc54ff5d42b468c2f1ab40cf5a23e38c`. This is not main adoption.
+
+- Runtime PR283: source-bound historical building landmarks, original commit `72acb763`.
+- Runtime PR284: camera-space enemy event-facing, original commit `a0007deb`.
+- Runtime PR285, branch `fix/receipt-timestamp-278`: original implementation `4e2f798c`, evidence update `e417580a`. Native seven-test focused suite passed independently; Linux suite passed 20/20 repetitions without relying on creationDate setters, plus 30 broader receipt tests.
+- Exact dependency DAG, prior issues, native command outcomes and retained artifact locations: `docs/review/convergence-2026-11-30.md`.
+
+## Gates and next work order
+
+1. Restore native renderer execution on a working runner before acceptance. The simulator launch hung twice, including after a reboot of the task-created device, and both samples show `host_support_mig_launch_app`. Integrated Debug app build passed. Baseline shipping Release build passed. Neither proves native test execution. Full Swift package outcome is tracked in the convergence ledger.
+2. Review scoped repair PRs and adopt through the actual dependent stack. Do not self-merge, bypass substantive review, delete parent branches, or interpret candidate specification pins as merged main.
+3. SS-specs issue119 needs an owner decision: armed-mine warning uses the explicitly accepted expanded radius, while damage uses center-within-radius. Do not alter either silently or weaken tests to force agreement.
+4. #280 bike-rack scale and authored Meshy roots remain owner/art decisions. No paid generation or new art admission.
+5. Physical iPhone Release frame-time distributions, whole-scene acceptance and human playability remain unproven. Simulator/build checks cannot close those gates.
+
+User constraint: do not use Astra for subagents. Existing workers were stopped; use a confirmed cheaper model for any future delegation.
+
+## Prior receipt reconciliation context
 
 Updated: 2026-11-28.
 
