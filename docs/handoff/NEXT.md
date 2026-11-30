@@ -2,6 +2,17 @@
 
 Updated: November 30, 2026 (UTC).
 
+## Independent review delegation, 07:22 UTC
+
+Owner approved delegation on November 30, 2026 at 07:21 UTC. Buzz thread `c37bbdfe` records the original request; delegation message `c8215a82` directly notified P and Galadriel. Review pin remains `cef01167abb5e6b41a1dc2718d8098eec6c5d0aa`, with source/tooling `2007a2d4` and immutable PR286 base `5c51d844`.
+
+- **Lane 1, code/spec:** requested from Galadriel. Await an explicit claim and substantive SHA-pinned review. PR286 approval does not extend to PR298.
+- **Lane 2, export provenance/tooling:** P claimed and submitted GitHub review `6108225578` at the exact review pin, state **COMMENTED**, not APPROVED. No blocking defect reported in fail-closed tooling. Export verdict remains **DECISION_PENDING** and the retained candidate remains **NOT_QUALIFIED**. Original accepted environment is unresolved. Synthetic boundary tests are not Blender acceptance. Approved bytes and expected hashes remain unchanged.
+- **Lane 3, independent visual/evidence:** open for a reviewer to claim. Original comparison archives remain in Buzz posts `7d838f06` and `8970573e`. Independent image findings do not substitute for owner art admission or physical/human acceptance.
+- **Our lane, implementation follow-through:** reconcile receipts and hosted artifacts, maintain this handoff, and address reproducible findings separately. Do not represent implementation-side checks as independent review, or move the review pin silently.
+
+At 07:22 UTC, current-head hosted run `46370857469` had successful Swift, spec-parity and device-sitting jobs, with native Debug and Release still in progress. A background `gh run watch --exit-status` is active. Full hosted success and artifact validation are not yet claimed. Next action after completion: inspect both native results and retained artifacts, record exact provenance, and diagnose failures without weakening assertions. No merge or asset-adoption authorization is inferred from delegation approval.
+
 ## D-134 approved continuation
 
 The owner accepted the six warning/readability/export decisions on November 30 at 06:10 and 06:11 UTC, then confirmed end-to-end Pocock execution at 06:11:55 UTC. SS-specs PR122 publishes accepted authority at `ec9b35e3b8c9f8a7e61ae42a9c8351850a345589`. Parent specification issue120 has native subissues runtime294–297, each blocked by the published authority ticket specs121. These approvals supersede the mine decision gate below, not independent review, visual admission, physical qualification or merge gates.
