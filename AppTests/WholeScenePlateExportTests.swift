@@ -659,6 +659,18 @@ struct WholeScenePlateExportTests {
         scene.skipIntroIfRunning()
 
         let digestBefore = session.simulation.state.digest()
+        if session.snapshot.outcome.isTerminal {
+            // A newly presented paused scene has not built its run card yet.
+            // Use the shipping idle-gate lifecycle, never synthetic results rows.
+            let tickBefore = session.snapshot.tick
+            let commandsBefore = session.commandLog.count
+            scene.update(0)
+            let card = try #require(scene.currentRunCard)
+            try #require(!card.rows.isEmpty)
+            try #require(session.snapshot.tick == tickBefore)
+            try #require(session.commandLog.count == commandsBefore)
+            try #require(session.simulation.state.digest() == digestBefore)
+        }
         // Anti-regression guard: all 14 permanent 2.5D building/solid sprites loaded from `@4x` SKTextureAtlas
         // must counter-rotate upright (`-45°`), never flatten onto the rotated ground plane.
         var uprightBuildingSolids = 0
