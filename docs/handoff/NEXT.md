@@ -2,6 +2,18 @@
 
 Updated: November 30, 2026 (UTC).
 
+## Active independent-block resolution, 10:20 UTC owner request
+
+The owner asked to handle the independent visual block rather than continue passive polling. Original kerningcop **36/100 BLOCK** remains intact. New finding-by-finding work order and exact packet access: `docs/review/d134-visual-block-resolution.md`.
+
+Reviewer routing was not established by the old broadcast. `kerningcop` lookup returned no Buzz identity. Galadriel was directly mentioned in reply `35b23b33ade95d1684fdd9e2defddee481fb176639b005d16cd13f2286d48eff`, with authenticated archive retrieval, host-local hash receipt and supplemental verdict requirements. Relay accepted the mention; actual reviewer receipt remains unconfirmed. Do not claim independent acceptance or erase the original findings.
+
+Test-only capture source `04f4b356bb2e51a96bde73ab50eed044a9b154b8` adds a reversible newsbox diagnostic: original shipping control, tree/pole-hidden diagnostic, and byte-identical restored control. Dedicated native Debug run passed1 test in19.812s with zero failures/skips. All three diagnostic2112x978 PNGs fully decode and hash-match. All nine original-family controls remain byte-identical to the original39b5772b packet. Diagnostic exposes the obscured Player/newsbox, but does **not** fix shipping occlusion, measure roots or admit scale/art. No runtime/art changes. V1/V2 remain open.
+
+Supplemental ZIP SHA256 `bda545dd514e873e507cd8daad09075c4474055603044c4ee2605c0dc7cf0251`; native manifest `34468f1a39d75151674307d10ed642e271e4d39b95769d7db15357859851f409`. Retrieve with `buzz media get bda545dd514e873e507cd8daad09075c4474055603044c4ee2605c0dc7cf0251.zip -o newsbox-diagnostic.zip`, verify hash, extract, open `index.html`. Relay round-trip equality verified locally, not on reviewer host. Full Swift suite passed901 tests/133 suites in572.129s, exit0, and exact spec parity passed. New full native/hosted success is not yet claimed. All earlier tracked runs throughf1deed3b completed with independently downloaded Debug188/Release145 summaries, zero failures/skips; do not redownload those as if new evidence.
+
+Next: obtain actual reviewer-host receipt and supplemental findings, monitor the new capture-code CI separately, and bring confirmed art/HUD decisions to the owner rather than silently replacing approved assets or moving badge/props. No41-percent scale adoption, merge or physical/human acceptance.
+
 ## Independent Lane 3 BLOCK and packet access, 08:26 UTC
 
 New external report `docs/review/d134-lane3-kerningcop-shipping-sprites.md` arrived in commit `e1d832dc`. It records **36/100, BLOCK**, inspecting shipping sprites against9e46d5c2, not the native comparison packet. Preserve its camera/material/style findings and original verdict. Its missing native evidence on the Windows review host is an access limitation, not proof the packets do not exist. Parent reattached both unchanged original archives in Buzz general message `557fb7dc3ebe428542d260d3cf41c72b2d05c3abbc2af22b4bf74892639c61a5`; relay acceptance and local SHA256 were verified, reviewer-host receipt is not yet confirmed.
