@@ -15,6 +15,6 @@ The regression exercises the real `LethalWarning.isOn` and `Simulation.step` int
 - Added actual next-tick damage correlation: all 16 tests passed (`d134-mine-damage.log`).
 - `bash scripts/spec_parity.sh` fetched exact published authority and passed every bundled contract and fixture, with only the already documented catalog pin-field normalization.
 - Legal-route validator: 33 tests passed normally and 33 with Python optimization after synchronizing the current pin. Historic packets retain their old validation-tool revision and are not silently relabeled.
-- Full Swift suite is running and will be recorded after completion. No native renderer, human acceptance or physical performance result is claimed here.
+- Full `swift test`: 901 tests in 133 suites passed in 612.078 seconds on November 30, 2026 (`d134-full-swift.log`). Native renderer checks are tracked separately. No human acceptance or physical performance result is claimed here.
 
 No approved image, geometry, placement, contract content, golden replay fixture or damage implementation changed. The specification dependency stack and independent runtime review remain required before merge.
