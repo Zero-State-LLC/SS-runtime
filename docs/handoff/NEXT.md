@@ -4,6 +4,10 @@ Updated: November 30, 2026 (UTC).
 
 ## Current work
 
+Latest follow-through: PR289, branch `fix/qa-hud-view-coordinates`, based on the convergence branch below. Source head `fbe0fd931ab91ecfe58ac27b8d8a27b2c05ce00d` fixes camera-child HUD scaling/touch conversion (#288, F-010) and adds bounded receipt/motion QA. Hosted run `46343062739` passed all five jobs, completing Debug at 03:24:55 UTC November 30. Downloaded summaries: Debug 185 / Release 142 tests, zero failures/skips. Local full Swift: 900 tests in 133 suites passed. Refreshed both-handed SE-layout plates show the formerly clipped stick rings and pause control inside the image. Full motion-image validation passed four runs. Exact artifacts, limitations and commands are recorded in `docs/review/hud-view-coordinates-288.md`.
+
+Next action is independent substantive review and dependent-stack adoption, not more implementation or self-merge. Physical-device performance and human whole-scene/playability acceptance remain open. The evidence documentation commit is not represented as independently CI-verified. No new gameplay, art or specification decision was made.
+
 Branch `fix/convergence-native-evidence` integrates the independently scoped registration, camera-space reaction and timestamp-fixture repairs on runtime `0668465`, pinned to SS-specs `5d559319fc54ff5d42b468c2f1ab40cf5a23e38c`. This is not main adoption.
 
 - Runtime PR283: source-bound historical building landmarks, original commit `72acb763`.
