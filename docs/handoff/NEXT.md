@@ -2,6 +2,19 @@
 
 Updated: November 30, 2026 (UTC).
 
+## Owner-approved V1 repair under corrected native validation, November 30, 20:39 UTC
+
+Owner accepted the bounded HUD-only repair at `2026-11-30T19:39:48.085Z`, recorded in `intent/2026-11-30-v1-hud-visibility.md`. This supersedes the older wait-for-V1-implementation-approval sentence below, not any art/root/physical/adoption/merge gate. Initial implementation `ad53c026079aaff5393751cc36a50b93daa91a14` and corrected source `1c093a82664f8ff02118d961f0c0cd5f1773f671` are pushed to PR298. The change reflows only the badge into a compact upper-HUD panel, preserves glyph/identity/accessibility and the reviewed caption floor, and leaves camera, controls, simulation, props, assets and bundled contracts unchanged. Current validation ledger: `docs/review/d134-v1-hud-visibility-repair.md`.
+
+Exact spec parity and Swift syntax parsing passed. Full local `swift test` passed **901 tests / 133 suites** in816.399s. Two local native launch attempts never executed tests and remain separate from the **real hosted Release failures**: initial `ad53c026`/run46502378726 has actual **144 passed / 2 failed / 0 skipped**. The native stroked22-point panel intersected the exposure meter and original boss attack AABB. Correction `1c093a82` reduces only panel reference height22 to18, without shrinking glyphs or weakening any assertion. Corrected full run **46505495262** remains in progress, with Swift/spec-parity/device-sitting already successful at20:39. No corrected native pass or independent V1 acceptance is claimed. Superseded initial/source-tooling runs46502378726 and46503143651 were cancellation-requested after preserving their state and failed Release evidence, to free corrected-source runner capacity. Canceled remaining jobs are not passes.
+
+Local launch diagnostics remain retained: blocked `host_support_mig_launch_app`, with overlapping restart query CoreSimulator405/Mach -308, not a proven root cause. No further local native retry. Do not treat redirected-output watchdog events as failed assertions.
+
+The new 162-combination renderer matrix covers viewport/hand/HUD-scale/safe-area/upgrade variants. Native instrumentation pins the original competent boss tick12795 and measures actual badge/glyph versus ring/telegraph bounds without changing replay timing. Original before source is `39b5772b43297059dc6795d1d15ef253fb367ec9`, with its preserved 2112x978 images. Hosted densities must be labeled, not claimed byte-identical across densities. Original manifests lack explicit render-camera scalars. New captures record them, and the comparison must state that absent baseline camera scalars cannot be asserted equal.
+
+Next: finish actual corrected hosted xcresult/image validation, package the original boss/dense before versus new after, and request a new independent visual check. Fail-closed publisher and31 normal/optimized mutation regressions already pass. Original36/100 BLOCK, V2, source-root/art admission, export NOT_QUALIFIED, issue292, physical/human acceptance and dependent-stack adoption/merge gates remain unchanged. No merge is authorized.
+
+
 ## Independent receipt delivered, November 30, 17:43 UTC: owner decision gate
 
 P (`prabu-openclaw`) completed supplemental visual review **6117381457**, submitted `2026-11-30T17:43:08Z`, state **COMMENTED**, exact reviewed commit `b82cdf19cf552f3a948470e2f325aa60dcf9a083`. Buzz completion event: `8f8d71141d99e5d75b85eb503736265ce668fb317af2188103f4d87b3665ff66`. P confirms all three published archive SHA256 values matched on his own review host before extraction. **Reviewer evidence access and the supplemental review are complete, not visual acceptance.** Exact hashes and findings: `docs/review/d134-visual-block-resolution.md`.
