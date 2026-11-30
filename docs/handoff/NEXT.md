@@ -2,6 +2,14 @@
 
 Updated: November 30, 2026 (UTC).
 
+## Hosted evidence retention correction, November 30, 11:08 UTC
+
+Run `46401213614` at `b82cdf19` completed Release successfully. Downloaded artifact `15370674129` reports **145 passed, zero failures/skips** in its actual xcresult (148 parameterized device executions). The authored comparison itself passed in25.794s, but its nested packet is absent from the artifact. This is an evidence-retention defect, not a native-test failure or visual approval. Debug was still running at11:07.
+
+The authored test wrote only to its simulator container. Existing whole-scene tests also mirror to the host `/tmp/ss-whole-scene-plates` used by artifact upload. CI's best-effort lookup of the requested simulator's app container does not guarantee access to the actual test container, including cloned destinations. The correction mirrors all nine authored PNGs, both manifests and all three diagnostic PNGs to the existing host artifact root on Simulator, with throwing atomic writes and exact byte read-back assertions. No runtime/art or capture geometry changes. Focused native Debug passed1 actual test/1 suite in19.530s, zero failures/skips, including read-back assertions for every mirrored file. All three diagnostic PNGs decode/hash-match in normal and optimized Python validation; all nine authored PNGs and all four supplemental files remain byte-identical to the published packet. The diagnostic manifest remains `34468f1a39d75151674307d10ed642e271e4d39b95769d7db15357859851f409`. Exact spec parity passed. Full Swift rerun and corrected hosted artifact validation are still pending, separately from the earlier145-test result.
+
+The10:48 owner-requested Buzz review call is `be9493f3aa21b7b34f86dea0146a6f642b3e6b7613f727dc4fb686411ac2a4be`. At11:07, neither it nor the original review thread/general channel had an independent claim or actual host receipt. Original36/100 BLOCK and every owner gate below remain open.
+
 ## Active independent-block resolution, 10:20 UTC owner request
 
 The owner asked to handle the independent visual block rather than continue passive polling. Original kerningcop **36/100 BLOCK** remains intact. New finding-by-finding work order and exact packet access: `docs/review/d134-visual-block-resolution.md`.

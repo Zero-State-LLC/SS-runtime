@@ -168,5 +168,26 @@ struct AuthoredPropComparisonTests {
             "limits": "Player position staged. No legal replay, art admission, physical FPS or inferred Meshy ground root. All prop sizes, textures and world placements unchanged."]
         try JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys])
             .write(to: out.appendingPathComponent("manifest.json"), options: .atomic)
+#if targetEnvironment(simulator)
+        // Xcode may execute tests in a cloned simulator, whose container is not
+        // returned by CI's get_app_container for the requested destination.
+        // Mirror the exact packet to the same host root as the whole-scene tests.
+        // Unlike best-effort evidence, a missing or changed mirror fails this test.
+        let host = URL(fileURLWithPath: "/tmp/ss-whole-scene-plates/authored-prop-comparison", isDirectory: true)
+        let files = records.compactMap { $0["file"] as? String } + [
+            "manifest.json", "supplemental-newsbox/manifest.json",
+            "supplemental-newsbox/shipping-control.png",
+            "supplemental-newsbox/foreground-hidden-DIAGNOSTIC.png",
+            "supplemental-newsbox/restored-control.png"]
+        try #require(files.count == records.count + 5)
+        for file in files {
+            let data = try Data(contentsOf: out.appendingPathComponent(file))
+            let destination = host.appendingPathComponent(file)
+            try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: destination, options: .atomic)
+            let retained = try Data(contentsOf: destination)
+            try #require(retained == data, "Hosted evidence must retain exact bytes: \(file)")
+        }
+#endif
     }
 }
