@@ -2,7 +2,15 @@
 
 Updated: November 30, 2026 (UTC).
 
-## Independent review delegation, 07:22 UTC
+## Lane pickup and findings, 07:53 UTC
+
+Owner asked us to pick up the open lanes at 07:48 UTC. Lane 1 code/spec and Lane 3 original-image inspection are now completed as **implementation-side checks**, not independent approval. Buzz claim `d7f097ab` notified Galadriel to avoid duplicate work. P retains Lane 2. Detailed findings, exact review pin, source spans and commands: `docs/review/d134-lanes-1-3-followthrough.md`.
+
+Fresh focused Swift run passed 16 warning tests, including armed/imminent boundary cases, and exact specification parity passed. No blocking warning/caption regression identified. Visual inspection confirmed repaired caption/badge text overlap, but retained two medium limitations: **V1**, pre-existing badge occlusion of the boss ring/attack area; **V2**, foreground scenery partly occludes the newsbox comparison and staged Player. Full canvas containment is not unobstructed visibility. Neither visual/physical acceptance nor independent stack adoption is closed.
+
+Both cef01167/run46370857469 and docs-only9e46d5c2/run46373270406 hosted Release artifacts independently report145 passing tests, zero failures/skips. Both144-image route packets fully decoded, with3 replay identities/all14 milestones validated and manifest `9e305ea2772cb378f6413e6a8f995f895da8e281df9244228ec6c0db754ec52b`. Debug remained pending at07:52. Next action: continue CI/artifact monitoring, retain V1/V2 for the owner visual decision, and obtain genuinely independent review before adoption. Approved assets and export hashes remain unchanged; export remains NOT_QUALIFIED.
+
+## Independent review delegation, 07:22 UTC (historical)
 
 Owner approved delegation on November 30, 2026 at 07:21 UTC. Buzz thread `c37bbdfe` records the original request; delegation message `c8215a82` directly notified P and Galadriel. Review pin remains `cef01167abb5e6b41a1dc2718d8098eec6c5d0aa`, with source/tooling `2007a2d4` and immutable PR286 base `5c51d844`.
 
