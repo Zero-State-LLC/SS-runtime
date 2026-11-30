@@ -108,18 +108,24 @@ struct WholeScenePlateExportTests {
             let session = GameSession(simulation: try Simulation.make(seed: seed))
             session.audioSettings = .init(effectsEnabled: false, hapticsEnabled: false, musicEnabled: false)
             var pilot = ProbePilot(profile: profile, arena: session.simulation.state.arena)
+            // Match PacingProbe's actual profile driver, including its perception
+            // history and pilot advancement during the upgrade-choice tick.
+            // Reusing only its daily seed silently turns firstRun into another route.
+            var history: [PresentationSnapshot] = []
             var captured = Set<String>()
             var plates: [[String: Any]] = []
             var rejectedViewportCaptures: [String: Int] = [:]
             for _ in 0..<40_000 {
                 let before = session.snapshot
+                history.append(before)
+                if history.count > profile.perceptionDelayTicks + 1 { history.removeFirst() }
+                let command = pilot.command(try #require(history.first))
                 if before.upgradePending {
                     session.pendingUpgradeChoice = UpgradeID.ricochetPulse.selectionIndex
                     session.moveX = 0
                     session.moveY = 0
                     session.dodgePressed = false
                 } else {
-                    let command = pilot.command(before)
                     session.moveX = command.moveX
                     session.moveY = command.moveY
                     session.dodgePressed = command.dodge
@@ -177,6 +183,12 @@ struct WholeScenePlateExportTests {
             }
             try requireSetup(session.snapshot.outcome.isTerminal && !session.scenarioSeeded,
                              name: "bounded legal route \(profile.name)", session: session)
+            if profile.name == "firstRun" {
+                // Pin the existing daily failure, not just any terminal outcome.
+                try #require(session.snapshot.outcome == .failure)
+                try #require(session.snapshot.tick == 19_681)
+                try #require(captured.contains("failure"))
+            }
             let digest = session.simulation.state.digest()
             let envelope = ReplayEnvelope(identity: .current, seed: seed,
                                           commands: session.commandLog, expectedFinalDigest: digest)
