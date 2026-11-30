@@ -2,6 +2,18 @@
 
 Updated: November 30, 2026 (UTC).
 
+## Actual corrected Debug failed, November 30, 21:36 UTC
+
+Exact HUD source `1c093a82664f8ff02118d961f0c0cd5f1773f671`, run **46505495262**, downloaded Debug artifact **15426222648**: actual xcresult **188 passed / 1 failed / 0 skipped**, 189 total, result **Failed**. Overall run is **FAILURE**, not green. Evidence: `../delivery/d134-v1-hud-repair/debug-1c093a82-red-receipt.md` and `../delivery/d134-v1-hud-repair/hosted-1c093a82-debug-summary.json`. Recurrence recorded in issue **292** comment **7292644987** and PR **298** comment **7292645667**.
+
+`PropOcclusionMotionTests.testLivePropEntryExitReversalAndRestoration` exceeded the unchanged180s expectation `speed-half-normal live entry, reversal and clearance`. Motion test source is unchanged from `b82cdf19`; this is the same observed signature tracked in open#292, not proof of a HUD cause or root attribution. No timeout/assertion/coverage was weakened. Retained **UNVALIDATED_OBSERVATIONS**: full-normal162 callbacks/123.971397458s/done tick1644; full-reduced162/111.086546458s/done tick1644; half-normal250/186.115364750s/exit tick1717, **no done**. Half-reduced observations and the final four-stream manifest are absent. This is an **incomplete failed motion packet**, not late success or full motion-validation. Instrumented callback spans are not shipping frame times or physical performance.
+
+Release actual **146/0/0** and P's static-image review **6120781518** remain separate bounded evidence, not an override of red Debug. All144 Debug legal-route PNGs fully decode/nonblank/hash-check; manifest/replay/image identities match same-head Release exactly (manifest `d4673c900d692aced79a1737fee66dfb7912030a879b1f249bb05f79b66d7a69`). Visual review stays pinned to1c093a82 and the unchanged Release-derived archive. Changed-code/regression review remains open.
+
+Already-running docs-only runs `77e2b455`/`46513864646` and `001f560c`/`46516532642` exercise unchanged App/AppTests/Core/scripts/CI source, per the retained empty source diff. A later pass is only a later occurrence, **not diagnosis, a fix, timeout repair or erasure of this failure**. No redundant old-head rerun was launched. Next: retain and diagnose the recurrence without weakening checks, and obtain the independent changed-code/regression review. Preserve#292 and every V2/root/art/export/physical/human/adoption/merge gate. No merge or issue closure authorized. Detailed ledger: `docs/review/d134-v1-hud-visibility-repair.md`. Earlier pending-Debug checkpoints below are historical and superseded only as to this completed result.
+
+Retained full-normal/full-reduced observations reach done, but half-normal ends at exit/tick1717 without done. The full unchanged motion validator rejects the absent `prop-motion-debug/manifest.json` with **INVALID / exit1**, expected for this incomplete failed packet. Fresh full-image packaging decoded144 Debug PNGs with all14 milestones, and all **148** same-head Debug/Release packet files are byte-identical: manifest,144 PNGs and3 replays. Manifest remains `d4673c900d692aced79a1737fee66dfb7912030a879b1f249bb05f79b66d7a69`.
+
 ## Independent V1 visual lane delivered, November 30, 21:24 UTC
 
 P's actual supplemental review **6120781518**, `2026-11-30T21:21:33Z`, **COMMENTED**, is pinned to exact corrected source `1c093a82664f8ff02118d961f0c0cd5f1773f671`. His Mac mini host reports ZIP/JSON hashes matched and all20 per-file hashes verified. Findings: boss ring/attack zone uncovered, glyph preserved, selected boss/dense caption/control separation and accessibility pairs clean, no new issue observed. **No visual blocker to this bounded HUD repair in these supplied states.** This is not PR approval or owner/human acceptance.

@@ -1,6 +1,27 @@
 # V1 bounded HUD visibility repair
 
-Date: November 30, 2026. Status: corrected implementation under native validation, not visual acceptance.
+Date: November 30, 2026. Status: corrected Release validated; actual Debug failed, not full native acceptance.
+
+## New preserved Debug recurrence, November 30, 21:36 UTC
+
+Exact corrected HUD source `1c093a82664f8ff02118d961f0c0cd5f1773f671`, hosted run **46505495262**, downloaded Debug artifact **15426222648**: actual xcresult **188 passed / 1 failed / 0 skipped**, 189 total, result **Failed**. The overall run is **FAILURE**, not green. Source evidence: `../delivery/d134-v1-hud-repair/debug-1c093a82-red-receipt.md` and `../delivery/d134-v1-hud-repair/hosted-1c093a82-debug-summary.json`. Preserved recurrence receipts: issue **292**, comment **7292644987**, and PR **298**, comment **7292645667**.
+
+`PropOcclusionMotionTests.testLivePropEntryExitReversalAndRestoration` exceeded its unchanged **180-second** expectation, `speed-half-normal live entry, reversal and clearance`. This repeats the signature tracked in open #292. Motion test source has an empty diff against `b82cdf19`. Neither root attribution nor a HUD cause is established. No timeout, assertion or coverage was weakened.
+
+Retained motion data are **UNVALIDATED_OBSERVATIONS**, not a complete successful packet:
+
+| Stream | Callbacks | DisplayTime span | Final phase / tick |
+| --- | --- | --- | --- |
+| full-normal | 162 | 123.971397458s | done / 1644 |
+| full-reduced | 162 | 111.086546458s | done / 1644 |
+| half-normal | 250 | 186.115364750s | exit / 1717, no done |
+
+Half-reduced observations and the final four-stream manifest are absent. Root freshly ran the full unchanged motion validator against this retained packet: **INVALID**, missing `prop-motion-debug/manifest.json`, **exit 1**. This is the expected fail-closed result for an incomplete failed packet, not a validator defect or a motion-validation pass. This is an **incomplete failed motion packet**, not a late successful capture or full motion-validation pass. Screenshot-instrumented callback spans are not shipping frame times or physical performance measurements. Root cause remains unproven beyond the observed timing/capture failure.
+
+Separate bounded evidence remains valid: Release actual **146/0/0**; a fresh `package_legal_route` execution fully decoded all **144** Debug legal-route images, retaining the same manifest `d4673c900d692aced79a1737fee66dfb7912030a879b1f249bb05f79b66d7a69`. All144 Debug legal-route PNGs are nonblank and hash-checked, all14 milestones validate, and fresh verification proves all **148** same-head Debug/Release packet files byte-identical: one manifest,144 PNGs and3 replays. P's independent static-image review **6120781518** stays pinned to `1c093a82` and the unchanged Release-derived archive. Neither Release nor the visual review overrides red Debug or supplies missing motion evidence.
+
+Already-running docs-only occurrences `77e2b455` / `46513864646` and `001f560c` / `46516532642` exercise unchanged App/AppTests/Core/scripts/CI source, per the retained empty source diff from `1c093a82`. Any later pass is a later occurrence, **not diagnosis, timeout repair, a fix or erasure of this failure**. No redundant old-head rerun was launched. Changed-code/regression review remains open. Preserve #292, original failures and all V2/root/art/export/physical/human/adoption/merge gates. No merge or issue closure is authorized. Earlier pending-Debug statements below are historical checkpoints superseded by this result only.
+
 
 ## Authority and scope
 
@@ -65,4 +86,4 @@ The changed-code/regression lane requested from Galadriel or a claiming independ
 
 ## Next actions
 
-Complete corrected-source Debug native and full motion-image validation with unchanged assertions. Retain any failures honestly. Obtain the still-open independent changed-code/regression review, and record its exact source and findings. Actual visual reviewer-host receipt/findings are delivered in6120781518, so do not continue polling that completed visual lane. Preserve the first candidate's two real native failures and separate historical `b82cdf19` 187/188 motion timeout/open issue292. Local launch failures are not the cause of the hosted assertion failures.
+Retain and diagnose the actual corrected-source Debug recurrence recorded at21:36 without weakening assertions or treating later docs-only passes as a fix. Full four-stream motion validation remains incomplete, with half-reduced observations and the final manifest absent. Obtain the still-open independent changed-code/regression review, and record its exact source and findings. Actual visual reviewer-host receipt/findings are delivered in6120781518, so do not continue polling that completed visual lane. Preserve the first candidate's two real native failures and separate historical `b82cdf19` 187/188 motion timeout/open issue292. Local launch failures are not the cause of the hosted assertion failures.
