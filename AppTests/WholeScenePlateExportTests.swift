@@ -39,6 +39,7 @@ struct WholeScenePlateExportTests {
 
     private enum CaptureSetupError: Error {
         case notReady(name: String, tick: UInt64)
+        case actorOutsideViewport
     }
 
     /// Throw before rendering or writing a success manifest. A bounded loop is not proof of readiness.
@@ -101,11 +102,15 @@ struct WholeScenePlateExportTests {
         var runs: [[String: Any]] = []
         var allCaptured = Set<String>()
         for profile in [ProbePilot.Profile.competent, .loud, .firstRun] {
-            let session = GameSession(simulation: try Simulation.make(seed: 1))
+            // Existing DeviceSittingQA daily first-run fixture reaches both blackout
+            // and genuine failure. Seed 1 succeeds even for the first-run pilot.
+            let seed: UInt64 = profile.name == "firstRun" ? 9_972_847_794_717_746_389 : 1
+            let session = GameSession(simulation: try Simulation.make(seed: seed))
             session.audioSettings = .init(effectsEnabled: false, hapticsEnabled: false, musicEnabled: false)
             var pilot = ProbePilot(profile: profile, arena: session.simulation.state.arena)
             var captured = Set<String>()
             var plates: [[String: Any]] = []
+            var rejectedViewportCaptures: [String: Int] = [:]
             for _ in 0..<40_000 {
                 let before = session.snapshot
                 if before.upgradePending {
@@ -143,9 +148,19 @@ struct WholeScenePlateExportTests {
                 ]
                 for (name, ready) in predicates where ready && !captured.contains(name) {
                     try requireSetup(ready && !session.scenarioSeeded, name: name, session: session)
-                    var plate = try renderAndExportSuite(
-                        prefix: "route-\(profile.name)-\(name)", session: session,
-                        includeOverlay: false, includeDeuteranopia: true)
+                    let requiresBossInViewport = name == "boss-combat" || name == "authority-court"
+                    if requiresBossInViewport && snap.tick % 15 != 0 { continue }
+                    var plate: [String: Any]
+                    do {
+                        plate = try renderAndExportSuite(
+                            prefix: "route-\(profile.name)-\(name)", session: session,
+                            includeOverlay: false, includeDeuteranopia: true,
+                            requiredVisibleNodeName: requiresBossInViewport
+                                ? snap.boss.map { "sprite-enemy-\($0.id.raw)" } : nil)
+                    } catch CaptureSetupError.actorOutsideViewport {
+                        rejectedViewportCaptures[name, default: 0] += 1
+                        continue
+                    }
                     plate["milestone"] = name
                     plate["objectiveNode"] = snap.objectiveNode.rawValue
                     plate["outcome"] = snap.outcome.rawValue
@@ -163,7 +178,7 @@ struct WholeScenePlateExportTests {
             try requireSetup(session.snapshot.outcome.isTerminal && !session.scenarioSeeded,
                              name: "bounded legal route \(profile.name)", session: session)
             let digest = session.simulation.state.digest()
-            let envelope = ReplayEnvelope(identity: .current, seed: 1,
+            let envelope = ReplayEnvelope(identity: .current, seed: seed,
                                           commands: session.commandLog, expectedFinalDigest: digest)
             let replay = try Simulation.execute(envelope).get()
             try #require(replay.digest == digest)
@@ -176,23 +191,24 @@ struct WholeScenePlateExportTests {
             let replayObject: [String: Any] = [
                 "schemaVersion": ContractVersions.replaySchema, "rulesetVersion": ContractVersions.ruleset,
                 "contentVersion": ContractVersions.content, "arenaVersion": ContractVersions.arena,
-                "seed": 1, "commands": commands, "expectedFinalDigest": digest
+                "seed": seed, "commands": commands, "expectedFinalDigest": digest
             ]
             let replayData = try JSONSerialization.data(withJSONObject: replayObject, options: [.sortedKeys])
             let loaded = try ReplayEnvelope.load(json: replayData).get()
             try #require(loaded.commands == session.commandLog)
             let replayFile = "route-\(profile.name)-replay.json"
             try replayData.write(to: Self.outDir.appendingPathComponent(replayFile), options: .atomic)
-            runs.append(["profile": profile.name, "seed": 1, "upgrade": "ricochetPulse",
+            runs.append(["profile": profile.name, "seed": seed, "upgrade": "ricochetPulse",
                          "tick": session.snapshot.tick, "outcome": session.snapshot.outcome.rawValue,
                          "digest": digest, "replayDigest": replay.digest, "replayFile": replayFile,
                          "scenarioSeeded": session.scenarioSeeded, "plates": plates,
+                         "rejectedViewportCaptures": rejectedViewportCaptures,
                          "missingMilestones": required.filter { !captured.contains($0) }])
         }
         let manifest: [String: Any] = [
             "schemaVersion": "legal-route-plates-001", "specificationCommit": ContractVersions.specificationCommit,
             "status": "CAPTURED_AWAITING_VISIBILITY_AND_OWNER_REVIEW",
-            "scope": "seed 1, three scripted profiles, Ricochet Pulse; no physical performance or human playability claim",
+            "scope": "seed 1 competent/loud and pinned daily seed 9972847794717746389 firstRun, Ricochet Pulse; no physical performance or human playability claim",
             "missingMilestones": required.filter { !allCaptured.contains($0) }, "runs": runs
         ]
         let data = try JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys])
@@ -616,7 +632,8 @@ struct WholeScenePlateExportTests {
         prefix: String,
         session: GameSession,
         includeOverlay: Bool,
-        includeDeuteranopia: Bool
+        includeDeuteranopia: Bool,
+        requiredVisibleNodeName: String? = nil
     ) throws -> [String: Any] {
         let viewport = CGSize(width: 704, height: 326)
         let view = SKView(frame: CGRect(origin: .zero, size: viewport))
@@ -648,6 +665,18 @@ struct WholeScenePlateExportTests {
             width: halfW * 2,
             height: halfH * 2
         )
+        if let name = requiredVisibleNodeName {
+            let sprite = try #require(scene.childNode(withName: "//\(name)") as? SKSpriteNode)
+            let x0 = -sprite.size.width * sprite.anchorPoint.x
+            let y0 = -sprite.size.height * sprite.anchorPoint.y
+            let corners = [CGPoint(x: x0, y: y0), CGPoint(x: x0 + sprite.size.width, y: y0),
+                           CGPoint(x: x0, y: y0 + sprite.size.height),
+                           CGPoint(x: x0 + sprite.size.width, y: y0 + sprite.size.height)]
+                .map { scene.convert($0, from: sprite) }
+            guard corners.allSatisfy({ crop.insetBy(dx: 4, dy: 4).contains($0) }) else {
+                throw CaptureSetupError.actorOutsideViewport
+            }
+        }
         let tex = try #require(view.texture(from: scene, crop: crop))
         let cg = tex.cgImage()
         let nativeImage = UIImage(cgImage: cg)
@@ -684,6 +713,9 @@ struct WholeScenePlateExportTests {
             "snapshotFriendlyProjectileCount": snap.projectiles.filter { !$0.hostile }.count,
             "snapshotAwareEnemyCount": snap.enemies.filter { !$0.unaware }.count,
             "populationScope": "authoritative snapshot, not viewport visibility",
+            "requiredVisibleNodeName": requiredVisibleNodeName ?? "none",
+            "requiredActorViewportContained": requiredVisibleNodeName != nil,
+            "viewportQualificationScope": "sprite canvas containment only; HUD overlap and occlusion require image review",
             "setupKind": prefix == "03-dense-lockdown-encounter" ? "staged-scenario-hooks" : "ordinary-commands",
             "snapshotProjectileCount": snap.projectiles.count,
             "files": files
