@@ -95,6 +95,13 @@ public struct ReceiptArchive {
     }
 
     public func listEntries() throws -> [ReceiptArchiveEntry] {
+        try listEntries(creationDate: { url in
+            try url.resourceValues(forKeys: [.creationDateKey]).creationDate
+        })
+    }
+
+    // Keep filesystem reads real while allowing tests to establish exact timestamp ties.
+    func listEntries(creationDate: (URL) throws -> Date?) throws -> [ReceiptArchiveEntry] {
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         let candidates = try fileManager.contentsOfDirectory(
             at: directory,
@@ -103,12 +110,11 @@ public struct ReceiptArchive {
         )
         .filter { $0.pathExtension == "json" }
         .map { url -> (url: URL, date: Date, name: String) in
-            let date = (try? url.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast
+            let date = (try? creationDate(url)) ?? .distantPast
             return (url, date, url.lastPathComponent)
         }
         .sorted { lhs, rhs in
-            if lhs.date != rhs.date { return lhs.date < rhs.date }
-            return lhs.name.utf8.lexicographicallyPrecedes(rhs.name.utf8)
+            Self.precedes((lhs.date, lhs.name), (rhs.date, rhs.name))
         }
 
         return try candidates.map { item in
@@ -123,6 +129,12 @@ public struct ReceiptArchive {
                 serialized: serialized
             )
         }
+    }
+
+    // Compare raw UTF-8, including canonically equivalent but byte-distinct names.
+    static func precedes(_ lhs: (date: Date, name: String), _ rhs: (date: Date, name: String)) -> Bool {
+        if lhs.date != rhs.date { return lhs.date < rhs.date }
+        return lhs.name.utf8.lexicographicallyPrecedes(rhs.name.utf8)
     }
 
     private func enforceRetentionLimit() throws {
