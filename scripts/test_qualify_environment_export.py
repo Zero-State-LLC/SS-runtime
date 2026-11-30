@@ -3,6 +3,7 @@
 import copy
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -60,6 +61,17 @@ else:
         self.assertEqual(report["result"], "PINNED_CANDIDATE_REPRODUCES_APPROVED_OUTPUTS")
         self.assertEqual(len(report["runs"]), 2)
         self.assertEqual(json.loads((self.root / "evidence/qualification.json").read_text()), report)
+
+    def test_relative_evidence_outside_repo(self):
+        original = Path.cwd()
+        try:
+            os.chdir(self.root)
+            report = q.qualify(self.pin, self.renderer, self.artifact, Path("relative-evidence"), self.repo)
+        finally:
+            os.chdir(original)
+        self.assertEqual(report["result"], "PINNED_CANDIDATE_REPRODUCES_APPROVED_OUTPUTS")
+        self.assertTrue((self.root / "relative-evidence/run-2" / (q.ASSETS[0] + "@4x.png")).is_file())
+        self.assertFalse((self.repo / "relative-evidence").exists())
 
     def test_unknown_and_altered_identity_rejected(self):
         for key in ("rendererSHA256", "platform", "dependencies", "sources", "catalogSHA256", "pythonSHA256"):

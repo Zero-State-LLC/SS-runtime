@@ -22,7 +22,7 @@ python -s scripts/test_qualify_environment_export.py
 python -s -O scripts/test_qualify_environment_export.py
 ```
 
-The eight process/mutation tests passed normally and optimized. A newly created venv installed the pinned dependencies and passed the same eight tests. Tests use an explicitly synthetic executable, not Blender acceptance. Parent discarded the worker's earlier mock-success implementation and tests before integration.
+The initial eight process/mutation tests passed normally and optimized. A newly created venv installed the pinned dependencies and passed the same eight tests. A ninth regression now verifies relative evidence paths from outside the repository: the tool resolves paths before invoking its subprocess in the repository working directory. All nine passed in the clean venv normally (23.197 seconds) and optimized (19.007 seconds). Tests use an explicitly synthetic executable, not Blender acceptance. Parent discarded the worker's earlier mock-success implementation and tests before integration.
 
 ## Actual candidate, November 30, 2026
 

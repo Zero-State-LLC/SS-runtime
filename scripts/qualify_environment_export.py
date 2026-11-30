@@ -99,7 +99,8 @@ def approved_hashes(repo):
 
 
 def qualify(pin, renderer, renderer_root, evidence, repo=ROOT):
-    evidence = Path(evidence)
+    evidence = Path(evidence).resolve()
+    repo = Path(repo).resolve()
     require(not evidence.exists(), "evidence directory must be new; stale outputs forbidden")
     actual = measure(renderer, renderer_root, repo)
     require(pin == actual, "measured environment differs from pin or pin is incomplete")
