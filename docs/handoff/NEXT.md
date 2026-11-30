@@ -2,6 +2,18 @@
 
 Updated: November 30, 2026 (UTC).
 
+## Independent receipt delivered, November 30, 17:43 UTC: owner decision gate
+
+P (`prabu-openclaw`) completed supplemental visual review **6117381457**, submitted `2026-11-30T17:43:08Z`, state **COMMENTED**, exact reviewed commit `b82cdf19cf552f3a948470e2f325aa60dcf9a083`. Buzz completion event: `8f8d71141d99e5d75b85eb503736265ce668fb317af2188103f4d87b3665ff66`. P confirms all three published archive SHA256 values matched on his own review host before extraction. **Reviewer evidence access and the supplemental review are complete, not visual acceptance.** Exact hashes and findings: `docs/review/d134-visual-block-resolution.md`.
+
+Verdict remains **BLOCKED / DECISION_PENDING**. Bounded caption repair passes the supplied boss/dense after states. V1 remains a pre-existing blocker: opaque badge obscures boss ring/attack telegraph in both before/after frames. V2's reversible diagnostic makes apparent newsbox/Player contact and height inspectable, but shipping controls remain obstructed and source-root/legal/physical acceptance is not established. All nine authored families received apparent in-scene findings at1000 permille, not physical/root measurements. Original kerningcop **36/100 BLOCK**, unknown roots, mixed-style owner art direction, export **NOT_QUALIFIED**, physical/human and dependent-stack adoption/merge gates remain unchanged. No41-percent scale adoption or art/runtime change.
+
+Native/hosted evidence was already completed at later test-only retention head `8898b045f1c2356f937806ce8cff75c665867ad0`: CI `46407187151` all five jobs succeeded, actual Debug188/Release145 zero failures/skips, all14 authored/supplemental files verified and byte-identical between same-head configurations, and full four-stream motion image validator passed. PR298 receipt `7277782385` records that evidence. Hosted1408x652 and published local2112x978 images are different densities at704x326 points, not byte-identical across densities. Do not redownload or repoll completed runs. P's review remains pinned to `b82cdf19` and unchanged published archives, not a later-head approval.
+
+Prior `b82cdf19` Debug187/188 motion180s timeout remains preserved and open in issue292, receipt `7277781967`. The later passing occurrence is not diagnosis or cause repair. No timeout/coverage was weakened.
+
+**Stop review-receipt polling: requested receipt and substantive verdict are now delivered. Next action requires owner approval of a bounded V1 HUD/camera repair scope and disposition of V2/source-root/art admission.** Do not silently move badge/props, replace art, change accepted specs, declare export/playability acceptance or merge. Earlier pending-review/CI statements below are historical checkpoints, superseded by this section only for completion status.
+
 ## Hosted evidence retention correction, November 30, 11:08 UTC
 
 Run `46401213614` at `b82cdf19` completed Release successfully. Downloaded artifact `15370674129` reports **145 passed, zero failures/skips** in its actual xcresult (148 parameterized device executions). The authored comparison itself passed in25.794s, but its nested packet is absent from the artifact. This is an evidence-retention defect, not a native-test failure or visual approval. Debug was still running at11:07.
