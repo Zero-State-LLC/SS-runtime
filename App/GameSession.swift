@@ -193,9 +193,12 @@ final class GameSession {
         let reactionDirection = use25DCameraSpaceFacing
             ? ClipFrameLibrary.cameraSpaceDirection(forFacing: simulation.state.player.facing)
             : ClipFrameLibrary.direction(forFacing: simulation.state.player.facing)
-        let enemyDirection: (VecQ8) -> String = use25DCameraSpaceFacing
-            ? ClipFrameLibrary.cameraSpaceDirection(forFacing:)
-            : ActorClipProjection.direction(for:)
+        let enemyDirection: (VecQ8) -> String = { velocity in
+            if self.use25DCameraSpaceFacing {
+                return ClipFrameLibrary.cameraSpaceDirection(forFacing: velocity)
+            }
+            return ActorClipProjection.direction(for: velocity)
+        }
         reactions.ingest(result, previousEnemies: enemiesBefore, currentEnemies: simulation.state.enemies,
                          playerDirection: reactionDirection, enemyDirection: enemyDirection)
 #if DEBUG
