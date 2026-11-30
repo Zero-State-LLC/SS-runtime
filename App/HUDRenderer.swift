@@ -119,7 +119,7 @@ final class HUDRenderer {
             // Keep the glyph's size and badge width, but reserve a shallow
             // upper-HUD band above the meters instead of covering world cues.
             let compact = projector.mapped(
-                HUDRect(x: reference.x, y: 2, width: reference.width, height: 22),
+                HUDRect(x: reference.x, y: 2, width: reference.width, height: 18),
                 hudScale: hudScale, informational: true
             )
             let pause = projector.mappedControl(HUDElement.pause.topLeftReferenceRect(handedness: handedness))
