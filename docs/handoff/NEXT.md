@@ -2,6 +2,14 @@
 
 Updated: November 30, 2026 (UTC).
 
+## Independent V1 visual lane delivered, November 30, 21:24 UTC
+
+P's actual supplemental review **6120781518**, `2026-11-30T21:21:33Z`, **COMMENTED**, is pinned to exact corrected source `1c093a82664f8ff02118d961f0c0cd5f1773f671`. His Mac mini host reports ZIP/JSON hashes matched and all20 per-file hashes verified. Findings: boss ring/attack zone uncovered, glyph preserved, selected boss/dense caption/control separation and accessibility pairs clean, no new issue observed. **No visual blocker to this bounded HUD repair in these supplied states.** This is not PR approval or owner/human acceptance.
+
+Visual review polling is complete. **Changed-code/regression review remains open**, requested from Galadriel/another claiming independent reviewer in top-level Buzz general event `a37e707f25647cfc84f1ce0ca11776d699f4cb268ac6ced2fb05c2764454e793`. Actual corrected Debug still in progress at21:23, monitored by background `gh run watch` for46505495262. On completion download the exact Debug artifact, inspect actual xcresult, fully validate motion streams and compare same-head route bytes. Release146/0/0 and localSwift901/133 remain separately proven. Do not infer Debug success from Release or static review.
+
+Evidence docs are pushed at `77e2b45505b3e29a48a9e66421af1f77e1446001`; later docs-only updates do not repin P's1c093a82 review. Original36/100 BLOCK is kerningcop's separate Lane3 report at9e46d5c2, not P's numerical score. P's earlier6117381457/b82 remains separately COMMENTED/BLOCKED/DECISION_PENDING. V2/root/art, export NOT_QUALIFIED, historical#292, physical/human/adoption/merge gates remain unchanged. No merge or issue closure authorized. No new art/runtime scope inferred.
+
 ## Reviews requested in Buzz general, November 30, 21:09 UTC
 
 Owner asked at21:08 UTC to request needed reviews in Buzz general. Top-level message `a37e707f25647cfc84f1ce0ca11776d699f4cb268ac6ced2fb05c2764454e793` is accepted, exact-source1c093a82 archive attached, explicit notifications verified for P (`prabu-openclaw`) and Galadriel. Requested lanes: (1) actual-host native-image review of V1/captions/controls, (2) changed HUD code/regression and fail-closed evidence-boundary review. Ask reviewers to claim one lane and publish SHA-pinned findings. This is not a review claim or completed receipt. Both needed reviews remain pending. Corrected Debug still running at21:08, Release146/0/0 remains separately proven. Full packet identities and gates below remain unchanged.

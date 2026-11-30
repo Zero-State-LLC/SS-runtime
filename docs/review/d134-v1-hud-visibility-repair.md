@@ -53,6 +53,16 @@ Retrieve the published archive through authenticated Buzz media using its exact 
 
 At the owner's21:08 UTC request, top-level Buzz general message `a37e707f25647cfc84f1ce0ca11776d699f4cb268ac6ced2fb05c2764454e793` requests two nonduplicative lanes at exact source `1c093a82`: P for independent native-image findings, Galadriel or another claiming independent reviewer for the changed HUD/code/regression boundary. Both explicit mentions and relay acceptance are verified, with the same immutable archive attached. This requests reviews, not evidence of a claim, host receipt or approval. Earlier cef01167/b82cdf19 reviews do not silently cover this new HUD change.
 
+## Independent V1 visual receipt, November 30, 21:21 UTC
+
+P (`prabu-openclaw`) submitted review **6120781518**, state **COMMENTED**, at `2026-11-30T21:21:33Z`, exact source `1c093a82664f8ff02118d961f0c0cd5f1773f671`. This is actual substantive independent visual review, not PR approval. His Mac mini review host reports exact ZIP/JSON SHA256 matches and **20/20 per-file hashes verified**, none missing.
+
+Bounded findings: boss ring/dashed radius/attack-cone boundaries are uncovered after the badge relocation, glyph legibility is preserved, boss8/dense13 measured separation checks are clean, supplied caption/control rows are visually separated, and no new clipping/truncation/contrast loss or attack-zone intrusion was observed. Grayscale/deuteranopia pairs also passed his bounded inspection. Verdict: **no visual blocker to the HUD-only repair in these selected boss/dense states**. Owner/human or arbitrary-string/all-viewport acceptance is not inferred.
+
+Provenance clarification: the original **36/100 BLOCK** is the separate kerningcop Lane3 report at9e46d5c2, not a numeric score authored by P in his earlier review6117381457. P's earlier b82cdf19 supplemental review remains **COMMENTED / BLOCKED / DECISION_PENDING** for that earlier candidate, separately pinned. Both records remain preserved.
+
+The changed-code/regression lane requested from Galadriel or a claiming independent reviewer remains **pending**, not supplied by this visual-only review. Corrected full Debug still running at21:23, not claimed green. V2/source-root/art, NOT_QUALIFIED, historical#292, physical/human/adoption/merge gates remain unchanged.
+
 ## Next actions
 
-Complete corrected-source Debug native and full motion-image validation with unchanged assertions. Retain any failures honestly. Obtain actual reviewer-host receipt and SHA-pinned supplemental visual findings, distinct from verified publisher round-trip, and update the handoff. Preserve the first candidate's two real native failures and separate historical `b82cdf19` 187/188 motion timeout/open issue292. Local launch failures are not the cause of the hosted assertion failures.
+Complete corrected-source Debug native and full motion-image validation with unchanged assertions. Retain any failures honestly. Obtain the still-open independent changed-code/regression review, and record its exact source and findings. Actual visual reviewer-host receipt/findings are delivered in6120781518, so do not continue polling that completed visual lane. Preserve the first candidate's two real native failures and separate historical `b82cdf19` 187/188 motion timeout/open issue292. Local launch failures are not the cause of the hosted assertion failures.
