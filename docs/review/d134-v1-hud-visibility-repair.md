@@ -1,6 +1,23 @@
 # V1 bounded HUD visibility repair
 
-Date: November 30, 2026. Status: corrected Release validated; actual Debug failed, not full native acceptance.
+Date: November 30, 2026. Status: later source-identical native occurrences validated; original Debug failure retained; independent code review pending.
+
+## Consolidated native checkpoint, November 30, 22:28 UTC
+
+All five jobs succeeded in each later run below. Both native artifacts from each run were downloaded and their actual xcresults inspected, not inferred from CI badges. Each actual Debug summary reports **189 passed / 0 failed / 0 skipped**; each Release summary reports **146 passed / 0 failed / 0 skipped**.
+
+| Tested documentation head | Hosted run | Debug artifact | Release artifact |
+| --- | --- | --- | --- |
+| `77e2b45505b3e29a48a9e66421af1f77e1446001` | `46513864646` | `15427982748` | `15425937706` |
+| `001f560c092523b9b9794ccfcad8b22ae6d51b5c` | `46516532642` | `15428929460` | `15427191275` |
+| `d7d5cb7af423105e4c3c7be7f02b332b0ff2509f` | `46519388907` | `15429547037` | `15428163330` |
+
+For every Debug occurrence, the unchanged full motion validator returned **COMPARISON_EVIDENCE_VALID**, **4 runs**, **imagesValidated: true**, not metadata-only. Both configurations of every occurrence passed full decoding/nonblank/hash checks for144 legal-route PNGs, three replay identities and all14 milestones. All148 route packet files (manifest,144 PNGs,3 replays) are byte-identical across these six configurations and the original corrected1c093a82 Release packet. Route manifest remains `d4673c900d692aced79a1737fee66dfb7912030a879b1f249bb05f79b66d7a69`. Exact-run artifact provenance, xcresult summaries and motion validation JSON are retained under `../delivery/d134-v1-hud-repair/hosted-{77e2b455,001f560c,d7d5cb7a}-*`. The full renderer/test/Core/resource/script/CI diff from1c093a82 throughd7d5cb7a is empty.
+
+These are later passing occurrences on unchanged tested source, **not root-cause diagnosis, timeout repair or erasure** of run46505495262's actual188/1/0 and incomplete failed motion packet below. Keep #292 open. Python image validation does not certify simulation replay, shipping performance, physical/human acceptance or adoption. PR298 receipt7293333011 and issue292 receipt7293333675 record the first later pass; the remaining occurrences are consolidated here rather than recursively committing each docs-only CI completion.
+
+Independent **CODE-V1** is now fallback-claimed, not unclaimed: P's actual top-level Buzz claim `b9f3b8b742a38a54cf28ce4e742fa8fb8ed3f24e16c44f37990ceecc85e2b8f1` and update `2e1a26c713fff242487b10ec465a3d28dc6d6cae3eeeed2f01a78a7c52e9f8f4` schedule his SHA-pinned COMMENTED review at1c093a82 versus39b5772b unless Galadriel claims by approximately22:46 UTC. Claim acknowledged in718ef5c9. Actual substantive code findings remain pending. Timing-race/nondeterminism is a hypothesis, not established root attribution. Visual review6120781518 remains separately complete and pinned1c093a82, not repinned to these documentation heads. All V2/root/art/export/physical/human/adoption/merge gates remain unchanged. No merge or issue closure authorized.
+
 
 ## New preserved Debug recurrence, November 30, 21:36 UTC
 
@@ -86,4 +103,4 @@ The changed-code/regression lane requested from Galadriel or a claiming independ
 
 ## Next actions
 
-Retain and diagnose the actual corrected-source Debug recurrence recorded at21:36 without weakening assertions or treating later docs-only passes as a fix. Full four-stream motion validation remains incomplete, with half-reduced observations and the final manifest absent. Obtain the still-open independent changed-code/regression review, and record its exact source and findings. Actual visual reviewer-host receipt/findings are delivered in6120781518, so do not continue polling that completed visual lane. Preserve the first candidate's two real native failures and separate historical `b82cdf19` 187/188 motion timeout/open issue292. Local launch failures are not the cause of the hosted assertion failures.
+Native follow-through on the three completed source-identical occurrences is complete, including actual xcresults, full motion-image validation and both legal-route packets. Do not repeat finished downloads or create a recursive docs-only CI validation loop. Await P's fallback-scheduled independent CODE-V1 findings, inspect their exact source and address any reproducible blocker without expanding the approved HUD scope. Keep the original corrected-source188/1/0, incomplete failed packet and open#292 distinct from the later passing occurrences. Completed visual reviewer-host receipt/findings6120781518 require no further polling. Preserve initial22-point native failures, V2/root/art/export NOT_QUALIFIED and physical/human/adoption/merge gates. No merge or issue closure.
