@@ -15,7 +15,7 @@ Branch `fix/convergence-native-evidence` integrates the independently scoped reg
 
 ## Gates and next work order
 
-1. Obtain hosted native renderer test results before acceptance. The local simulator launch hung twice, including after reboot, and both samples show `host_support_mig_launch_app`. Integrated Debug app build and all 895 combined Swift tests passed. Baseline shipping Release build passed. The exact hosted run/head and pending checks are recorded in the ledger; local tests are not a substitute for renderer execution.
+1. Hosted native renderer verification is complete for integration commit `661793683fb43cc874be6950d47444f5daf65bda`: run `46334175199` passed all five jobs, finishing Debug at 02:07:49 UTC on November 30, 2026. Downloaded xcresult summaries report Debug 184 tests and Release 141 tests, zero failures or skips. Current Debug motion evidence independently passed full image validation for four runs. The local simulator launch limitation remains unresolved, but does not invalidate the separately successful hosted execution. The final handoff commit changes documentation only; its own CI is not claimed as completed.
 2. Review scoped repair PRs and adopt through the actual dependent stack. Do not self-merge, bypass substantive review, delete parent branches, or interpret candidate specification pins as merged main.
 3. SS-specs issue119 needs an owner decision: armed-mine warning uses the explicitly accepted expanded radius, while damage uses center-within-radius. Do not alter either silently or weaken tests to force agreement.
 4. #280 bike-rack scale and authored Meshy roots remain owner/art decisions. No paid generation or new art admission.
