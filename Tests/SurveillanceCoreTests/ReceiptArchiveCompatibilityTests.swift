@@ -123,10 +123,83 @@ struct ReceiptArchiveCompatibilityTests {
         for name in names {
             let url = directory.appendingPathComponent(name)
             try Data("{\"schemaVersion\":\"run-receipt-002\"}".utf8).write(to: url)
-            try FileManager.default.setAttributes([.creationDate: fixedDate], ofItemAtPath: url.path)
         }
-        let listed = try ReceiptArchive(directory: directory, clock: { fixedDate }).listEntries().map(\.filename)
+        var sampledNames: [String] = []
+        let entries = try ReceiptArchive(directory: directory).listEntries(creationDate: { url in
+            sampledNames.append(url.lastPathComponent)
+            return fixedDate
+        })
+        #expect(sampledNames.count == names.count)
+        #expect(Set(sampledNames) == Set(names))
+        let listed = entries.map(\.filename)
         // UTF-8 byte order places uppercase 'B' (0x42) before lowercase 'a' (0x61) and 'z' (0x7A).
         #expect(listed == ["run-same-B.json", "run-same-a.json", "run-same-z.json"])
+        #expect(entries.allSatisfy { $0.formatStatus == .currentUnverified })
+        #expect(entries.allSatisfy { $0.serialized == "{\"schemaVersion\":\"run-receipt-002\"}" })
+    }
+
+    @Test func creationDatesTakePriorityOverFilenamesAndMissingDatesSortOldest() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let samples: [(String, String, ReceiptArchiveFormatStatus)] = [
+            ("a-new.json", "{\"schemaVersion\":\"run-receipt-002\"}", .currentUnverified),
+            ("z-old.json", " {\"schemaVersion\":\"run-receipt-001\"}\n", .historicalUnverified),
+            ("B-missing.json", "{\"schemaVersion\":\"future\"}", .unrecognized),
+            ("A-error.json", "not JSON", .unrecognized)
+        ]
+        for (name, text, _) in samples {
+            try Data(text.utf8).write(to: directory.appendingPathComponent(name))
+        }
+        // Filtering remains real, including hidden JSON and non-JSON files.
+        for name in [".hidden.json", "ignored.txt"] {
+            try Data([0xFF]).write(to: directory.appendingPathComponent(name))
+        }
+        var sampledNames: [String] = []
+        let entries = try ReceiptArchive(directory: directory).listEntries(creationDate: { url in
+            let name = url.lastPathComponent
+            sampledNames.append(name)
+            switch name {
+            case "a-new.json": return Date(timeIntervalSince1970: 200)
+            case "z-old.json": return Date(timeIntervalSince1970: 100)
+            case "B-missing.json": return nil
+            case "A-error.json": throw CocoaError(.fileReadUnknown)
+            default:
+                Issue.record("Unexpected metadata read: \(name)")
+                return nil
+            }
+        })
+        #expect(sampledNames.count == samples.count)
+        #expect(Set(sampledNames) == Set(samples.map { $0.0 }))
+        #expect(entries.map(\.filename) == ["A-error.json", "B-missing.json", "z-old.json", "a-new.json"])
+        for (name, text, status) in samples {
+            let entry = try #require(entries.first { $0.filename == name })
+            #expect(entry.formatStatus == status)
+            #expect(Data(entry.serialized.utf8) == Data(text.utf8))
+            #expect(try Data(contentsOf: directory.appendingPathComponent(name)) == Data(text.utf8))
+        }
+    }
+
+    @Test func orderingUsesRawUTF8ForCanonicallyEquivalentNames() {
+        let date = Date(timeIntervalSince1970: 100)
+        let composed = "run-\u{00E9}.json"
+        let decomposed = "run-e\u{0301}.json"
+        #expect(composed == decomposed)
+        #expect(Array(composed.utf8) != Array(decomposed.utf8))
+        // Filesystems may collapse these names. Exercise the production predicate in memory.
+        let expected = ["run-B.json", "run-a.json", decomposed, "run-z.json", composed]
+        for input in [expected, Array(expected.reversed()), [composed, "run-z.json", "run-B.json", decomposed, "run-a.json"]] {
+            let ordered = input.sorted { ReceiptArchive.precedes((date, $0), (date, $1)) }
+            // String equality alone would hide a reversal of canonically equivalent spellings.
+            #expect(ordered.map { Array($0.utf8) } == expected.map { Array($0.utf8) })
+        }
+        #expect(ReceiptArchive.precedes((date, decomposed), (date, composed)))
+        #expect(!ReceiptArchive.precedes((date, composed), (date, decomposed)))
+        for name in expected {
+            #expect(!ReceiptArchive.precedes((date, name), (date, name)))
+        }
+        let later = date.addingTimeInterval(1)
+        #expect(ReceiptArchive.precedes((date, composed), (later, decomposed)))
+        #expect(!ReceiptArchive.precedes((later, decomposed), (date, composed)))
     }
 }
