@@ -20,7 +20,7 @@ MILESTONES = {
 PROFILES = {"competent", "loud", "firstRun"}
 DAILY_SEED = 9972847794717746389
 VARIANTS = {"native-704x326", "half-352x163", "grayscale-704x326", "deuteranopia-704x326"}
-SPECIFICATION = "5d559319fc54ff5d42b468c2f1ab40cf5a23e38c"
+SPECIFICATION = "ec9b35e3b8c9f8a7e61ae42a9c8351850a345589"
 
 
 class ValidationError(ValueError):

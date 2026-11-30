@@ -2,10 +2,12 @@
 
 Status: PINNED
 
+D-134 / T1063 candidate adoption: SS-specs PR122 at `ec9b35e3b8c9f8a7e61ae42a9c8351850a345589` records the owner's November 30 warning/readability/export decisions. Armed mine warning containment now follows the unchanged center-radius damage predicate. Ruleset, content, arena, replay identities and approved asset bytes are unchanged. The specification dependency stack must be reviewed and merged before runtime adoption. Historical packet validation uses its original tooling revision, not this candidate's new specification identity.
+
 | Identity | Value |
 |---|---|
 | Specification repository | `Zero-State-LLC/SS-specs` |
-| Specification commit | `5d559319fc54ff5d42b468c2f1ab40cf5a23e38c` |
+| Specification commit | `ec9b35e3b8c9f8a7e61ae42a9c8351850a345589` |
 | Ruleset | `ss-rules-015` |
 | Content | `civic-seam-content-010` |
 | Arena | `civic-seam-arena-005` |

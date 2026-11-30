@@ -2,6 +2,12 @@
 
 Updated: November 30, 2026 (UTC).
 
+## D-134 approved continuation
+
+The owner accepted the six warning/readability/export decisions on November 30 at 06:10 and 06:11 UTC, then confirmed end-to-end Pocock execution at 06:11:55 UTC. SS-specs PR122 publishes accepted authority at `ec9b35e3b8c9f8a7e61ae42a9c8351850a345589`. Parent specification issue120 has native subissues runtime294–297, each blocked by the published authority ticket specs121. These approvals supersede the mine decision gate below, not independent review, visual admission, physical qualification or merge gates.
+
+Active branch is `feat/approved-readability-decisions`, based on immutable PR286 review head `5c51d844`. Mine work aligns warnings to existing center-radius damage only. Caption work is bounded presentation placement. Export work may qualify only an exact pinned environment with unchanged approved output hashes. Prop comparisons retain authored sizes and explicitly unknown roots. Prior captures below are historical baseline evidence, not proof of this new branch. Implementation and validation are in progress.
+
 ## Current work
 
 Phase II continuation now uses PR286, branch `fix/convergence-native-evidence`, capture source `7c118b315a5bc0bc24f1b63a92d4d0ce40ddf9e6`. Shipping App/Core/assets remain exactly db4f0473. Test-only follow-ups add viewport-contained boss captures, preserve the declared pilot perception history, and prepare the real terminal run card before imaging. 1c498612 adds independent packet validation and CI mutation checks. Detailed current ledger: `docs/review/phase2-candidate-2026-11-30.md`.
