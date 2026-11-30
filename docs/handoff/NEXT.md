@@ -2,6 +2,20 @@
 
 Updated: November 30, 2026 (UTC).
 
+## Reviews requested in Buzz general, November 30, 21:09 UTC
+
+Owner asked at21:08 UTC to request needed reviews in Buzz general. Top-level message `a37e707f25647cfc84f1ce0ca11776d699f4cb268ac6ced2fb05c2764454e793` is accepted, exact-source1c093a82 archive attached, explicit notifications verified for P (`prabu-openclaw`) and Galadriel. Requested lanes: (1) actual-host native-image review of V1/captions/controls, (2) changed HUD code/regression and fail-closed evidence-boundary review. Ask reviewers to claim one lane and publish SHA-pinned findings. This is not a review claim or completed receipt. Both needed reviews remain pending. Corrected Debug still running at21:08, Release146/0/0 remains separately proven. Full packet identities and gates below remain unchanged.
+
+## Corrected V1 Release evidence and review delivery, November 30, 20:52 UTC
+
+Exact corrected native source `1c093a82664f8ff02118d961f0c0cd5f1773f671`, run `46505495262`: downloaded Release artifact `15421284818` actual xcresult **146 passed / 0 failed / 0 skipped**, including unchanged162-combination placement and fixed-original-tick route assertions. Full144-image legal packet decodes/hash-checks, all14 milestones and3 replays validate. Debug remains in progress. Full local Swift901/133 passed816.399s, packet publisher31 regressions pass normally and optimized. Initialad53Release144-pass/2-fail remains retained, not explained away by local launch stalls.
+
+Original39b5772b versus actual corrected1c093a82 comparison is published with ZIP SHA256 `23d56c485d3905f55a9f2f2a50ea2fd0b40d385619847128982c5f3b1d3b1ab7`, JSON `cf698cdec17671f25295b9b5082cd9d68be8150570e30b9d2818757a8158a8bf`. Authenticated Buzz retrieval: `buzz media get <ZIP-hash>.zip -o v1-hud.zip`, verify hash, open `comparison-39b5772b-1c093a82/index.html`. Original2112x978 and hosted1408x652 are both704x326pt, not byte-identical. Tick12795 boss/tick5597 dense, digests, upgrade and replay bytes match. Original camera scalars absent, so camera scalar identity is NOT asserted. Native boss attack/ring badge+glyph overlap is0, one boss/two dense live captions separated. All four native original images opened implementation-side, not independent acceptance.
+
+P received the exact-source re-review request and archive through Buzz event `53357e7011b80110dc2f7ac5532ca6798009526b133e6942c557e882b87bbede`, with explicit identity notification. Relay acceptance and publishing-host archive round-trip hash/byte equality verified. PR298 receipt `7291585613`, work-item296 receipt `7291586163`, GitHub re-review formally requested from `prabu-openclaw`. **Actual new reviewer-host receipt and substantive visual findings remain pending**, distinct from publisher round-trip. Previous review6117381457 is not repinned.
+
+Next: finish corrected Debug/actual xcresult/full motion-image verification, obtain the actual independent receipt/findings, record and push final handoff. Do not change art, camera, controls, simulation or accepted bytes. Original36/100 BLOCK, V2/root/art admission, export NOT_QUALIFIED, historical#292, physical/human/adoption/merge gates remain open. No merge authorized. Detailed ledger: `docs/review/d134-v1-hud-visibility-repair.md`.
+
 ## Owner-approved V1 repair under corrected native validation, November 30, 20:39 UTC
 
 Owner accepted the bounded HUD-only repair at `2026-11-30T19:39:48.085Z`, recorded in `intent/2026-11-30-v1-hud-visibility.md`. This supersedes the older wait-for-V1-implementation-approval sentence below, not any art/root/physical/adoption/merge gate. Initial implementation `ad53c026079aaff5393751cc36a50b93daa91a14` and corrected source `1c093a82664f8ff02118d961f0c0cd5f1773f671` are pushed to PR298. The change reflows only the badge into a compact upper-HUD panel, preserves glyph/identity/accessibility and the reviewed caption floor, and leaves camera, controls, simulation, props, assets and bundled contracts unchanged. Current validation ledger: `docs/review/d134-v1-hud-visibility-repair.md`.

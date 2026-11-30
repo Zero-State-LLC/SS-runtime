@@ -20,7 +20,7 @@ No simulation, replay commands, milestone selection, camera, props, collision, a
 - Exact spec parity passed on November 30: all bundled contracts and fixtures byte-match `SS-specs@ec9b35e3b8c9f8a7e61ae42a9c8351850a345589`.
 - Full local `swift test` passed **901 tests in 133 suites**, zero failures, in816.399 seconds. Log: `../delivery/d134-v1-hud-repair/swift-test.log`.
 - First candidate `ad53c026079aaff5393751cc36a50b93daa91a14`, hosted run `46502378726`, executed real Release tests and failed honestly: actual xcresult **144 passed / 2 failed / 0 skipped** (147 parameterized device passes). The22-point reference panel's native stroked bottom measured21.350006 points against exposure meter top20.756996 and boss attack AABB top18.6134. Both the162-combination placement test and original-tick legal-route visibility test failed. Retained actual summary: `../delivery/d134-v1-hud-repair/hosted-ad53-release-summary.json`. Do not describe this as a runner-only failure or native pass.
-- Correction `1c093a82664f8ff02118d961f0c0cd5f1773f671` reduces only reference panel height22 to18 to reserve native stroke clearance. Glyph/font, caption floor, simulation, control geometry and all assertions remain unchanged. Hosted full-coverage run `46505495262` is pending. No corrected-source native pass is yet claimed.
+- Correction `1c093a82664f8ff02118d961f0c0cd5f1773f671` reduces only reference panel height22 to18 to reserve native stroke clearance. Glyph/font, caption floor, simulation, control geometry and all assertions remain unchanged. Hosted run `46505495262` Release completed successfully. Downloaded artifact `15421284818` is GitHub-bound to this exact source. Its actual xcresult reports **146 passed / 0 failed / 0 skipped** (149 parameterized device passes), including the placement matrix and fixed-original-state legal route. Debug remains separately pending.
 - Comparison tooling `e1eb7a482bbf2c65bab2198759b2bd428f836f38` adds a fail-closed selected boss/dense packet publisher and mutation regressions. It verifies complete input route packets, immutable replay/tick/digest/upgrade parity, measured after geometry and original image bytes. Caller-supplied source labels and absent original camera scalars remain explicit limitations.
 
 ## Native comparison requirements
@@ -29,6 +29,30 @@ Capture instrumentation retains actual badge/glyph/control/caption AABBs and bos
 
 Measured AABB separation is conservative geometry evidence, not pixel-mask visibility or authoritative collision. Original native images must be opened and independently reviewed. No implementation-side check closes owner/human gates.
 
+## Actual native comparison and independent review
+
+The fail-closed publisher produced `../delivery/d134-v1-hud-repair/comparison-39b5772b-1c093a82/`. All144 PNGs in the complete corrected Release legal-route packet were fully decoded, confirmed nonblank and hash-checked. Its three replay identities and all14 milestone types validate. The published packet is explicitly a selected boss/dense subset, not a complete route export.
+
+| Evidence | Identity |
+| --- | --- |
+| Original source | `39b5772b43297059dc6795d1d15ef253fb367ec9` |
+| Corrected native source | `1c093a82664f8ff02118d961f0c0cd5f1773f671` |
+| Before full route manifest | `8729872b282fc60c4cc6b329b28e115e9bb44d31d94af68b5dee54a5eb919ba1` |
+| After full route manifest | `d4673c900d692aced79a1737fee66dfb7912030a879b1f249bb05f79b66d7a69` |
+| Matched competent replay | `651267847997a0be213323c00a6863e62cb2e4187c3ed72ce3071a239af4ca6b` |
+| Selected comparison JSON | `cf698cdec17671f25295b9b5082cd9d68be8150570e30b9d2818757a8158a8bf` |
+| Review ZIP | `23d56c485d3905f55a9f2f2a50ea2fd0b40d385619847128982c5f3b1d3b1ab7` |
+
+Original images remain2112x978 pixels and corrected hosted images1408x652 pixels, both704x326 logical points. They are not byte-identical across densities. Tick12795 boss and5597 dense match on immutable replay, digest, upgrade and setup identity. Original camera scalars were not recorded, so scalar camera equality cannot be asserted. Direct Git diff of production `App/`, `Sources/`, `Resources/` between the two sources changes only `App/HUDRenderer.swift`, not camera or authoritative code.
+
+The native badge bounds are x578.649994, y0.650009, width55.700012, height17.699997 points. Its measured bottom18.350006 clears the boss attack AABB top18.613434 and the ring AABB top40.320190. Recomputed badge and glyph overlap with each is exactly0 points². One boss and two dense caption rows are actually present and separated from badge/glyph/controls. No absence-as-zero caption claim is needed for these frames.
+
+Implementation-side inspection opened all four actual original native boss/dense PNGs: the old square obscures the boss ring/attack region, whereas the corrected upper-HUD panel leaves that region visible. Caption floor and controls remain visibly retained in these supplied states. This is not independent or owner acceptance. The original36/100 BLOCK, V2, art/root/export/physical/human/adoption/merge gates remain unchanged.
+
+Retrieve the published archive through authenticated Buzz media using its exact ZIP hash, verify before extraction, and open `comparison-39b5772b-1c093a82/index.html`. A new independent review was delivered to P (`prabu-openclaw`) at exact source `1c093a82` in Buzz event `53357e7011b80110dc2f7ac5532ca6798009526b133e6942c557e882b87bbede`, with P's explicit identity mention. Relay accepted the message and the publishing host authenticated download matched both SHA256 and exact ZIP bytes. Actual reviewer-host receipt and substantive findings are not yet claimed.
+
+At the owner's21:08 UTC request, top-level Buzz general message `a37e707f25647cfc84f1ce0ca11776d699f4cb268ac6ced2fb05c2764454e793` requests two nonduplicative lanes at exact source `1c093a82`: P for independent native-image findings, Galadriel or another claiming independent reviewer for the changed HUD/code/regression boundary. Both explicit mentions and relay acceptance are verified, with the same immutable archive attached. This requests reviews, not evidence of a claim, host receipt or approval. Earlier cef01167/b82cdf19 reviews do not silently cover this new HUD change.
+
 ## Next actions
 
-Complete corrected-source native validation with unchanged assertions. Inspect actual xcresult summaries and boss/dense images. Package a SHA-pinned, hash-verifiable before/after comparison with explicit limits, then request a new independent visual review. Preserve the first candidate's two real native failures and separate historical `b82cdf19` 187/188 motion timeout/open issue292. Local launch failures are not the cause of the hosted assertion failures.
+Complete corrected-source Debug native and full motion-image validation with unchanged assertions. Retain any failures honestly. Obtain actual reviewer-host receipt and SHA-pinned supplemental visual findings, distinct from verified publisher round-trip, and update the handoff. Preserve the first candidate's two real native failures and separate historical `b82cdf19` 187/188 motion timeout/open issue292. Local launch failures are not the cause of the hosted assertion failures.
