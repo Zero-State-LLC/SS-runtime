@@ -167,6 +167,11 @@ struct WholeScenePlateExportTests {
                         rejectedViewportCaptures[name, default: 0] += 1
                         continue
                     }
+                    // V1 compares the original legal-route frame, not a later,
+                    // more favorable boss pose. Keep this after existing selection.
+                    if profile.name == "competent" && name == "boss-combat" {
+                        try #require(snap.tick == 12_795, "V1 evidence must retain the reviewed boss frame")
+                    }
                     plate["milestone"] = name
                     plate["objectiveNode"] = snap.objectiveNode.rawValue
                     plate["outcome"] = snap.outcome.rawValue
@@ -725,6 +730,10 @@ struct WholeScenePlateExportTests {
 
         #expect(session.simulation.state.digest() == digestBefore)
         let snap = session.snapshot
+        let measuresHUD = prefix == "route-competent-boss-combat"
+            || prefix == "route-competent-dense-encounter"
+        let hudEvidence: [String: Any] = measuresHUD
+            ? try measuredHUDVisibility(scene: scene, session: session, viewport: viewport) : [:]
         return [
             "prefix": prefix,
             "tick": snap.tick,
@@ -732,6 +741,12 @@ struct WholeScenePlateExportTests {
             "logicalViewport": "704x326",
             "backingPixels": "\(cg.width)x\(cg.height)",
             "scaleFactor": view.contentScaleFactor,
+            "renderCamera": ["x": Double(camera.position.x), "y": Double(camera.position.y),
+                             "xScale": Double(camera.xScale), "yScale": Double(camera.yScale),
+                             "rotationRadians": Double(camera.zRotation)],
+            "renderCrop": ["x": Double(crop.minX), "y": Double(crop.minY),
+                           "width": Double(crop.width), "height": Double(crop.height)],
+            "selectedUpgrade": snap.upgrade?.rawValue ?? "none",
             "snapshotEnemyCount": snap.enemies.count,
             "snapshotMineCount": snap.mines.count,
             "snapshotFriendlyProjectileCount": snap.projectiles.filter { !$0.hostile }.count,
@@ -742,8 +757,109 @@ struct WholeScenePlateExportTests {
             "viewportQualificationScope": "sprite canvas containment only; HUD overlap and occlusion require image review",
             "setupKind": prefix == "03-dense-lockdown-encounter" ? "staged-scenario-hooks" : "ordinary-commands",
             "snapshotProjectileCount": snap.projectiles.count,
+            "nativeHUDVisibility": hudEvidence,
             "files": files
         ]
+    }
+
+    /// V1 native evidence only. Project actual rendered bounds into logical
+    /// viewport points. AABB separation is conservative, not pixel visibility,
+    /// collision geometry, human acceptance, or a substitute for image review.
+    private func measuredHUDVisibility(
+        scene: GameScene, session: GameSession, viewport: CGSize
+    ) throws -> [String: Any] {
+        let camera = try #require(scene.camera)
+        let digest = session.simulation.state.digest()
+        let tick = session.snapshot.tick
+        let commands = session.commandLog.count
+        func projectedBounds(_ node: SKNode) throws -> CGRect {
+            let parent = try #require(node.parent)
+            let frame = node.calculateAccumulatedFrame()
+            try #require(!frame.isNull && !frame.isInfinite && frame.width > 0 && frame.height > 0)
+            let corners = [CGPoint(x: frame.minX, y: frame.minY), CGPoint(x: frame.maxX, y: frame.minY),
+                           CGPoint(x: frame.minX, y: frame.maxY), CGPoint(x: frame.maxX, y: frame.maxY)]
+                .map { camera.convert($0, from: parent) }
+                .map { CGPoint(x: $0.x + viewport.width / 2, y: viewport.height / 2 - $0.y) }
+            let xs = corners.map(\.x), ys = corners.map(\.y)
+            let rect = CGRect(x: xs.min()!, y: ys.min()!,
+                              width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!)
+            try #require([rect.minX, rect.minY, rect.maxX, rect.maxY].allSatisfy { $0.isFinite })
+            return rect
+        }
+        func record(_ rect: CGRect) -> [String: Double] {
+            ["x": Double(rect.minX), "y": Double(rect.minY),
+             "width": Double(rect.width), "height": Double(rect.height)]
+        }
+        func overlapArea(_ a: CGRect, _ b: CGRect) -> Double {
+            let intersection = a.intersection(b)
+            return intersection.isNull ? 0 : Double(intersection.width * intersection.height)
+        }
+        var hud: [String: CGRect] = [:]
+        var visibleNodes: [SKNode] = []
+        func collect(_ parent: SKNode) {
+            for node in parent.children where !node.isHidden && node.alpha > 0 {
+                visibleNodes.append(node)
+                collect(node)
+            }
+        }
+        collect(scene)
+        for node in visibleNodes {
+            if let key = node.userData?["hudElementKey"] as? String,
+               key == "upgrade-badge" || key == "upgrade-badge-glyph"
+                || key.hasPrefix("control-") || key.hasPrefix("caption-") {
+                hud[key] = try projectedBounds(node)
+            }
+        }
+        let badge = try #require(hud["upgrade-badge"])
+        let glyph = try #require(hud["upgrade-badge-glyph"])
+        let viewportRect = CGRect(origin: .zero, size: viewport)
+        #expect(viewportRect.contains(badge), "V1 badge must remain entirely in the native viewport")
+        #expect(badge.contains(glyph), "V1 glyph must remain within its unchanged badge")
+        let controls = ["control-stick-base", "control-dodge", "control-pause"]
+        var separation: [[String: Any]] = []
+        for key in controls {
+            let control = try #require(hud[key])
+            let area = overlapArea(badge, control)
+            #expect(area == 0, "V1 badge overlaps \(key) at tick \(tick)")
+            separation.append(["first": "upgrade-badge", "second": key, "overlapAreaPointsSquared": area])
+        }
+        let captions = hud.keys.filter { $0.hasPrefix("caption-") }.sorted()
+        for key in captions {
+            let caption = try #require(hud[key])
+            #expect(viewportRect.contains(caption), "Native caption clipped at tick \(tick)")
+            for other in controls + ["upgrade-badge", "upgrade-badge-glyph"] {
+                let area = overlapArea(caption, try #require(hud[other]))
+                #expect(area == 0, "Native \(key) overlaps \(other) at tick \(tick)")
+                separation.append(["first": key, "second": other, "overlapAreaPointsSquared": area])
+            }
+        }
+        var attackRecords: [[String: Any]] = []
+        if let boss = session.snapshot.boss {
+            let telegraphs = session.snapshot.telegraphs.filter { $0.ownerId == boss.id }
+            try #require(!telegraphs.isEmpty, "Reviewed boss evidence must include an active boss attack")
+            for telegraph in telegraphs {
+                for name in [telegraph.key, BossCourtRenderer.ringPrefix + telegraph.key] {
+                    let node = try #require(visibleNodes.first { $0.name == name }, "Missing visible boss geometry \(name)")
+                    let bounds = try projectedBounds(node)
+                    let badgeArea = overlapArea(badge, bounds)
+                    let glyphArea = overlapArea(glyph, bounds)
+                    #expect(badgeArea == 0 && glyphArea == 0, "V1 badge/glyph obscures \(name) at original tick \(tick)")
+                    attackRecords.append(["name": name, "projectedFrame": record(bounds),
+                                          "badgeOverlapAreaPointsSquared": badgeArea,
+                                          "glyphOverlapAreaPointsSquared": glyphArea])
+                }
+            }
+        }
+        #expect(session.snapshot.tick == tick)
+        #expect(session.commandLog.count == commands)
+        #expect(session.simulation.state.digest() == digest)
+        return ["schemaVersion": "native-hud-visibility-001", "tick": tick, "digest": digest,
+                "coordinateSpace": "704x326 logical viewport points, top-left origin",
+                "measurementScope": "rendered accumulated AABBs, including strokes; not pixel masks or authoritative collision",
+                "hudProjectedFrames": hud.mapValues { record($0) }, "separationChecks": separation,
+                "bossAttackGeometry": attackRecords, "visibleCaptionCount": captions.count,
+                "captionReadiness": captions.isEmpty ? "NO_LIVE_CAPTIONS_IN_THIS_CAPTURE; matrix coverage remains separate" : "LIVE_RENDERED_CAPTIONS_MEASURED",
+                "qualification": "MEASURED_GEOMETRY_ONLY_OWNER_AND_HUMAN_REVIEW_REQUIRED"]
     }
 
     private func exportViewportPlate(

@@ -114,6 +114,18 @@ final class HUDRenderer {
 
     private func rect(_ element: HUDElement, _ projector: HUDProjector) -> HUDRect {
         let reference = element.topLeftReferenceRect(handedness: handedness)
+        if element == .upgradeBadge {
+            // Accepted V1 presentation reflow, not a bundled-contract change.
+            // Keep the glyph's size and badge width, but reserve a shallow
+            // upper-HUD band above the meters instead of covering world cues.
+            let compact = projector.mapped(
+                HUDRect(x: reference.x, y: 2, width: reference.width, height: 22),
+                hudScale: hudScale, informational: true
+            )
+            let pause = projector.mappedControl(HUDElement.pause.topLeftReferenceRect(handedness: handedness))
+            return HUDRect(x: min(compact.x, pause.x - compact.width - 12),
+                           y: compact.y, width: compact.width, height: compact.height)
+        }
         return element.isControl
             ? projector.mappedControl(reference)
             : projector.mapped(reference, hudScale: hudScale, informational: true)
@@ -444,10 +456,11 @@ final class HUDRenderer {
         guard let upgrade = snap.upgrade else { return }
         let mapped = rect(.upgradeBadge, projector)
         let centre = projector.sceneCentre(of: mapped)
-        let size = projector.sceneLength(points: mapped.width)
+        let size = CGSize(width: projector.sceneLength(points: mapped.width),
+                          height: projector.sceneLength(points: mapped.height))
 
         let badge = node("upgrade-badge") { () -> SKShapeNode in
-            let shape = SKShapeNode(rectOf: CGSize(width: size, height: size), cornerRadius: size / 8)
+            let shape = SKShapeNode(rectOf: size, cornerRadius: size.height / 4)
             shape.name = RuntimeAssetRegistry.HUD.upgradeBadge(for: upgrade)
             shape.fillColor = HUDPalette.panel
             shape.strokeColor = HUDPalette.frame
@@ -625,9 +638,10 @@ final class HUDRenderer {
             hudScale: hudScale,
             informational: true
         )
-        // D-134: the old y=112 column crossed the upgrade badge. Reserve its
-        // actual scaled bottom and clamp the column to the safe viewport.
-        let badge = rect(.upgradeBadge, projector)
+        // Preserve the reviewed D-134 caption floor even though V1 moves the
+        // badge upward. Reusing its new bottom would pull text into world cues.
+        let badge = projector.mapped(HUDElement.upgradeBadge.topLeftReferenceRect(handedness: handedness),
+                                     hudScale: hudScale, informational: true)
         let top = CGFloat(max(column.y, badge.y + badge.height + 10))
         var rightEdge = CGFloat(min(column.x + column.width, projector.safeWidth - 12))
         let stackHeight = CGFloat((min(captions.count, CaptionBoard.maxVisible) - 1) * 13 + 10)
