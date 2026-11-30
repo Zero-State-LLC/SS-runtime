@@ -1,0 +1,662 @@
+[
+  {
+    "id": "speed-full-normal",
+    "records": 158,
+    "captures": 12,
+    "firstTick": 1501,
+    "lastTick": 1644,
+    "elapsedDisplaySeconds": 91.12702208333326,
+    "distinctMoveFrames": 32,
+    "selectedNames": [
+      "environment-upright-7-env_prop_signal_mast",
+      "environment-upright-9-env_prop_parklet"
+    ],
+    "transitions": [
+      {
+        "index": 0,
+        "tick": 1501,
+        "phase": "retreat",
+        "playerWorld": [
+          894.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-9-env_prop_parklet"
+        ],
+        "framePath": "actor_player_move_w_01@4x.png"
+      },
+      {
+        "index": 15,
+        "tick": 1513,
+        "phase": "retreat",
+        "playerWorld": [
+          846.5390625,
+          576.27734375
+        ],
+        "selected": [],
+        "framePath": "actor_player_move_w_09@4x.png"
+      },
+      {
+        "index": 28,
+        "tick": 1526,
+        "phase": "retreat",
+        "playerWorld": [
+          794.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-7-env_prop_signal_mast"
+        ],
+        "framePath": "actor_player_move_w_09@4x.png"
+      },
+      {
+        "index": 31,
+        "tick": 1530,
+        "phase": "front-hold",
+        "playerWorld": [
+          778.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-7-env_prop_signal_mast"
+        ],
+        "framePath": "actor_player_move_w_13@4x.png"
+      },
+      {
+        "index": 53,
+        "tick": 1550,
+        "phase": "advance",
+        "playerWorld": [
+          778.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-7-env_prop_signal_mast"
+        ],
+        "framePath": "actor_player_settle_w_04@4x.png"
+      },
+      {
+        "index": 57,
+        "tick": 1555,
+        "phase": "advance",
+        "playerWorld": [
+          798.5390625,
+          576.27734375
+        ],
+        "selected": [],
+        "framePath": "actor_player_move_e_09@4x.png"
+      },
+      {
+        "index": 70,
+        "tick": 1568,
+        "phase": "advance",
+        "playerWorld": [
+          850.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-9-env_prop_parklet"
+        ],
+        "framePath": "actor_player_move_e_01@4x.png"
+      },
+      {
+        "index": 92,
+        "tick": 1587,
+        "phase": "rear-hold",
+        "playerWorld": [
+          926.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-9-env_prop_parklet"
+        ],
+        "framePath": "actor_player_move_e_03@4x.png"
+      },
+      {
+        "index": 115,
+        "tick": 1607,
+        "phase": "exit",
+        "playerWorld": [
+          926.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-9-env_prop_parklet"
+        ],
+        "framePath": "actor_player_settle_e_04@4x.png"
+      },
+      {
+        "index": 140,
+        "tick": 1627,
+        "phase": "exit",
+        "playerWorld": [
+          846.5390625,
+          576.27734375
+        ],
+        "selected": [],
+        "framePath": "actor_player_move_w_02@4x.png"
+      },
+      {
+        "index": 153,
+        "tick": 1640,
+        "phase": "exit",
+        "playerWorld": [
+          794.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-7-env_prop_signal_mast"
+        ],
+        "framePath": "actor_player_move_w_06@4x.png"
+      },
+      {
+        "index": 157,
+        "tick": 1644,
+        "phase": "done",
+        "playerWorld": [
+          778.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-7-env_prop_signal_mast"
+        ],
+        "framePath": "actor_player_move_w_14@4x.png"
+      }
+    ]
+  },
+  {
+    "id": "speed-full-reduced",
+    "records": 161,
+    "captures": 12,
+    "firstTick": 1501,
+    "lastTick": 1646,
+    "elapsedDisplaySeconds": 92.66668120833333,
+    "distinctMoveFrames": 30,
+    "selectedNames": [
+      "environment-upright-7-env_prop_signal_mast",
+      "environment-upright-9-env_prop_parklet"
+    ],
+    "transitions": [
+      {
+        "index": 0,
+        "tick": 1501,
+        "phase": "retreat",
+        "playerWorld": [
+          894.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-9-env_prop_parklet"
+        ],
+        "framePath": "actor_player_move_w_01@4x.png"
+      },
+      {
+        "index": 13,
+        "tick": 1513,
+        "phase": "retreat",
+        "playerWorld": [
+          846.5390625,
+          576.27734375
+        ],
+        "selected": [],
+        "framePath": "actor_player_move_w_02@4x.png"
+      },
+      {
+        "index": 26,
+        "tick": 1526,
+        "phase": "retreat",
+        "playerWorld": [
+          794.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-7-env_prop_signal_mast"
+        ],
+        "framePath": "actor_player_move_w_13@4x.png"
+      },
+      {
+        "index": 30,
+        "tick": 1530,
+        "phase": "front-hold",
+        "playerWorld": [
+          778.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-7-env_prop_signal_mast"
+        ],
+        "framePath": "actor_player_move_w_04@4x.png"
+      },
+      {
+        "index": 53,
+        "tick": 1550,
+        "phase": "advance",
+        "playerWorld": [
+          778.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-7-env_prop_signal_mast"
+        ],
+        "framePath": "actor_player_settle_w_04@4x.png"
+      },
+      {
+        "index": 58,
+        "tick": 1555,
+        "phase": "advance",
+        "playerWorld": [
+          798.5390625,
+          576.27734375
+        ],
+        "selected": [],
+        "framePath": "actor_player_move_e_01@4x.png"
+      },
+      {
+        "index": 71,
+        "tick": 1568,
+        "phase": "advance",
+        "playerWorld": [
+          850.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-9-env_prop_parklet"
+        ],
+        "framePath": "actor_player_move_e_02@4x.png"
+      },
+      {
+        "index": 93,
+        "tick": 1588,
+        "phase": "rear-hold",
+        "playerWorld": [
+          930.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-9-env_prop_parklet"
+        ],
+        "framePath": "actor_player_move_e_16@4x.png"
+      },
+      {
+        "index": 116,
+        "tick": 1608,
+        "phase": "exit",
+        "playerWorld": [
+          930.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-9-env_prop_parklet"
+        ],
+        "framePath": "actor_player_settle_e_04@4x.png"
+      },
+      {
+        "index": 143,
+        "tick": 1629,
+        "phase": "exit",
+        "playerWorld": [
+          846.5390625,
+          576.27734375
+        ],
+        "selected": [],
+        "framePath": "actor_player_move_w_14@4x.png"
+      },
+      {
+        "index": 156,
+        "tick": 1642,
+        "phase": "exit",
+        "playerWorld": [
+          794.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-7-env_prop_signal_mast"
+        ],
+        "framePath": "actor_player_move_w_06@4x.png"
+      },
+      {
+        "index": 160,
+        "tick": 1646,
+        "phase": "done",
+        "playerWorld": [
+          778.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-7-env_prop_signal_mast"
+        ],
+        "framePath": "actor_player_move_w_14@4x.png"
+      }
+    ]
+  },
+  {
+    "id": "speed-half-normal",
+    "records": 275,
+    "captures": 12,
+    "firstTick": 1501,
+    "lastTick": 1748,
+    "elapsedDisplaySeconds": 159.0919080000001,
+    "distinctMoveFrames": 32,
+    "selectedNames": [
+      "environment-upright-7-env_prop_signal_mast",
+      "environment-upright-9-env_prop_parklet"
+    ],
+    "transitions": [
+      {
+        "index": 0,
+        "tick": 1501,
+        "phase": "retreat",
+        "playerWorld": [
+          896.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-9-env_prop_parklet"
+        ],
+        "framePath": "actor_player_move_w_01@4x.png"
+      },
+      {
+        "index": 28,
+        "tick": 1526,
+        "phase": "retreat",
+        "playerWorld": [
+          846.5390625,
+          576.27734375
+        ],
+        "selected": [],
+        "framePath": "actor_player_move_w_03@4x.png"
+      },
+      {
+        "index": 57,
+        "tick": 1552,
+        "phase": "retreat",
+        "playerWorld": [
+          794.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-7-env_prop_signal_mast"
+        ],
+        "framePath": "actor_player_move_w_15@4x.png"
+      },
+      {
+        "index": 65,
+        "tick": 1560,
+        "phase": "front-hold",
+        "playerWorld": [
+          778.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-7-env_prop_signal_mast"
+        ],
+        "framePath": "actor_player_move_w_03@4x.png"
+      },
+      {
+        "index": 88,
+        "tick": 1580,
+        "phase": "advance",
+        "playerWorld": [
+          778.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-7-env_prop_signal_mast"
+        ],
+        "framePath": "actor_player_settle_w_04@4x.png"
+      },
+      {
+        "index": 97,
+        "tick": 1589,
+        "phase": "advance",
+        "playerWorld": [
+          796.5390625,
+          576.27734375
+        ],
+        "selected": [],
+        "framePath": "actor_player_move_e_07@4x.png"
+      },
+      {
+        "index": 126,
+        "tick": 1615,
+        "phase": "advance",
+        "playerWorld": [
+          848.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-9-env_prop_parklet"
+        ],
+        "framePath": "actor_player_move_e_09@4x.png"
+      },
+      {
+        "index": 171,
+        "tick": 1654,
+        "phase": "rear-hold",
+        "playerWorld": [
+          926.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-9-env_prop_parklet"
+        ],
+        "framePath": "actor_player_move_e_06@4x.png"
+      },
+      {
+        "index": 194,
+        "tick": 1674,
+        "phase": "exit",
+        "playerWorld": [
+          926.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-9-env_prop_parklet"
+        ],
+        "framePath": "actor_player_settle_e_04@4x.png"
+      },
+      {
+        "index": 246,
+        "tick": 1714,
+        "phase": "exit",
+        "playerWorld": [
+          846.5390625,
+          576.27734375
+        ],
+        "selected": [],
+        "framePath": "actor_player_move_w_05@4x.png"
+      },
+      {
+        "index": 265,
+        "tick": 1741,
+        "phase": "exit",
+        "playerWorld": [
+          792.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-7-env_prop_signal_mast"
+        ],
+        "framePath": "actor_player_move_w_08@4x.png"
+      },
+      {
+        "index": 274,
+        "tick": 1748,
+        "phase": "done",
+        "playerWorld": [
+          778.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-7-env_prop_signal_mast"
+        ],
+        "framePath": "actor_player_move_w_10@4x.png"
+      }
+    ]
+  },
+  {
+    "id": "speed-half-reduced",
+    "records": 284,
+    "captures": 12,
+    "firstTick": 1501,
+    "lastTick": 1748,
+    "elapsedDisplaySeconds": 156.81301208333343,
+    "distinctMoveFrames": 32,
+    "selectedNames": [
+      "environment-upright-7-env_prop_signal_mast",
+      "environment-upright-9-env_prop_parklet"
+    ],
+    "transitions": [
+      {
+        "index": 0,
+        "tick": 1501,
+        "phase": "retreat",
+        "playerWorld": [
+          896.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-9-env_prop_parklet"
+        ],
+        "framePath": "actor_player_move_w_01@4x.png"
+      },
+      {
+        "index": 28,
+        "tick": 1526,
+        "phase": "retreat",
+        "playerWorld": [
+          846.5390625,
+          576.27734375
+        ],
+        "selected": [],
+        "framePath": "actor_player_move_w_10@4x.png"
+      },
+      {
+        "index": 57,
+        "tick": 1552,
+        "phase": "retreat",
+        "playerWorld": [
+          794.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-7-env_prop_signal_mast"
+        ],
+        "framePath": "actor_player_move_w_07@4x.png"
+      },
+      {
+        "index": 65,
+        "tick": 1560,
+        "phase": "front-hold",
+        "playerWorld": [
+          778.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-7-env_prop_signal_mast"
+        ],
+        "framePath": "actor_player_move_w_13@4x.png"
+      },
+      {
+        "index": 88,
+        "tick": 1580,
+        "phase": "advance",
+        "playerWorld": [
+          778.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-7-env_prop_signal_mast"
+        ],
+        "framePath": "actor_player_settle_w_04@4x.png"
+      },
+      {
+        "index": 97,
+        "tick": 1589,
+        "phase": "advance",
+        "playerWorld": [
+          796.5390625,
+          576.27734375
+        ],
+        "selected": [],
+        "framePath": "actor_player_move_e_09@4x.png"
+      },
+      {
+        "index": 126,
+        "tick": 1615,
+        "phase": "advance",
+        "playerWorld": [
+          848.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-9-env_prop_parklet"
+        ],
+        "framePath": "actor_player_move_e_10@4x.png"
+      },
+      {
+        "index": 171,
+        "tick": 1654,
+        "phase": "rear-hold",
+        "playerWorld": [
+          926.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-9-env_prop_parklet"
+        ],
+        "framePath": "actor_player_move_e_09@4x.png"
+      },
+      {
+        "index": 194,
+        "tick": 1674,
+        "phase": "exit",
+        "playerWorld": [
+          926.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-9-env_prop_parklet"
+        ],
+        "framePath": "actor_player_settle_e_04@4x.png"
+      },
+      {
+        "index": 246,
+        "tick": 1714,
+        "phase": "exit",
+        "playerWorld": [
+          846.5390625,
+          576.27734375
+        ],
+        "selected": [],
+        "framePath": "actor_player_move_w_03@4x.png"
+      },
+      {
+        "index": 272,
+        "tick": 1740,
+        "phase": "exit",
+        "playerWorld": [
+          794.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-7-env_prop_signal_mast"
+        ],
+        "framePath": "actor_player_move_w_05@4x.png"
+      },
+      {
+        "index": 283,
+        "tick": 1748,
+        "phase": "done",
+        "playerWorld": [
+          778.5390625,
+          576.27734375
+        ],
+        "selected": [
+          "environment-upright-7-env_prop_signal_mast"
+        ],
+        "framePath": "actor_player_move_w_03@4x.png"
+      }
+    ]
+  }
+]
