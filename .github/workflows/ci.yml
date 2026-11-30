@@ -66,6 +66,8 @@ jobs:
           "$RUNNER_TEMP/review-packet-venv/bin/python" -m pip install -r scripts/review-requirements.txt
           "$RUNNER_TEMP/review-packet-venv/bin/python" -B scripts/test_package_legal_route.py
           "$RUNNER_TEMP/review-packet-venv/bin/python" -B -O scripts/test_package_legal_route.py
+          "$RUNNER_TEMP/review-packet-venv/bin/python" -B scripts/test_package_v1_hud_comparison.py
+          "$RUNNER_TEMP/review-packet-venv/bin/python" -B -O scripts/test_package_v1_hud_comparison.py
       - name: Test measured export qualification boundaries
         run: |
           python3 -m venv "$RUNNER_TEMP/export-qualification-venv"
