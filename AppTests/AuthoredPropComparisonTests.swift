@@ -75,6 +75,82 @@ struct AuthoredPropComparisonTests {
             let png = try #require(image.pngData())
             let filename = prop.assetId + "-authored-native.png"
             try png.write(to: out.appendingPathComponent(filename), options: .atomic)
+            if prop.assetId == "env_prop_newsbox" {
+                // V2 diagnostic only. Keep the shipping control and undo every visibility change.
+                // Canvas/depth overlap identifies candidates, not opaque-pixel coverage or mesh roots.
+                func depth(_ node: SKNode) -> CGFloat {
+                    var value: CGFloat = 0
+                    var current: SKNode? = node
+                    while let item = current {
+                        value += item.zPosition
+                        current = item.parent
+                    }
+                    return value
+                }
+                var foreground: [SKSpriteNode] = []
+                scene.enumerateChildNodes(withName: "//environment-upright-*") { node, _ in
+                    guard let other = node as? SKSpriteNode, other !== sprite,
+                          !other.isHidden, other.alpha > 0 else { return }
+                    if [sprite, player].contains(where: {
+                        depth(other) > depth($0) && bounds(other).intersects(bounds($0))
+                    }) {
+                        foreground.append(other)
+                    }
+                }
+                foreground.sort { ($0.name ?? "") < ($1.name ?? "") }
+                try #require(!foreground.isEmpty, "V2 must reproduce foreground canvas overlap")
+                let originalHidden = foreground.map(\.isHidden)
+                defer {
+                    for (node, hidden) in zip(foreground, originalHidden) { node.isHidden = hidden }
+                }
+                let diagnostic = out.appendingPathComponent("supplemental-newsbox", isDirectory: true)
+                try FileManager.default.createDirectory(at: diagnostic, withIntermediateDirectories: true)
+                try png.write(to: diagnostic.appendingPathComponent("shipping-control.png"), options: .atomic)
+                let targetBefore = record(sprite)
+                let playerBefore = record(player)
+                let hiddenRecords = foreground.map { other -> [String: Any] in
+                    var value = record(other)
+                    value["effectiveDepth"] = depth(other)
+                    value["originalAlpha"] = other.alpha
+                    value["originalIsHidden"] = other.isHidden
+                    return value
+                }
+                for other in foreground { other.isHidden = true }
+                let isolatedTexture = try #require(view.texture(from: scene, crop: crop))
+                let isolated = try #require(UIImage(cgImage: isolatedTexture.cgImage()).pngData())
+                try isolated.write(to: diagnostic.appendingPathComponent("foreground-hidden-DIAGNOSTIC.png"), options: .atomic)
+                for (node, hidden) in zip(foreground, originalHidden) { node.isHidden = hidden }
+                let restoredTexture = try #require(view.texture(from: scene, crop: crop))
+                let restored = try #require(UIImage(cgImage: restoredTexture.cgImage()).pngData())
+                try restored.write(to: diagnostic.appendingPathComponent("restored-control.png"), options: .atomic)
+                try #require(restored == png, "Diagnostic must restore exact shipping-control PNG bytes")
+                try #require(isolated != png, "Hiding overlap candidates must change actual pixels")
+                try #require(session.simulation.state.digest() == digest, "Diagnostic cannot change simulation")
+                let unchangedGeometry = try JSONSerialization.data(withJSONObject: [record(sprite), record(player)], options: .sortedKeys)
+                    == JSONSerialization.data(withJSONObject: [targetBefore, playerBefore], options: .sortedKeys)
+                try #require(unchangedGeometry, "Diagnostic cannot move or resize the Player or target")
+                let diagnosticManifest: [String: Any] = [
+                    "schema": "authored-prop-occlusion-diagnostic-001",
+                    "status": "DIAGNOSTIC_ONLY_FOREGROUND_HIDDEN_NOT_SHIPPING_OR_ACCEPTANCE",
+                    "assetId": prop.assetId, "authoredScalePermille": prop.scale,
+                    "specificationCommit": ContractVersions.specificationCommit,
+                    "worldPlacement": [prop.center.x, prop.center.y],
+                    "stagedPlayerPosition": [playerPosition.x, playerPosition.y],
+                    "digestBefore": digest, "digestAfter": session.simulation.state.digest(),
+                    "viewportPoints": [704, 326],
+                    "pixelWidth": image.cgImage!.width, "pixelHeight": image.cgImage!.height,
+                    "prop": targetBefore, "player": playerBefore, "hiddenForeground": hiddenRecords,
+                    "classifier": "upright foreground depth plus projected canvas overlap, not pixel coverage",
+                    "rootStatus": "not-source-verified-do-not-infer-from-anchor",
+                    "files": [
+                        "shipping-control.png": SHA256.hex(Array(png)),
+                        "foreground-hidden-DIAGNOSTIC.png": SHA256.hex(Array(isolated)),
+                        "restored-control.png": SHA256.hex(Array(restored))],
+                    "limits": "Only listed foreground nodes are hidden in the diagnostic. Original scene visibility is NOT repaired. Player remains staged, no legal traversal, source-root measurement, art admission or physical acceptance. V2 shipping obstruction remains open."
+                ]
+                try JSONSerialization.data(withJSONObject: diagnosticManifest, options: [.prettyPrinted, .sortedKeys])
+                    .write(to: diagnostic.appendingPathComponent("manifest.json"), options: .atomic)
+            }
             #expect(session.simulation.state.digest() == digest)
             records.append(["assetId": prop.assetId, "file": filename, "pngSHA256": SHA256.hex(Array(png)),
                             "pixelWidth": image.cgImage!.width, "pixelHeight": image.cgImage!.height,
