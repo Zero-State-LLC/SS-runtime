@@ -47,7 +47,8 @@ The first `trail map` fell back to the ancestor home-directory graph. That resul
 - Linux `swift test --scratch-path /build --filter ReceiptArchiveCompatibilityTests`: 7 tests, 1 suite passed (Testing 6.2.4, aarch64).
 - Twenty Linux `--skip-build --filter ReceiptArchiveCompatibilityTests` repetitions: all 20 passed, 140 test executions, aggregate `FAILURES=0/20`. See `linux-repeat.log`; every attempt's exit is recorded. Native repetitions were cancelled while waiting for the full-suite SwiftPM lock, then replaced by these Linux repetitions.
 - Full native `swift test` was attempted without filters and hit the 900-second command limit (exit 124). No assertion failure was logged before timeout, but this is **not a full-suite pass**. A bounded process sample shows Camera fairness evaluation and piloted-success fixture work, not receipt code. `full.log`, `full-sample.txt` and `sample-command.log` retain the incomplete evidence outside git. No tests were skipped or weakened to force completion.
-- A broader Linux `--filter Receipt` run is in progress; this does not replace the attempted full suite.
+- Broader Linux `--filter Receipt` run passed: 30 tests in 13 suites, 355.232 seconds. This does not replace the attempted full suite.
+- Parent independently reran native `swift test --skip-build --filter ReceiptArchiveCompatibilityTests`: all seven tests passed. Evidence: `parent-focused.log`.
 
 ## Re-run the focused Linux checks
 
