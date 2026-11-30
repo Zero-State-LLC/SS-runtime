@@ -91,6 +91,110 @@ struct WholeScenePlateExportTests {
         try requireSetup(true, name: "positive gate regression", session: session)
     }
 
+    /// D-128 / #290: ordinary-command route evidence, never staged success or owner acceptance.
+    /// Missing milestones remain explicit, even when the run itself terminates successfully.
+    @Test func exportLegalRouteMilestones() throws {
+        try FileManager.default.createDirectory(at: Self.outDir, withIntermediateDirectories: true)
+        let required = ["tutorial", "combat", "dense-encounter", "camera-field", "camera-destruction",
+                        "network-blackout", "enemy-attack", "vendor-mine", "elite-pursuit",
+                        "authority-court", "boss-combat", "extraction", "success", "failure"]
+        var runs: [[String: Any]] = []
+        var allCaptured = Set<String>()
+        for profile in [ProbePilot.Profile.competent, .loud, .firstRun] {
+            let session = GameSession(simulation: try Simulation.make(seed: 1))
+            session.audioSettings = .init(effectsEnabled: false, hapticsEnabled: false, musicEnabled: false)
+            var pilot = ProbePilot(profile: profile, arena: session.simulation.state.arena)
+            var captured = Set<String>()
+            var plates: [[String: Any]] = []
+            for _ in 0..<40_000 {
+                let before = session.snapshot
+                if before.upgradePending {
+                    session.pendingUpgradeChoice = UpgradeID.ricochetPulse.selectionIndex
+                    session.moveX = 0
+                    session.moveY = 0
+                    session.dodgePressed = false
+                } else {
+                    let command = pilot.command(before)
+                    session.moveX = command.moveX
+                    session.moveY = command.moveY
+                    session.dodgePressed = command.dodge
+                }
+                session.step()
+                let snap = session.snapshot
+                let awareCount = snap.enemies.filter { !$0.unaware }.count
+                let predicates: [(String, Bool)] = [
+                    ("tutorial", snap.tutorialCopy != nil && !snap.tutorialCopyIsSafetyMessage),
+                    ("combat", awareCount >= 3 && snap.projectiles.contains { !$0.hostile }),
+                    ("dense-encounter", awareCount >= 5 && snap.objectiveNode == .mobC),
+                    ("camera-field", snap.cameras.contains { $0.fieldVisible }),
+                    ("camera-destruction", session.lastEvents.contains { $0.type == .cameraDestroyed }),
+                    ("network-blackout", snap.networkBlackout),
+                    ("enemy-attack", !snap.telegraphs.isEmpty),
+                    ("vendor-mine", !snap.mines.isEmpty),
+                    ("elite-pursuit", snap.objectiveNode == .improperSearchDaemon
+                        && snap.enemies.contains { $0.role == "improperSearchDaemon" && !$0.unaware }),
+                    ("authority-court", session.courtReached && snap.boss != nil),
+                    ("boss-combat", snap.boss != nil && !snap.telegraphs.isEmpty),
+                    ("extraction", snap.extractionArmed && snap.extractionRemaining > 0),
+                    ("success", snap.outcome == .success),
+                    ("failure", snap.outcome == .failure)
+                ]
+                for (name, ready) in predicates where ready && !captured.contains(name) {
+                    try requireSetup(ready && !session.scenarioSeeded, name: name, session: session)
+                    var plate = try renderAndExportSuite(
+                        prefix: "route-\(profile.name)-\(name)", session: session,
+                        includeOverlay: false, includeDeuteranopia: true)
+                    plate["milestone"] = name
+                    plate["objectiveNode"] = snap.objectiveNode.rawValue
+                    plate["outcome"] = snap.outcome.rawValue
+                    plate["predicateSatisfied"] = true
+                    plate["eventTypes"] = session.lastEvents.map { $0.type.rawValue }
+                    plate["visibilityQualification"] = "snapshot predicate only; viewport and animation review required"
+                    plates.append(plate)
+                    captured.insert(name)
+                    allCaptured.insert(name)
+                }
+                if snap.outcome.isTerminal { break }
+            }
+            try requireSetup(session.snapshot.outcome.isTerminal && !session.scenarioSeeded,
+                             name: "bounded legal route \(profile.name)", session: session)
+            let digest = session.simulation.state.digest()
+            let envelope = ReplayEnvelope(identity: .current, seed: 1,
+                                          commands: session.commandLog, expectedFinalDigest: digest)
+            let replay = try Simulation.execute(envelope).get()
+            try #require(replay.digest == digest)
+            let commands: [[String: Any]] = session.commandLog.map { command in
+                var row: [String: Any] = ["tick": command.tick, "moveX": command.moveX,
+                                        "moveY": command.moveY, "dodgePressed": command.dodgePressed]
+                if let choice = command.upgradeChoiceIndex { row["upgradeChoiceIndex"] = choice }
+                return row
+            }
+            let replayObject: [String: Any] = [
+                "schemaVersion": ContractVersions.replaySchema, "rulesetVersion": ContractVersions.ruleset,
+                "contentVersion": ContractVersions.content, "arenaVersion": ContractVersions.arena,
+                "seed": 1, "commands": commands, "expectedFinalDigest": digest
+            ]
+            let replayData = try JSONSerialization.data(withJSONObject: replayObject, options: [.sortedKeys])
+            let loaded = try ReplayEnvelope.load(json: replayData).get()
+            try #require(loaded.commands == session.commandLog)
+            let replayFile = "route-\(profile.name)-replay.json"
+            try replayData.write(to: Self.outDir.appendingPathComponent(replayFile), options: .atomic)
+            runs.append(["profile": profile.name, "seed": 1, "upgrade": "ricochetPulse",
+                         "tick": session.snapshot.tick, "outcome": session.snapshot.outcome.rawValue,
+                         "digest": digest, "replayDigest": replay.digest, "replayFile": replayFile,
+                         "scenarioSeeded": session.scenarioSeeded, "plates": plates,
+                         "missingMilestones": required.filter { !captured.contains($0) }])
+        }
+        let manifest: [String: Any] = [
+            "schemaVersion": "legal-route-plates-001", "specificationCommit": ContractVersions.specificationCommit,
+            "status": "CAPTURED_AWAITING_VISIBILITY_AND_OWNER_REVIEW",
+            "scope": "seed 1, three scripted profiles, Ricochet Pulse; no physical performance or human playability claim",
+            "missingMilestones": required.filter { !allCaptured.contains($0) }, "runs": runs
+        ]
+        let data = try JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys])
+        try data.write(to: Self.outDir.appendingPathComponent("legal-route-manifest.json"), options: .atomic)
+    }
+
     @Test func exportWholeSceneReviewPlatesFromShippingRenderer() throws {
         try FileManager.default.createDirectory(at: Self.outDir, withIntermediateDirectories: true)
         try? FileManager.default.createDirectory(at: Self.hostOutDir, withIntermediateDirectories: true)
