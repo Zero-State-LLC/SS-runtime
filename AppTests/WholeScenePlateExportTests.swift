@@ -134,7 +134,9 @@ struct WholeScenePlateExportTests {
                     ("elite-pursuit", snap.objectiveNode == .improperSearchDaemon
                         && snap.enemies.contains { $0.role == "improperSearchDaemon" && !$0.unaware }),
                     ("authority-court", session.courtReached && snap.boss != nil),
-                    ("boss-combat", snap.boss != nil && !snap.telegraphs.isEmpty),
+                    ("boss-combat", snap.boss.map { boss in
+                        snap.telegraphs.contains { $0.ownerId == boss.id }
+                    } ?? false),
                     ("extraction", snap.extractionArmed && snap.extractionRemaining > 0),
                     ("success", snap.outcome == .success),
                     ("failure", snap.outcome == .failure)
@@ -149,6 +151,8 @@ struct WholeScenePlateExportTests {
                     plate["outcome"] = snap.outcome.rawValue
                     plate["predicateSatisfied"] = true
                     plate["eventTypes"] = session.lastEvents.map { $0.type.rawValue }
+                    plate["telegraphOwnerIDs"] = snap.telegraphs.map { String(describing: $0.ownerId) }
+                    if let boss = snap.boss { plate["bossID"] = String(describing: boss.id) }
                     plate["visibilityQualification"] = "snapshot predicate only; viewport and animation review required"
                     plates.append(plate)
                     captured.insert(name)
@@ -193,6 +197,24 @@ struct WholeScenePlateExportTests {
         ]
         let data = try JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys])
         try data.write(to: Self.outDir.appendingPathComponent("legal-route-manifest.json"), options: .atomic)
+        // Simulator-container collection is not reliable for every hosted runner.
+        // Publish this test's complete packet independently of other tests/order,
+        // using the existing host artifact directory and fail-closed byte checks.
+        try FileManager.default.createDirectory(at: Self.hostOutDir, withIntermediateDirectories: true)
+        var publishedFiles = ["legal-route-manifest.json"]
+        for run in runs {
+            publishedFiles.append(try #require(run["replayFile"] as? String))
+            for plate in try #require(run["plates"] as? [[String: Any]]) {
+                publishedFiles.append(contentsOf: try #require(plate["files"] as? [String]))
+            }
+        }
+        for filename in publishedFiles {
+            let bytes = try Data(contentsOf: Self.outDir.appendingPathComponent(filename))
+            let destination = Self.hostOutDir.appendingPathComponent(filename)
+            try bytes.write(to: destination, options: .atomic)
+            let published = try Data(contentsOf: destination)
+            try #require(published == bytes)
+        }
     }
 
     @Test func exportWholeSceneReviewPlatesFromShippingRenderer() throws {
