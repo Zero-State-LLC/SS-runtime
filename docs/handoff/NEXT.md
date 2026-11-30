@@ -9,11 +9,13 @@ Branch `fix/convergence-native-evidence` integrates the independently scoped reg
 - Runtime PR283: source-bound historical building landmarks, original commit `72acb763`.
 - Runtime PR284: camera-space enemy event-facing, original commit `a0007deb`.
 - Runtime PR285, branch `fix/receipt-timestamp-278`: original implementation `4e2f798c`, evidence update `e417580a`. Native seven-test focused suite passed independently; Linux suite passed 20/20 repetitions without relying on creationDate setters, plus 30 broader receipt tests.
+- Combined native Swift suite: **895 tests in 132 suites passed**, exit 0, at runtime source `d6205410`; subsequent CI/docs-only changes leave that source unchanged.
+- Follow-up #287 / `29c096ab`: source-binding regressions now run in the existing CI job with an exact historical fetch. Real shallow-checkout red/green proof and 20 local Python checks pass; see `docs/review/source-binding-ci.md`.
 - Exact dependency DAG, prior issues, native command outcomes and retained artifact locations: `docs/review/convergence-2026-11-30.md`.
 
 ## Gates and next work order
 
-1. Restore native renderer execution on a working runner before acceptance. The simulator launch hung twice, including after a reboot of the task-created device, and both samples show `host_support_mig_launch_app`. Integrated Debug app build passed. Baseline shipping Release build passed. Neither proves native test execution. Full Swift package outcome is tracked in the convergence ledger.
+1. Obtain hosted native renderer test results before acceptance. The local simulator launch hung twice, including after reboot, and both samples show `host_support_mig_launch_app`. Integrated Debug app build and all 895 combined Swift tests passed. Baseline shipping Release build passed. The exact hosted run/head and pending checks are recorded in the ledger; local tests are not a substitute for renderer execution.
 2. Review scoped repair PRs and adopt through the actual dependent stack. Do not self-merge, bypass substantive review, delete parent branches, or interpret candidate specification pins as merged main.
 3. SS-specs issue119 needs an owner decision: armed-mine warning uses the explicitly accepted expanded radius, while damage uses center-within-radius. Do not alter either silently or weaken tests to force agreement.
 4. #280 bike-rack scale and authored Meshy roots remain owner/art decisions. No paid generation or new art admission.

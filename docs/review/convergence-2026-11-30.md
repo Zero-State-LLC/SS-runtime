@@ -99,6 +99,14 @@ NOT_COMPUTABLE at this snapshot: current physical iPhone Release frame-time dist
 - Separate integrated Debug build completed with exit 0 and `BUILD SUCCEEDED`; retained `integrated-build.log`. This proves compilation, not renderer test execution.
 - Retained downloaded live-motion evidence independently validates as `COMPARISON_EVIDENCE_VALID`: four runs, images validated; 36 motion-validator tests passed. Logs: `historical-motion-validation.log`, `motion-validator-tests.log`. This is comparison evidence, not new physical or aesthetic acceptance.
 
+### Continuation verification
+
+On November 30, 2026, full native `swift test` ran against the combined runtime source at `d6205410`: **895 tests in 132 suites passed**, exit 0, 515.211 seconds of tests (592.70 seconds including build). Log: `$JCODE_SCRATCH_DIR/ss-convergence-evidence/integrated-swift-full.log`. The subsequent `29c096ab` changes only CI, a Python wiring guard and a learning. `git diff d6205410 HEAD -- App Sources Tests Package.swift project.yml` was empty, so no runtime/test source drift occurred during this run.
+
+Follow-up defect #287 closes a missing continuous check: the existing `spec-parity` job now fetches exact historical commit `56bf0224fabcf69bc16abf73f19312bf7838e81a` before running all six source-binding regressions. The additive wiring test was observed red before repair. Updated local guards passed 6 runtime-audit + 6 source-binding + 6 architecture + 2 isolation checks. A fresh shallow checkout failed only its historical-success assertion before the fetch, then all six passed after the exact GitHub fetch. See `docs/review/source-binding-ci.md`.
+
+Superseded own CI runs `46332419754` and `46331653286` were cancelled to free queue capacity. Current-head checks were preserved. Hosted run `46332610498` at `d6205410` is monitored separately; pending jobs are not reported as passed. SS-specs119 remains open without an owner decision.
+
 ### Explicit specification gate
 
 SS-specs issue119 records the armed-mine warning contradiction. Pinned `hud-tutorial.md:80` and accepted D127 intent require `mine.radius + player.radius`, while actual damage uses only `mine.radius`. A warning-only fix would violate pinned intent, and expanded damage would change gameplay. No mine implementation or tests were changed. Owner/specification reconciliation is required.
