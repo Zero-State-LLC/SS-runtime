@@ -1,0 +1,17 @@
+# Camera-space enemy one-shot facing repair
+
+## Authority and scope
+
+BP-003, T1044/T1045, pinned SS-specs `5d559319fc54ff5d42b468c2f1ab40cf5a23e38c`, `animation-timing-migration.md:49-55` requires event-tick enemy presentation-facing for one-shot hurt, commit and defeat clips, with unchanged live-state fallback. This is presentation plumbing, not gameplay or art admission.
+
+## Defect and repair
+
+The Stage 1 `GameSession` projects live enemy directions into camera space, but `ReactionClipTracker.ingest` used world-axis direction in four enemy event paths. A world vector `(10,10)` therefore produced live facing `n` while its hurt, defeat and held commit selected `e`. Player reactions already received projected facing.
+
+Add a nonescaping direction selector with the original world-axis mapping as default. GameSession supplies camera-space projection only when its existing `use25DCameraSpaceFacing` switch is enabled. All four enemy occurrence paths use that selector once when creating the occurrence. Stored direction and start tick remain stable across subsequent turns. No authoritative movement, clip duration, cancellation, fallback or digest changes.
+
+## Verification
+
+On November 30, 2026, `swift test --filter CameraSpaceReactionTests` compiled successfully and failed with 12 expected assertions before the four mappings were replaced. It covers all four projected quadrants for hurt, later turns and new events, removed-enemy defeat, three transition-commit roles, and contact commit without changing player-facing behavior.
+
+Post-repair command: `swift test --filter 'CameraSpaceReactionTests|ReactionClipTrackerTests|CommitClipTests'` passed on November 30, 2026. Full-suite verification is running. Native app integration evidence is recorded separately in the convergence ledger. Unit checks are not native-scale visual acceptance.
