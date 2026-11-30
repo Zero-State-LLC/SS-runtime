@@ -60,6 +60,12 @@ jobs:
         run: |
           python3 -B scripts/test_validate_legal_route.py
           python3 -B -O scripts/test_validate_legal_route.py
+      - name: Test review packet publication boundaries
+        run: |
+          python3 -m venv "$RUNNER_TEMP/review-packet-venv"
+          "$RUNNER_TEMP/review-packet-venv/bin/python" -m pip install -r scripts/review-requirements.txt
+          "$RUNNER_TEMP/review-packet-venv/bin/python" -B scripts/test_package_legal_route.py
+          "$RUNNER_TEMP/review-packet-venv/bin/python" -B -O scripts/test_package_legal_route.py
       - name: Test architectural governance invariants
         run: python3 -B scripts/test_architecture_governance.py
       - name: Fetch exact historical source for registration regressions
