@@ -2,6 +2,19 @@
 
 Updated: November 30, 2026 (UTC).
 
+## Independent Lane 3 BLOCK and packet access, 08:26 UTC
+
+New external report `docs/review/d134-lane3-kerningcop-shipping-sprites.md` arrived in commit `e1d832dc`. It records **36/100, BLOCK**, inspecting shipping sprites against9e46d5c2, not the native comparison packet. Preserve its camera/material/style findings and original verdict. Its missing native evidence on the Windows review host is an access limitation, not proof the packets do not exist. Parent reattached both unchanged original archives in Buzz general message `557fb7dc3ebe428542d260d3cf41c72b2d05c3abbc2af22b4bf74892639c61a5`; relay acceptance and local SHA256 were verified, reviewer-host receipt is not yet confirmed.
+
+Cross-machine download locations (Buzz access may be required):
+
+- [Nine-prop original archive](https://zer0state.communities.buzz.xyz/media/ad92dba0b5b8b2995d41837d8ed52cfafeba0129c8bf60407b56661ee981c445.zip), SHA256 `ad92dba0b5b8b2995d41837d8ed52cfafeba0129c8bf60407b56661ee981c445`. Manifest `efc1eedc425f767817d80b8c82d77c6076b9279e4f6f92978fc346dc61c3a7c2`, nine2112x978 frames, source39b5772b.
+- [Original caption comparison archive](https://zer0state.communities.buzz.xyz/media/6ceab33dec2ae13911e7b93888b79e873ae0d65ed362cc8492390bf9253b1a25.zip), SHA256 `6ceab33dec2ae13911e7b93888b79e873ae0d65ed362cc8492390bf9253b1a25`. Original before/after boss and dense frames, manifests and index.html. Different pixel densities are explicitly labeled.
+
+Next reviewer action: download and verify archive hashes on the actual review host, then issue a supplemental in-scene/player-relative/caption verdict. Do not overwrite the original BLOCK or substitute shipping sprites for missing scene evidence. Lowest-alpha padding and a generic0.125 pivot are not original Meshy root measurements; keep ground-plane classification separate. V1/V2 remain open, no41-percent candidate adopted. Owner visual/physical and independent-adoption gates remain open.
+
+CI update: reviewedcef01167/run46370857469 and docs9e46d5c2/run46373270406 both passed all five jobs with downloaded Debug188/Release145 results, zero failures/skips. Reviewed-head route and four motion streams validated. At08:25,82bea0df/run46377286508 had only Debug pending. New report heade1d832dc/run46377857782 is separately tracked; no inherited CI or acceptance claim. See PR298 receipts7272373189 and7272749552.
+
 ## Lane pickup and findings, 07:53 UTC
 
 Owner asked us to pick up the open lanes at 07:48 UTC. Lane 1 code/spec and Lane 3 original-image inspection are now completed as **implementation-side checks**, not independent approval. Buzz claim `d7f097ab` notified Galadriel to avoid duplicate work. P retains Lane 2. Detailed findings, exact review pin, source spans and commands: `docs/review/d134-lanes-1-3-followthrough.md`.
