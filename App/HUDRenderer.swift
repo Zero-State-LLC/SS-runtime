@@ -625,9 +625,24 @@ final class HUDRenderer {
             hudScale: hudScale,
             informational: true
         )
-        let right = projector.scenePoint(
-            fromPoints: CGPoint(x: CGFloat(column.x + column.width), y: CGFloat(column.y))
-        )
+        // D-134: the old y=112 column crossed the upgrade badge. Reserve its
+        // actual scaled bottom and clamp the column to the safe viewport.
+        let badge = rect(.upgradeBadge, projector)
+        let top = CGFloat(max(column.y, badge.y + badge.height + 10))
+        var rightEdge = CGFloat(min(column.x + column.width, projector.safeWidth - 12))
+        let stackHeight = CGFloat((min(captions.count, CaptionBoard.maxVisible) - 1) * 13 + 10)
+        if let layout = controlLayout {
+            let stick = CGRect(x: layout.stickCentre.x - layout.stickRadius,
+                               y: layout.stickCentre.y - layout.stickRadius,
+                               width: layout.stickRadius * 2, height: layout.stickRadius * 2)
+            for control in [stick, layout.dodgeRect] {
+                if top + stackHeight > control.minY && top - 5 < control.maxY,
+                   rightEdge > control.minX && rightEdge - CGFloat(column.width) < control.maxX {
+                    rightEdge = min(rightEdge, control.minX - 10)
+                }
+            }
+        }
+        let right = projector.scenePoint(fromPoints: CGPoint(x: rightEdge, y: top))
         let line = projector.sceneLength(points: 13)
         for (index, caption) in captions.prefix(CaptionBoard.maxVisible).enumerated() {
             let safety = caption.captionClass == .safety
