@@ -1,5 +1,5 @@
 public enum ContractVersions {
-    public static let specificationCommit = "c7f750256d0614cfbfe747fc54bdfe75c368eab4"
+    public static let specificationCommit = "23bab6ea4a9051e45f8eb42442ba12c99b2efcee"
     public static let ruleset = "ss-rules-014"
     public static let content = "civic-seam-content-009"
     public static let arena = "civic-seam-arena-004"
@@ -7,8 +7,12 @@ public enum ContractVersions {
     public static let runReceipt = "run-receipt-002"
     public static let upgrades = "upgrades-003"
     public static let cameraPlacement = "camera-placement-001"
+    public static let visualLanguage = "visual-language-002"
     public static let animation = "animation-civic-seam-001"
-    public static let clipMetadata = "clip-metadata-001"
+    public static let clipMetadata = "clip-metadata-002"
+    public static let presentationAssets = "presentation-assets-004"
+    public static let arenaPresentation = "arena-presentation-001"
+    public static let runShell = "run-shell-001"
     public static let proceduralVFX = "procedural-vfx-003"
     public static let ambientMotion = "ambient-motion-001"
 }

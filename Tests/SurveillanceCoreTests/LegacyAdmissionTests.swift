@@ -185,7 +185,7 @@ struct LegacyAdmissionTests {
     @Test func clipCoverageIsPartialAndMeasurable() throws {
         let catalog = try AssetCatalog.bundled()
         let frames = try RuntimeBundleFilter.reachableClipFrameIds(
-            clipJSON: SpecBundle.contract("clip-metadata-001")
+            clipJSON: SpecBundle.contract(ContractVersions.clipMetadata)
         )
         // Clip coverage only. Environment sprites are admitted the same way but
         // are not clip frames, so they are excluded here rather than counted as
@@ -199,12 +199,9 @@ struct LegacyAdmissionTests {
                 }
                 .map(\.record.assetId)
         ).intersection(frames)
-        // 588: 564 after the Daemon vocabulary, plus 24 from pinning the
-        // Captain attack clips to their telegraph windows. Plus 368 D-071
-        // standard-enemy frames (T602), delivered 2026-09-27.
-        #expect(frames.count == 956)
-        // Every clip frame is backed: legacy sprites plus delivered originals.
-        #expect(backed.count == 956)
+        #expect(frames.count == 1124)
+        // Every clip frame in `clip-metadata-002` is backed by delivered art.
+        #expect(backed.count == 1124)
         #expect(backed.isSubset(of: frames))
         // Nothing is unbacked since T602 landed, so no actor draws a blockout.
         #expect(frames.subtracting(backed).isEmpty)

@@ -86,21 +86,19 @@ struct PresentationSettingsTests {
 
     // MARK: - Mix buses
 
-    /// audio-haptics-001 §Mix buses defaults.
+    /// audio-haptics-001 §Mix buses defaults (D-126: four active buses).
     @Test func mixDefaultsMatchTheContract() {
         let mix = MixLevels.defaults
         #expect(mix.master == 100)
         #expect(mix.music == 70)
         #expect(mix.effects == 85)
-        #expect(mix.voice == 100)
         #expect(mix.haptics == 80)
     }
 
     @Test func mixLevelsClampToTheContractRange() {
-        let mix = MixLevels(master: 500, music: -20, effects: 85, voice: 101, haptics: 0)
+        let mix = MixLevels(master: 500, music: -20, effects: 85, haptics: 0)
         #expect(mix.master == 100)
         #expect(mix.music == 0)
-        #expect(mix.voice == 100)
         #expect(mix.haptics == 0)
     }
 

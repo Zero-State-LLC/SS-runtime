@@ -1,65 +1,44 @@
 import AVFoundation
 
-/// D-097: one effect voice played at a pitch offset (the takedown's
-/// `impact_enemy`, 4 semitones down). `AVAudioPlayer.rate` changes speed, not
-/// pitch, so a true semitone shift goes through `AVAudioUnitTimePitch`.
-///
-/// A small engine of its own, started lazily on the first pitched cue, so the
-/// default path through `AudioEngine` is untouched.
+/// D-097 / D-126: one reusable effects voice channel (`AVAudioPlayerNode` +
+/// `AVAudioUnitTimePitch`) attached to `AudioEngine`'s single persistent
+/// `AVAudioEngine`. Never allocates its own `AVAudioEngine` or reads from disk.
 @MainActor
 final class PitchedVoice {
-    private let engine = AVAudioEngine()
-    private let player = AVAudioPlayerNode()
-    private let pitch = AVAudioUnitTimePitch()
-    private var files: [URL: AVAudioFile] = [:]
-    private var connectedFormat: AVAudioFormat?
+    let player = AVAudioPlayerNode()
+    let pitch = AVAudioUnitTimePitch()
     private(set) var isPlaying = false
     private var generation = 0
 
-    init() {
+    func attach(to engine: AVAudioEngine, format: AVAudioFormat) {
         engine.attach(player)
         engine.attach(pitch)
+        engine.connect(player, to: pitch, format: format)
+        engine.connect(pitch, to: engine.mainMixerNode, format: format)
     }
 
-    /// Plays `url` once at `cents` (100 cents = 1 semitone) and `volume`.
-    func play(url: URL, cents: Int, volume: Float) {
+    /// Plays pre-decoded `buffer` once at `cents`, `rate`, and `volume`.
+    func play(buffer: AVAudioPCMBuffer, cents: Int = 0, rate: Float = 1.0, volume: Float) {
         stop()
-        guard let file = file(url) else { return }
-        if connectedFormat != file.processingFormat {
-            engine.stop()
-            engine.disconnectNodeOutput(player)
-            engine.disconnectNodeOutput(pitch)
-            engine.connect(player, to: pitch, format: file.processingFormat)
-            engine.connect(pitch, to: engine.mainMixerNode, format: file.processingFormat)
-            connectedFormat = file.processingFormat
-        }
         pitch.pitch = Float(cents)
-        player.volume = volume
-        if !engine.isRunning {
-            do { try engine.start() } catch { return }
-        }
+        pitch.rate = min(2.0, max(0.5, rate))
+        player.volume = max(0, min(1, volume))
         isPlaying = true
         let current = generation
-        player.scheduleFile(file, at: nil, completionCallbackType: .dataPlayedBack) { [weak self] _ in
+        player.scheduleBuffer(buffer, at: nil, options: .interrupts, completionCallbackType: .dataPlayedBack) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self, self.generation == current else { return }
-                self.stop()
+                self.isPlaying = false
             }
         }
-        if !player.isPlaying { player.play() }
+        if !player.isPlaying {
+            player.play()
+        }
     }
 
     func stop() {
         generation += 1
         isPlaying = false
         player.stop()
-        engine.stop()
-    }
-
-    private func file(_ url: URL) -> AVAudioFile? {
-        if let cached = files[url] { return cached }
-        guard let file = try? AVAudioFile(forReading: url) else { return nil }
-        files[url] = file
-        return file
     }
 }

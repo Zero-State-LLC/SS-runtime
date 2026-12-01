@@ -154,6 +154,8 @@ public struct ReactionClipTracker: Sendable {
                         id: body.id,
                         x: body.position.x.unitsTruncated,
                         y: body.position.y.unitsTruncated,
+                        exactX: Double(body.position.x.raw) / Double(Q8.scale),
+                        exactY: Double(body.position.y.raw) / Double(Q8.scale),
                         radius: body.radius,
                         role: body.archetype.rawValue,
                         silhouette: ActorSilhouette.enemy(body.archetype),

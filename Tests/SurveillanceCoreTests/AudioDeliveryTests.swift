@@ -15,7 +15,7 @@ struct AudioDeliveryTests {
 
     private func presentation() throws -> [String: Any] {
         try JSONSerialization.jsonObject(
-            with: SpecBundle.contract("presentation-assets-003")
+            with: SpecBundle.contract(ContractVersions.presentationAssets)
         ) as! [String: Any]
     }
 
@@ -84,7 +84,8 @@ struct AudioDeliveryTests {
         let eventIds = Set(try presentation()["audioEventIds"] as! [String])
         let playable = catalog.deliveredAudioPaths
 
-        #expect(eventIds.count == 32)
+        // 33 = presentation-assets-004 adds player_lethal_warning.
+        #expect(eventIds.count == 33)
         #expect(eventIds.isSubset(of: Set(playable.keys)), "silent: \(eventIds.subtracting(playable.keys).sorted())")
         let originals = catalog.entries
             .filter { $0.admissionDecision == .originalAccepted && eventIds.contains($0.record.assetId) }
@@ -92,7 +93,8 @@ struct AudioDeliveryTests {
         #expect(Set(originals) == [
             "boss_telegraph_safetyRationale",
             "boss_telegraph_narrowTailoring",
-            "boss_telegraph_independentReview"
+            "boss_telegraph_independentReview",
+            "player_lethal_warning"
         ])
         #expect(!catalog.entries.contains { $0.admissionDecision == .plannedOriginal && eventIds.contains($0.record.assetId) })
     }
@@ -344,7 +346,7 @@ struct BossPhaseMusicTests {
 struct ApproximateCueTests {
     private func audioEntries() throws -> [AssetCatalogEntry] {
         let presentation = try JSONSerialization.jsonObject(
-            with: SpecBundle.contract("presentation-assets-003")
+            with: SpecBundle.contract(ContractVersions.presentationAssets)
         ) as! [String: Any]
         let ids = Set(presentation["audioEventIds"] as! [String])
         return try AssetCatalog.bundled().entries.filter { ids.contains($0.record.assetId) }

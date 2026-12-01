@@ -37,7 +37,8 @@ class RuntimeAuditGuards(unittest.TestCase):
         self.assertIn('effectPool.admit(priority: cue.priority', audio)
         self.assertIn('effectPool.stopAll()', audio)
         pitched = source('App/PitchedVoice.swift')
-        self.assertIn('engine.stop()', pitched.split('func stop()')[1])
+        self.assertIn('player.stop()', pitched.split('func stop()')[1])
+        self.assertNotIn('AVAudioEngine()', pitched)
 
     def test_asset_guard_fails_closed(self):
         registry = source('App/RuntimeAssetRegistry.swift')

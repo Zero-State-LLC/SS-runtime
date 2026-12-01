@@ -37,13 +37,12 @@ struct SettingsView: View {
 
     // MARK: - Audio
 
-    /// audio-haptics-001 §Mix buses: five independent 0–100 buses.
+    /// audio-haptics-001 §Mix buses: four independent 0–100 buses (D-126).
     private var audioSection: some View {
         Section {
             mixSlider("Master", value: $store.settings.mix.master)
             mixSlider("Music", value: $store.settings.mix.music)
             mixSlider("Effects", value: $store.settings.mix.effects)
-            mixSlider("Voice and captions", value: $store.settings.mix.voice)
             mixSlider("Haptics", value: $store.settings.mix.haptics)
 
             Toggle("Effects", isOn: $store.settings.audio.effectsEnabled)

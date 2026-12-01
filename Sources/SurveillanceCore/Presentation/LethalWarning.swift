@@ -61,7 +61,8 @@ public enum LethalWarning {
     }
 
     private static func discreteWouldExhaust(_ state: WorldState) -> Bool {
-        if bossTelegraphWouldExhaust(state) { return true }
+        let solids = state.liveSolids
+        if bossTelegraphWouldExhaust(state, solids: solids) { return true }
         let percent = state.content.player.damageTakenPercent
         for enemy in state.enemies where enemy.alive && !enemy.isUnaware {
             switch enemy.archetype {
@@ -83,7 +84,8 @@ public enum LethalWarning {
                     velocity: velocity,
                     radius: shot.radius,
                     lifetime: shot.lifetime,
-                    state: state
+                    state: state,
+                    solids: solids
                 ), wouldExhaust(shot.damage, state: state, percent: percent) {
                     return true
                 }
@@ -94,7 +96,7 @@ public enum LethalWarning {
         return false
     }
 
-    private static func bossTelegraphWouldExhaust(_ state: WorldState) -> Bool {
+    private static func bossTelegraphWouldExhaust(_ state: WorldState, solids: [(id: String, box: AABB)]) -> Bool {
         guard let runtime = state.bossRuntime,
               runtime.telegraphRemaining > 0,
               let attack = runtime.currentAttack,
@@ -116,7 +118,7 @@ public enum LethalWarning {
             ) && Collision.lineOfFireClear(
                 from: boss.position,
                 to: state.player.position,
-                solids: state.liveSolids
+                solids: solids
             )
             return contains && wouldExhaust(18, state: state, percent: percent)
         case .narrowTailoring:
@@ -132,7 +134,8 @@ public enum LethalWarning {
                     velocity: velocity,
                     radius: 7,
                     lifetime: 72,
-                    state: state
+                    state: state,
+                    solids: solids
                 ) {
                     sum += 9
                 }
@@ -153,7 +156,8 @@ public enum LethalWarning {
                     velocity: velocity,
                     radius: 7,
                     lifetime: 90,
-                    state: state
+                    state: state,
+                    solids: solids
                 ) {
                     sum += 8
                 }
@@ -189,7 +193,8 @@ public enum LethalWarning {
         velocity: VecQ8,
         radius: Int,
         lifetime: Int,
-        state: WorldState
+        state: WorldState,
+        solids: [(id: String, box: AABB)]
     ) -> Bool {
         var position = from + velocity
         var previous = from
@@ -213,7 +218,7 @@ public enum LethalWarning {
                 return false
             }
             var wallT: Int64?
-            for solid in state.liveSolids {
+            for solid in solids {
                 if let entry = Collision.segmentEntryTime(previous, position, box: solid.box) {
                     wallT = min(wallT ?? entry, entry)
                 }

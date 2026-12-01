@@ -106,7 +106,7 @@ public struct EnvironmentLibrary: Equatable, Sendable {
     // MARK: - Loading
 
     public static func bundled() throws -> EnvironmentLibrary {
-        let presentation = try SpecBundle.contract("presentation-assets-003")
+        let presentation = try SpecBundle.contract(ContractVersions.presentationAssets)
         guard let root = try? JSONSerialization.jsonObject(with: presentation) as? [String: Any] else {
             throw AssetCatalogError.invalidJSON
         }

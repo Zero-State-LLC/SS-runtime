@@ -57,6 +57,10 @@ final class GameSession {
     /// D-095 medals and D-097/D-098 feel. Fed after each step; never read by
     /// the simulation.
     private(set) var feel = FeelPassPresenter()
+    var use25DCameraSpaceFacing = false
+    private var playerSettleStartTick: UInt64?
+    private var playerSettleDirection: String?
+    private var cachedSnapshot: PresentationSnapshot?
 
     /// `run-shell.md` § 14 (D-107): the authoritative state after the tick the
     /// Captain activated, kept in memory for its seed only and never written
@@ -133,7 +137,19 @@ final class GameSession {
         markStage("simulation")
 #endif
         if simulation.state.tick == tick {
-            playerMovedLastStep = simulation.state.player.position != playerPositionBefore
+            let movedNow = simulation.state.player.position != playerPositionBefore
+            let wasMoving = playerMovedLastStep == true
+            playerMovedLastStep = movedNow
+            let dir = use25DCameraSpaceFacing
+                ? ClipFrameLibrary.cameraSpaceDirection(forFacing: simulation.state.player.facing)
+                : ClipFrameLibrary.direction(forFacing: simulation.state.player.facing)
+            if wasMoving && !movedNow {
+                playerSettleStartTick = simulation.state.tick
+                playerSettleDirection = dir
+            } else if movedNow || simulation.state.player.dodgeActiveRemaining > 0 || simulation.state.outcome.isTerminal {
+                playerSettleStartTick = nil
+                playerSettleDirection = nil
+            }
         }
         lastEvents = result.events
         latestDamageDiagnostics = diagnosticBefore.map {
@@ -165,8 +181,11 @@ final class GameSession {
 #if DEBUG
         markStage("diagnosticsAndCommandLog")
 #endif
+        let reactionDirection = use25DCameraSpaceFacing
+            ? ClipFrameLibrary.cameraSpaceDirection(forFacing: simulation.state.player.facing)
+            : ClipFrameLibrary.direction(forFacing: simulation.state.player.facing)
         reactions.ingest(result, previousEnemies: enemiesBefore, currentEnemies: simulation.state.enemies,
-                         playerDirection: ClipFrameLibrary.direction(forFacing: simulation.state.player.facing))
+                         playerDirection: reactionDirection)
 #if DEBUG
         markStage("reactions")
 #endif
@@ -199,6 +218,7 @@ final class GameSession {
 #if DEBUG
         markStage("awarenessSnapshotAndHint")
 #endif
+        cachedSnapshot = nil
         persistTerminalReceiptIfNeeded()
 #if DEBUG
         markStage("terminalReceipt")
@@ -242,7 +262,10 @@ final class GameSession {
     /// projectors, diagnostics and held input. Authoritative state is set by
     /// the caller.
     private func resetPresentation() {
+        cachedSnapshot = nil
         playerMovedLastStep = nil
+        playerSettleStartTick = nil
+        playerSettleDirection = nil
         damageDiagnostics = []
         latestDamageDiagnostics = []
         droppedDamageDiagnostics = 0
@@ -304,6 +327,7 @@ final class GameSession {
     func seedScenario(_ scenario: String) -> Bool {
         let seeded = simulation.debug_seedScenario(scenario)
         if seeded {
+            cachedSnapshot = nil
             scenarioSeeded = true
             playerMovedLastStep = nil
             feel.observe(simulation.state)
@@ -313,14 +337,51 @@ final class GameSession {
 #endif
 
     var snapshot: PresentationSnapshot {
-        var snapshot = PresentationSnapshot(simulation.state)
-        if let moved = playerMovedLastStep,
-           snapshot.playerClipId == "player_idle" || snapshot.playerClipId == "player_move" {
-            snapshot.playerClipId = moved ? "player_move" : "player_idle"
+        if let cachedSnapshot,
+           cachedSnapshot.tick == simulation.state.tick,
+           cachedSnapshot.outcome == simulation.state.outcome,
+           cachedSnapshot.upgradePending == simulation.state.upgrade.pending,
+           cachedSnapshot.playerIntegrity == simulation.state.player.integrity,
+           cachedSnapshot.enemies.count == simulation.state.enemies.filter(\.alive).count,
+           cachedSnapshot.camerasDestroyed == simulation.state.destructions.count
+        {
+            return cachedSnapshot
         }
-        snapshot.combatFeedback = simulation.combatFeedback
-        reactions.apply(to: &snapshot)
-        return snapshot
+        var built = PresentationSnapshot(simulation.state)
+        if use25DCameraSpaceFacing {
+            let pDir = ClipFrameLibrary.cameraSpaceDirection(forFacing: simulation.state.player.facing)
+            built.playerDirection = pDir
+            built.player.direction = pDir
+            let velocityById = Dictionary(
+                uniqueKeysWithValues: simulation.state.enemies.filter(\.alive).map { ($0.id, $0.velocity) }
+            )
+            for idx in built.enemies.indices {
+                if let vel = velocityById[built.enemies[idx].id] {
+                    built.enemies[idx].direction = ClipFrameLibrary.cameraSpaceDirection(forFacing: vel)
+                }
+            }
+        }
+        if let moved = playerMovedLastStep,
+           built.playerClipId == "player_idle" || built.playerClipId == "player_move" {
+            built.playerClipId = moved ? "player_move" : "player_idle"
+        }
+        built.combatFeedback = simulation.combatFeedback
+        reactions.apply(to: &built)
+        // D-125: play `player_settle` for its authored 0.375s (23-tick) window
+        // on move -> idle transition in 2.5D play when no hurt reaction overrides it.
+        if use25DCameraSpaceFacing,
+           built.playerClipId == "player_idle",
+           built.playerReactionClipId == nil,
+           let settleStart = playerSettleStartTick,
+           built.tick >= settleStart,
+           built.tick - settleStart < 23
+        {
+            let dir = playerSettleDirection ?? built.playerDirection
+            built.playerReactionClipId = "player_settle"
+            built.playerReactionOccurrence = ClipOccurrence(direction: dir, startTick: settleStart)
+        }
+        cachedSnapshot = built
+        return built
     }
 }
 
@@ -349,15 +410,30 @@ final class GameScene: SKScene {
     private var terminalEvidenceStored = false
     private let renderer = WorldRenderer()
 #if DEBUG
+    private var isLegacyBenchmarkMode = false
+
+    private func enterLegacyBenchmarkUnprojectedMode() {
+        guard !isLegacyBenchmarkMode else { return }
+        isLegacyBenchmarkMode = true
+        worldScaleNode.yScale = 1.0
+        worldRotateNode.zRotation = 0
+        renderer.is25DProjected = false
+        vfx.is25DProjected = false
+        session.use25DCameraSpaceFacing = false
+        controller.rotatesTo25DWorld = false
+        renderer.reset()
+    }
+
     /// Optional evidence sink; no recording or allocation in ordinary play.
     var benchmarkPlaybackObserver: ((TimeInterval, PresentationSnapshot, VecQ8,
         WorldRenderer.PlayerPlaybackObservation, CGPoint) -> Void)?
 
     /// BP-007 review parameter; ordinary frame callbacks retain the baseline.
     func refreshBenchmarkOutlines(samplingScale: Int) {
-        renderer.syncOutlines(samplingScale: samplingScale)
+        renderer.syncOutlines(samplingScale: samplingScale, force: true)
     }
     func setBenchmarkFieldContrast(_ style: WorldRenderer.BenchmarkFieldContrast) {
+        enterLegacyBenchmarkUnprojectedMode()
         renderer.benchmarkFieldContrast = style
     }
 
@@ -383,11 +459,13 @@ final class GameScene: SKScene {
 
     /// Install a complete review family once; use the same camera playback policy.
     func installBenchmarkCameraFrames(_ frames: [String: [SKTexture]]) -> Bool {
-        renderer.installBenchmarkCameraFrames(frames)
+        enterLegacyBenchmarkUnprojectedMode()
+        return renderer.installBenchmarkCameraFrames(frames)
     }
 
     /// Composition fixture only: no mutation of the simulation or collision map.
     func renderBenchmark(snapshot: PresentationSnapshot, art: BenchmarkReviewArt, center: CGPoint) {
+        enterLegacyBenchmarkUnprojectedMode()
         renderer.installBenchmarkArt(art)
         renderer.render(snapshot, reducedMotion: true)
         cameraNode.position = center
@@ -398,10 +476,13 @@ final class GameScene: SKScene {
 
     /// D-088: effects, hit-stop, and shake. Presentation only.
     private let vfx = VFXRenderer()
+    private let worldScaleNode = SKNode()
+    private let worldRotateNode = SKNode()
     private let cameraNode = SKCameraNode()
     private var cameraFollow = CameraFollow()
     private var lastDisplayTime: TimeInterval?
     private var displayDelta: TimeInterval = 1.0 / 60
+    private var stepAccumulator: TimeInterval = 0
     private let qaEnabled = ProcessInfo.processInfo.arguments.contains("-SSQA")
     private var qaFrames = 0
     private static let qaLog = Logger(subsystem: "com.zer0state.surveillancesurvivor", category: "device-qa")
@@ -468,32 +549,36 @@ final class GameScene: SKScene {
 
     override func didMove(to view: SKView) {
         session.damageDiagnosticsEnabled = qaEnabled
+        session.use25DCameraSpaceFacing = true
+        renderer.is25DProjected = true
+        vfx.is25DProjected = true
+        controller.rotatesTo25DWorld = true
+        AtlasCatalog.shared.preloadIfNeeded()
+
         backgroundColor = .init(red: 0.055, green: 0.075, blue: 0.10, alpha: 1)
         view.preferredFramesPerSecond = 60
         view.ignoresSiblingOrder = true
-        size = CGSize(width: CGFloat(PresentationCamera.visibleWidth), height: CGFloat(PresentationCamera.visibleHeight))
-        scaleMode = .aspectFit
-        addChild(renderer.root)
-        renderer.root.addChild(combatFeedbackRenderer.root)
-        addChild(cameraNode)
+        scaleMode = .resizeFill
+        updateViewportAndHUD(for: view)
+
+        worldScaleNode.yScale = WorldProjection.groundYScale
+        worldRotateNode.zRotation = WorldProjection.groundRotationRadians
+        if worldScaleNode.parent == nil { addChild(worldScaleNode) }
+        if worldRotateNode.parent == nil { worldScaleNode.addChild(worldRotateNode) }
+
+        if renderer.root.parent == nil { worldRotateNode.addChild(renderer.root) }
+        if combatFeedbackRenderer.root.parent == nil { renderer.root.addChild(combatFeedbackRenderer.root) }
+        if cameraNode.parent == nil { addChild(cameraNode) }
         camera = cameraNode
-        cameraNode.addChild(lockdownTint.node)
-        cameraNode.addChild(court.lightNode)
-        renderer.root.addChild(court.ringLayer)
-        // D-099 grade and D-097 near-miss edges sit inside the world tree at
-        // fractional depths between `WorldRenderer` layers; D-098's intro
-        // card is screen space, under the HUD.
-        renderer.root.addChild(gradeLayer.node)
-        renderer.root.addChild(nearMissEdges.node)
-        cameraNode.addChild(introOverlay.node)
-        vfx.install(in: self, camera: cameraNode, worldRoot: renderer.root)
-        // `ignoresSiblingOrder` makes draw order depend on zPosition alone, and
-        // ties are undefined. WorldRenderer assigns its layers 0...8 while the
-        // HUD left everything at the default 0, so world sprites could draw over
-        // HUD elements — visible immediately once a centred panel exists, but
-        // true of every HUD element that a sprite happened to overlap.
+        if lockdownTint.node.parent == nil { cameraNode.addChild(lockdownTint.node) }
+        if court.lightNode.parent == nil { cameraNode.addChild(court.lightNode) }
+        if court.ringLayer.parent == nil { renderer.root.addChild(court.ringLayer) }
+        if gradeLayer.node.parent == nil { renderer.root.addChild(gradeLayer.node) }
+        if nearMissEdges.node.parent == nil { renderer.root.addChild(nearMissEdges.node) }
+        if introOverlay.node.parent == nil { cameraNode.addChild(introOverlay.node) }
+        vfx.install(in: worldRotateNode, camera: cameraNode, worldRoot: worldScaleNode)
         hud.root.zPosition = 1000
-        cameraNode.addChild(hud.root)
+        if hud.root.parent == nil { cameraNode.addChild(hud.root) }
         view.isMultipleTouchEnabled = true
         NotificationCenter.default.addObserver(
             forName: UIApplication.didReceiveMemoryWarningNotification,
@@ -520,7 +605,7 @@ final class GameScene: SKScene {
                 musicEnabled: false
             )
             soundEngine.settings = session.audioSettings
-            soundEngine.mix = AudioEngine.Mix(master: 0, music: 0, effects: 0, voice: 0, haptics: 0)
+            soundEngine.mix = AudioEngine.Mix(master: 0, music: 0, effects: 0, haptics: 0)
         }
         // `-SSDaily` plays today's Daily Run seed in a harness run that skips
         // the title, so the Daily Run surfaces can be observed under the pilot.
@@ -540,34 +625,56 @@ final class GameScene: SKScene {
             Self.autopilotLog.notice("seed \(scenario, privacy: .public) -> \(seeded, privacy: .public)")
         }
 #endif
-        configureHUD(for: view)
+        soundEngine.preloadEffects()
+        updateViewportAndHUD(for: view)
         redraw()
     }
 
     override func didChangeSize(_ oldSize: CGSize) {
         super.didChangeSize(oldSize)
-        if let view { configureHUD(for: view) }
+        if let view { updateViewportAndHUD(for: view) }
+    }
+
+    /// Full-bleed `.resizeFill` framing `PresentationCamera.visibleWidth` (704)
+    /// world units horizontally while mapping HUD elements cleanly inside safe area.
+    private func updateViewportAndHUD(for view: SKView) {
+        let viewBounds = view.bounds.size
+        let targetSize = viewBounds.width > 0 && viewBounds.height > 0
+            ? viewBounds
+            : CGSize(width: CGFloat(PresentationCamera.visibleWidth), height: CGFloat(PresentationCamera.visibleHeight))
+        if size != targetSize {
+            size = targetSize
+        }
+        let worldScale = CGFloat(PresentationCamera.visibleWidth) / max(1, targetSize.width)
+        cameraNode.setScale(worldScale)
+        configureHUD(for: view, worldScale: worldScale, viewBounds: targetSize)
     }
 
     /// Rebuilds the HUD projection whenever the safe rectangle can have changed.
-    private func configureHUD(for view: SKView) {
+    private func configureHUD(for view: SKView, worldScale: CGFloat? = nil, viewBounds: CGSize? = nil) {
+        let bounds = viewBounds ?? (view.bounds.width > 0 && view.bounds.height > 0
+            ? view.bounds.size
+            : CGSize(width: CGFloat(PresentationCamera.visibleWidth), height: CGFloat(PresentationCamera.visibleHeight)))
+        let scale = worldScale ?? (CGFloat(PresentationCamera.visibleWidth) / max(1, bounds.width))
+        let cameraVisibleSize = CGSize(
+            width: CGFloat(PresentationCamera.visibleWidth),
+            height: bounds.height * scale
+        )
         let insets = view.safeAreaInsets
         let projector = HUDProjector(
-            viewSize: view.bounds.size,
+            viewSize: bounds,
             safeInsets: EdgeInsetsPoints(
                 top: insets.top,
                 left: insets.left,
                 bottom: insets.bottom,
                 right: insets.right
             ),
-            sceneSize: size
+            sceneSize: cameraVisibleSize
         )
         self.projector = projector
-        // D-094 outlines are one screen point wide.
         renderer.outlineWidthUnits = 1 / projector.pointsPerSceneUnit
         hud.configure(
             projector: projector,
-            // Handedness is a local setting, not authoritative state.
             handedness: settings.handedness,
             hudScale: settings.hudScale
         )
@@ -589,7 +696,6 @@ final class GameScene: SKScene {
             master: Float(settings.mix.master) / 100,
             music: Float(settings.mix.music) / 100,
             effects: Float(settings.mix.effects) / 100,
-            voice: Float(settings.mix.voice) / 100,
             haptics: Float(settings.mix.haptics) / 100
         )
         hud.pinCameraCounter = settings.pinCameraCounter
@@ -620,6 +726,7 @@ final class GameScene: SKScene {
         vfx.setRunPaused(paused)
         soundEngine.setSuspended(paused)
         lastDisplayTime = nil
+        stepAccumulator = 0
         // Input must not survive a pause boundary.
         //
         // Pause is reached by tapping the Pause control while the other hand may
@@ -633,8 +740,10 @@ final class GameScene: SKScene {
     }
 
     override func update(_ currentTime: TimeInterval) {
-        displayDelta = lastDisplayTime.map { max(0, currentTime - $0) } ?? 1.0 / 60
+        let firstCallback = lastDisplayTime == nil
+        let rawDelta = lastDisplayTime.map { max(0, currentTime - $0) } ?? (1.0 / 60.0)
         lastDisplayTime = currentTime
+        displayDelta = min(rawDelta, 1.0 / 30.0)
         instrumentation.frameTimes.recordFrame(timestamp: currentTime)
         if qaEnabled {
             qaFrames += 1
@@ -653,11 +762,45 @@ final class GameScene: SKScene {
         // D-098 intro beat: frames pass, ticks do not. No command is sampled
         // and the simulation is not stepped until it finishes or is skipped.
         if advanceIntroIfRunning() { return }
+
+        let tickDuration: TimeInterval = 1.0 / 60.0
+        let stepsToRun: Int
+        if firstCallback || rawDelta >= 0.25 {
+            stepAccumulator = 0
+            stepsToRun = 1
+        } else {
+            stepAccumulator = min(stepAccumulator + rawDelta, tickDuration * 2.5)
+            var count = 0
+            while stepAccumulator + 1e-6 >= tickDuration, count < 2 {
+                stepAccumulator = max(0, stepAccumulator - tickDuration)
+                count += 1
+            }
+            stepsToRun = count
+        }
+
+        for _ in 0..<stepsToRun {
+            stepAuthoritativeTick()
+            if session.simulation.isTerminal || session.simulation.state.upgrade.pending {
+                stepAccumulator = 0
+                break
+            }
+        }
+        redraw()
+#if DEBUG
+        if session.simulation.state.tick % 600 == 0, session.simulation.state.tick != frameLogTick {
+            frameLogTick = session.simulation.state.tick
+            let frames = instrumentation.frameTimes.summarize()
+            Self.autopilotLog.notice(
+                "frames tick=\(self.session.simulation.state.tick, privacy: .public) n=\(frames.sampleCount, privacy: .public) p50=\(frames.p50Ms, privacy: .public) p95=\(frames.p95Ms, privacy: .public) p99=\(frames.p99Ms, privacy: .public) worst=\(frames.worstMs, privacy: .public) vfxLive=\(self.vfx.liveEffectCount, privacy: .public) frozen=\(self.vfx.frozenFrames, privacy: .public) freezes=\(self.vfx.freezes, privacy: .public)"
+            )
+        }
+#endif
+    }
+
+    private func stepAuthoritativeTick() {
 #if DEBUG
         if autopilot != nil {
             let snapshot = session.snapshot
-            // Harness uses the same validated action as the SwiftUI buttons.
-            // This is action coverage, not evidence of UI hit testing.
             if snapshot.upgradePending {
                 chooseUpgrade(autopilot!.upgradeChoice.selectionIndex)
             }
@@ -704,7 +847,6 @@ final class GameScene: SKScene {
                 }
             }
         }
-        // D-097: the takedown's hit-stop and ring, after the step that made it.
         vfx.takedown(targets: session.feel.lastTakedowns)
 #if DEBUG
         noteFeelEvidence()
@@ -717,30 +859,21 @@ final class GameScene: SKScene {
                 heatReinforcements: session.lastHeatReinforcements
             )
         }
-        // § 10.2: one ghost tick for each tick of the live run, after the live
-        // step and never before it.
         ghost?.advance(to: session.simulation.state.tick)
         finishRunIfNeeded()
         soundEngine.apply(session.audio)
         instrumentation.recordSimulation(session.simulation.state)
         persistDeviceEvidenceIfNeeded()
-        redraw()
-#if DEBUG
-        // D-088 frame budget: frame times with the VFX layer live.
-        if session.simulation.state.tick % 600 == 0, session.simulation.state.tick != frameLogTick {
-            frameLogTick = session.simulation.state.tick
-            let frames = instrumentation.frameTimes.summarize()
-            Self.autopilotLog.notice(
-                "frames tick=\(self.session.simulation.state.tick, privacy: .public) n=\(frames.sampleCount, privacy: .public) p50=\(frames.p50Ms, privacy: .public) p95=\(frames.p95Ms, privacy: .public) p99=\(frames.p99Ms, privacy: .public) worst=\(frames.worstMs, privacy: .public) vfxLive=\(self.vfx.liveEffectCount, privacy: .public) frozen=\(self.vfx.frozenFrames, privacy: .public) freezes=\(self.vfx.freezes, privacy: .public)"
-            )
-        }
-#endif
     }
 
     /// Outlines follow the frame each animation action just chose.
     override func didEvaluateActions() {
         super.didEvaluateActions()
+#if DEBUG
+        renderer.syncOutlines(force: isLegacyBenchmarkMode)
+#else
         renderer.syncOutlines()
+#endif
 #if DEBUG
         if let observer = benchmarkPlaybackObserver,
            let observed = renderer.observePlayerPlayback() {
@@ -786,10 +919,11 @@ final class GameScene: SKScene {
             Self.qaLog.error("QA_DAMAGE_EXPORT failed: \(String(describing: error), privacy: .public)")
         }
         let snapshot = instrumentation.evidence()
+        let atlasBytes = AtlasCatalog.shared.estimatedResidentBytes
         let deviceEvidence = snapshot.makeDeviceRunEvidence(
             deviceClass: DeviceTelemetrySample.hardwareModel,
             consecutiveCompleteRuns: deviceRunTracker.consecutiveCompleteRuns,
-            atlasMemoryBytes: nil
+            atlasMemoryBytes: atlasBytes > 0 ? UInt64(atlasBytes) : nil
         )
         _ = try? ReleaseEvidenceStore.exportDeviceRunEvidence(deviceEvidence)
         guard deviceRunTracker.consecutiveCompleteRuns >= 3 else { return }
@@ -989,6 +1123,7 @@ final class GameScene: SKScene {
         combatFeedbackRenderer.reset()
         cameraFollow.reset()
         lastDisplayTime = nil
+        stepAccumulator = 0
         lockdownTint.reset()
         court.reset()
         vfx.reset()
@@ -1062,6 +1197,7 @@ final class GameScene: SKScene {
         if snap.upgradePending || runPaused { return true }
         if controller.began(token: token, atPoints: point, layout: hud.controlLayout ?? .empty) == .pause {
             onPauseRequested?()
+            return true
         }
         return false
     }
@@ -1132,9 +1268,12 @@ final class GameScene: SKScene {
         guard let ghost else { return nil }
         let fade = ghost.fade(liveTick: liveTick, reducedMotion: settings.vfx.reducedMotion)
         guard fade > 0 else { return nil }
-        let position = ghost.playerPosition
+        let position = ghost.exactPlayerPosition
         return WorldRenderer.Ghost(
-            position: CGPoint(x: position.x, y: position.y),
+            position: CGPoint(
+                x: CGFloat(position.x.raw) / CGFloat(Q8.scale),
+                y: CGFloat(position.y.raw) / CGFloat(Q8.scale)
+            ),
             fade: CGFloat(fade)
         )
     }
@@ -1223,12 +1362,15 @@ final class GameScene: SKScene {
             }
         }
         cameraFollow.update(
-            player: VecI(x: snap.player.x, y: snap.player.y),
+            playerX: snap.player.exactX,
+            playerY: snap.player.exactY,
             heading: session.simulation.state.player.facing,
             bounds: snap.arenaBounds,
             deltaTime: displayDelta
         )
-        cameraNode.position = vfx.cameraPosition(base: CGPoint(x: cameraFollow.x ?? 0, y: cameraFollow.y ?? 0))
+        let followWorld = CGPoint(x: cameraFollow.x ?? 0, y: cameraFollow.y ?? 0)
+        let followScene = renderer.is25DProjected ? WorldProjection.toScreen(followWorld) : followWorld
+        cameraNode.position = vfx.cameraPosition(base: followScene)
         nearMissEdges.update(
             snap,
             nearMiss: session.feel.nearMiss,
@@ -1248,6 +1390,7 @@ final class GameScene: SKScene {
         vfx.render(snap)
         lockdownTint.update(snap, settings: settings.vfx)
         court.update(snap, settings: settings.vfx)
+        hud.activeStickCentrePoints = controller.activeStickCentre
         hud.knobOffsetPoints = controller.knobOffset
         hud.dodgePressed = controller.dodgeTouch != nil
         hud.captions = session.captionBoard.visible(at: snap.tick, setting: settings.captions)

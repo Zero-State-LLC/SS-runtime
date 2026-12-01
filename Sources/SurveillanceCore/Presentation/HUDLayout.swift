@@ -187,7 +187,7 @@ public enum HUDLayout {
     }
     public static let integrityNotchCount = 3
     public static let integrityNotchPersistTicks: UInt64 = 90
-    public static let firstEncounterCameraCopy = "MOVE TOWARD A CAMERA TO SHOOT IT • DESTRUCTION ADDS EXPOSURE"
+    public static let firstEncounterCameraCopy = "MOVE TOWARD A CAMERA TO SHOOT IT • 3 HITS • DESTRUCTION ADDS EXPOSURE"
 
     public static func integrityNotchFilled(integrity: Int, index: Int) -> Bool {
         index >= 0 && index < integrityNotchCount && index < max(0, integrity)
@@ -285,6 +285,9 @@ public enum HUDLayout {
     public static let startControlCopy = "START"
     public static let settingsControlCopy = "SETTINGS"
     public static let restartControlCopy = "RESTART"
+    public static let pauseTitleCopy = "PAUSED"
+    public static let resumeControlCopy = "RESUME"
+    public static let titleControlCopy = "TITLE"
 
     /// Vertical centre of the outcome title, in safe-rectangle points.
     public static func terminalTitleCentreY(safeWidth: Int, safeHeight: Int) -> Int {

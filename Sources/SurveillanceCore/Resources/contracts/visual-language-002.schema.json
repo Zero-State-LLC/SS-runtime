@@ -1,0 +1,244 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Zero-State-LLC/SS-specs/contracts/visual-language-002.schema.json",
+  "title": "Surveillance Survivor Visual Language Contract v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "visualVersion",
+    "authoringGridUnits",
+    "actorFootprintUnits",
+    "filtering",
+    "criticalContrast",
+    "textContrast",
+    "colorIsNotSoleCarrier",
+    "collisionNeverFromSpriteBounds",
+    "groundContactMustBeStable",
+    "anchorNormalization",
+    "projection",
+    "readability",
+    "salience",
+    "palette",
+    "spriteBoxes",
+    "deliveryPixelBoxes",
+    "atlases",
+    "deliveryNamePattern"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "visual-language-002"
+    },
+    "visualVersion": {
+      "const": "visual-civic-seam-002"
+    },
+    "authoringGridUnits": {
+      "const": 64
+    },
+    "actorFootprintUnits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "min",
+        "max"
+      ],
+      "properties": {
+        "min": {
+          "const": 28
+        },
+        "max": {
+          "const": 36
+        }
+      }
+    },
+    "filtering": {
+      "const": "linearWithMipmaps"
+    },
+    "criticalContrast": {
+      "const": "3:1"
+    },
+    "textContrast": {
+      "const": "4.5:1"
+    },
+    "colorIsNotSoleCarrier": {
+      "const": true
+    },
+    "collisionNeverFromSpriteBounds": {
+      "const": true
+    },
+    "groundContactMustBeStable": {
+      "const": true
+    },
+    "anchorNormalization": {
+      "const": "logicalBoxOrSourcePixelRatio"
+    },
+    "projection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "groundRotationDegrees",
+        "groundYScale",
+        "facingModel",
+        "viewportScaleMode",
+        "framedWorldWidthUnits"
+      ],
+      "properties": {
+        "groundRotationDegrees": {
+          "const": 45
+        },
+        "groundYScale": {
+          "const": 0.5
+        },
+        "facingModel": {
+          "const": "cameraSpaceFourSector"
+        },
+        "viewportScaleMode": {
+          "const": "resizeFill"
+        },
+        "framedWorldWidthUnits": {
+          "const": 704
+        }
+      }
+    },
+    "readability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "runtimeOutlineReadback",
+        "playerSeparation",
+        "enemySeparation",
+        "buildingOcclusionAlpha",
+        "cameraFieldContour",
+        "vendorMineRing"
+      ],
+      "properties": {
+        "runtimeOutlineReadback": {
+          "const": false
+        },
+        "playerSeparation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "enemySeparation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "buildingOcclusionAlpha": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 0.8
+        },
+        "cameraFieldContour": {
+          "const": "pairedDarkLight"
+        },
+        "vendorMineRing": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "hostileColorHex",
+            "outerKeylineColorHex",
+            "outerKeylineUnits",
+            "armingStrokeUnits",
+            "armedStrokeUnits",
+            "sweepingArmArc"
+          ],
+          "properties": {
+            "hostileColorHex": {
+              "const": "#EF4B47"
+            },
+            "outerKeylineColorHex": {
+              "const": "#14181D"
+            },
+            "outerKeylineUnits": {
+              "const": 2
+            },
+            "armingStrokeUnits": {
+              "const": 2
+            },
+            "armedStrokeUnits": {
+              "const": 4
+            },
+            "sweepingArmArc": {
+              "const": true
+            }
+          }
+        }
+      }
+    },
+    "salience": {
+      "type": "array",
+      "minItems": 9,
+      "maxItems": 9,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rank",
+          "surface",
+          "distinction"
+        ],
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9
+          },
+          "surface": {
+            "type": "string",
+            "minLength": 1
+          },
+          "distinction": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "palette": {
+      "type": "array",
+      "minItems": 11,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "family",
+          "nonColorCarrier"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "minLength": 1
+          },
+          "family": {
+            "type": "string",
+            "minLength": 1
+          },
+          "nonColorCarrier": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "spriteBoxes": {
+      "type": "object"
+    },
+    "deliveryPixelBoxes": {
+      "type": "object"
+    },
+    "atlases": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 8,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z_]+\\.spriteatlas$"
+      }
+    },
+    "deliveryNamePattern": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

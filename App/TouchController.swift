@@ -3,28 +3,27 @@ import SurveillanceCore
 
 /// Turns touches into the normalized command `player-controller-001` defines.
 ///
-/// The contract is explicit about the arithmetic: "The platform applies a
-/// radial 0.15 dead zone, linearly remaps the remaining magnitude to 0…1,
-/// clamps the vector to the unit circle, quantizes half-away-from-zero, and
-/// then records it. Replays contain normalized commands, never touch
-/// coordinates." All of that happens here, in point space, so the simulation
-/// only ever sees `moveX` / `moveY` in −32767…32767.
-///
-/// Replaces a scheme where the whole screen was one floating stick and Dodge
-/// fired whenever the drag exceeded 160 points — which made Dodge impossible to
-/// use deliberately and impossible to avoid at full stick.
+/// Supports:
+/// 1. Floating-origin anchoring when a thumb touches inside `stickZone` outside
+///    the resting base circle (returning to the `UI-001` anchor on release),
+///    while preserving immediate radial deflection for presses inside the base.
+/// 2. Magnitude-preserving `-45°` 2.5D screen-to-world rotation when
+///    `rotatesTo25DWorld` is enabled so pushing right/up on screen moves purely
+///    right/up on the `+45°` projected 2.5D street plane.
 struct TouchController {
     static let deadZonePermille = 150
     static let maximum = 32_767
 
-    /// A stick press may begin anywhere in its activation zone; the stick then
-    /// centres on the drawn anchor and the knob tracks the finger. The zone is
-    /// larger than the drawn 144 × 144 base so the control is reachable without
-    /// moving the anchor UI-001 pins.
+    var rotatesTo25DWorld: Bool = false
+
     private(set) var stickTouch: TouchToken?
     private(set) var dodgeTouch: TouchToken?
 
-    /// Current knob offset from the stick centre, in points, for presentation.
+    /// Active stick base center while held (floating at initial thumb touch when
+    /// pressed outside the resting base), or `nil` when idle so the HUD draws at
+    /// `layout.stickCentre`.
+    private(set) var activeStickCentre: CGPoint?
+    /// Current knob offset from the active stick centre, in points.
     private(set) var knobOffset: CGPoint = .zero
     private(set) var moveX: Int16 = 0
     private(set) var moveY: Int16 = 0
@@ -38,7 +37,6 @@ struct TouchController {
 
     // MARK: - Command
 
-    /// Consumes the pending Dodge edge. Call once per simulation tick.
     mutating func takeCommand() -> (moveX: Int16, moveY: Int16, dodgePressed: Bool) {
         let dodge = dodgeEdgePending
         dodgeEdgePending = false
@@ -48,6 +46,7 @@ struct TouchController {
     mutating func reset() {
         stickTouch = nil
         dodgeTouch = nil
+        activeStickCentre = nil
         knobOffset = .zero
         moveX = 0
         moveY = 0
@@ -56,7 +55,6 @@ struct TouchController {
 
     // MARK: - Touch lifecycle
 
-    /// - Returns: true when the touch was claimed by a control.
     mutating func began(
         token: TouchToken,
         atPoints point: CGPoint,
@@ -72,6 +70,13 @@ struct TouchController {
         }
         if stickTouch == nil, layout.stickZoneContains(point) {
             stickTouch = token
+            let dx = point.x - layout.stickCentre.x
+            let dy = point.y - layout.stickCentre.y
+            let dist = (dx * dx + dy * dy).squareRoot()
+            // Presses inside the resting capture ring (1.35x radius) deflect
+            // immediately around `stickCentre`; presses further out in `stickZone`
+            // float the origin to the thumb so off-center placement never lurches.
+            activeStickCentre = dist <= layout.stickRadius * 1.35 ? layout.stickCentre : point
             update(toPoints: point, layout: layout)
             return .stick
         }
@@ -86,6 +91,7 @@ struct TouchController {
     mutating func ended(token: TouchToken) {
         if stickTouch == token {
             stickTouch = nil
+            activeStickCentre = nil
             knobOffset = .zero
             moveX = 0
             moveY = 0
@@ -98,14 +104,13 @@ struct TouchController {
     // MARK: - Normalization
 
     private mutating func update(toPoints point: CGPoint, layout: ControlLayout) {
-        let centre = layout.stickCentre
+        let centre = activeStickCentre ?? layout.stickCentre
         let dx = point.x - centre.x
         let dy = point.y - centre.y
         let radius = layout.stickRadius
         guard radius > 0 else { return }
 
         let distance = (dx * dx + dy * dy).squareRoot()
-        // Clamp to the unit circle: a diagonal cannot exceed full magnitude.
         let clamped = min(distance, radius)
         knobOffset = distance > 0
             ? CGPoint(x: dx / distance * clamped, y: dy / distance * clamped)
@@ -117,18 +122,27 @@ struct TouchController {
             moveY = 0
             return
         }
-        // Linear remap of the live band to 0…1.
         let remapped = Double(magnitudePermille - Self.deadZonePermille)
             / Double(1000 - Self.deadZonePermille)
-        let unitX = dx / distance
-        // Point space is y-down; the command is y-up.
-        let unitY = -dy / distance
+        let screenUnitX = Double(dx / distance)
+        // Point space is y-down; screen y-up is `-dy`.
+        let screenUnitY = Double(-dy / distance)
 
-        moveX = Self.quantize(unitX * remapped)
-        moveY = Self.quantize(unitY * remapped)
+        let dirX: Double
+        let dirY: Double
+        if rotatesTo25DWorld {
+            let world = WorldProjection.toWorldDirection(screenUnitX: screenUnitX, screenUnitY: screenUnitY)
+            dirX = world.wx
+            dirY = world.wy
+        } else {
+            dirX = screenUnitX
+            dirY = screenUnitY
+        }
+
+        moveX = Self.quantize(dirX * remapped)
+        moveY = Self.quantize(dirY * remapped)
     }
 
-    /// Half-away-from-zero into the command range.
     static func quantize(_ value: Double) -> Int16 {
         let scaled = (value * Double(maximum)).rounded(.toNearestOrAwayFromZero)
         return Int16(max(Double(-maximum), min(Double(maximum), scaled)))
@@ -142,11 +156,9 @@ enum ControlHit {
     case pause
 }
 
-/// Mapped control geometry in safe-rectangle point space.
 struct ControlLayout {
     var stickCentre: CGPoint
     var stickRadius: CGFloat
-    /// Generous activation area around the stick; the anchor itself does not move.
     var stickZone: CGRect
     var dodgeRect: CGRect
     var pauseRect: CGRect
@@ -178,9 +190,6 @@ struct ControlLayout {
         let safeWidth = CGFloat(projector.safeWidth)
         let safeHeight = CGFloat(projector.safeHeight)
 
-        // The activation zone spans the stick's half of the canvas below the
-        // informational band, so the control is reachable with a thumb without
-        // moving the anchor the contract pins.
         let zoneTop = safeHeight * 0.30
         let zone = handedness == .right
             ? CGRect(x: 0, y: zoneTop, width: safeWidth / 2, height: safeHeight - zoneTop)

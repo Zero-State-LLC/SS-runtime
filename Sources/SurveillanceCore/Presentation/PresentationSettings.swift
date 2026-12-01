@@ -90,11 +90,13 @@ public struct PresentationSettings: Equatable, Sendable, Codable {
 }
 
 /// `audio-haptics-001` §Mix buses. Each bus is an independent 0–100 percentage.
+/// D-126 retired the dead `voice` bus (no spoken dialogue ships in SS-001, and
+/// captions follow their own `CaptionSetting`); legacy stored JSON containing a
+/// `"voice"` key still decodes cleanly by ignoring unknown keys.
 public struct MixLevels: Equatable, Sendable, Codable {
     public var master: Int
     public var music: Int
     public var effects: Int
-    public var voice: Int
     public var haptics: Int
 
     public static let range = 0...100
@@ -103,13 +105,11 @@ public struct MixLevels: Equatable, Sendable, Codable {
         master: Int = 100,
         music: Int = 70,
         effects: Int = 85,
-        voice: Int = 100,
         haptics: Int = 80
     ) {
         self.master = Self.clamp(master)
         self.music = Self.clamp(music)
         self.effects = Self.clamp(effects)
-        self.voice = Self.clamp(voice)
         self.haptics = Self.clamp(haptics)
     }
 
@@ -128,7 +128,6 @@ public struct MixLevels: Equatable, Sendable, Codable {
             master: try container.decodeIfPresent(Int.self, forKey: .master) ?? 100,
             music: try container.decodeIfPresent(Int.self, forKey: .music) ?? 70,
             effects: try container.decodeIfPresent(Int.self, forKey: .effects) ?? 85,
-            voice: try container.decodeIfPresent(Int.self, forKey: .voice) ?? 100,
             haptics: try container.decodeIfPresent(Int.self, forKey: .haptics) ?? 80
         )
     }
@@ -139,7 +138,6 @@ public struct MixLevels: Equatable, Sendable, Codable {
         switch bus {
         case .music: level = music
         case .effects: level = effects
-        case .voice: level = voice
         case .haptics: level = haptics
         }
         return Double(master) / 100 * Double(level) / 100
@@ -149,7 +147,6 @@ public struct MixLevels: Equatable, Sendable, Codable {
 public enum MixBus: String, Equatable, Sendable, CaseIterable, Codable {
     case music
     case effects
-    case voice
     case haptics
 }
 

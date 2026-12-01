@@ -105,7 +105,7 @@ public struct Simulation: Equatable, Sendable {
     public mutating func step(command incoming: PlayerCommand?) -> TickResult {
         combatFeedback = CombatFeedbackFrame()
         if isTerminal {
-            return TickResult(tick: state.tick, events: [], digest: state.digest(), outcome: state.outcome)
+            return TickResult(tick: state.tick, events: [], lazyState: state, outcome: state.outcome)
         }
 
         if state.upgrade.pending {
@@ -116,7 +116,7 @@ public struct Simulation: Equatable, Sendable {
                   command.moveY == 0,
                   command.dodgePressed == false
             else {
-                return TickResult(tick: state.tick, events: [], digest: state.digest(), outcome: .upgradeSelectionPending)
+                return TickResult(tick: state.tick, events: [], lazyState: state, outcome: .upgradeSelectionPending)
             }
             applyUpgrade(index)
         }
@@ -135,9 +135,10 @@ public struct Simulation: Equatable, Sendable {
         }
 
         if state.upgrade.pending {
-            return TickResult(tick: state.tick, events: [], digest: state.digest(), outcome: .upgradeSelectionPending)
+            return TickResult(tick: state.tick, events: [], lazyState: state, outcome: .upgradeSelectionPending)
         }
 
+        let liveSolids = state.liveSolids
         let previousPosition = state.player.position
         Movement.apply(
             player: &state.player,
@@ -145,7 +146,7 @@ public struct Simulation: Equatable, Sendable {
             tick: tick,
             ghostStep: state.upgrade.ghostStep,
             bounds: state.arena.boundsUnits.aabb,
-            solids: state.liveSolids,
+            solids: liveSolids,
             events: &events
         )
         let displacement = IsolatedKernel.distanceUnits(previousPosition, state.player.position)
@@ -155,7 +156,7 @@ public struct Simulation: Equatable, Sendable {
         // Phase 5 begins with awareness (D-089). A separate method, not inline:
         // `step` is one long function, and every inline temporary costs its
         // debug stack frame (see `resolveAwareness`).
-        let alertedThisTick = resolveAwareness(tick: tick)
+        let alertedThisTick = resolveAwareness(tick: tick, solids: liveSolids)
 
         var fogPulses: [Int] = []
         var enemyPlayerDamage: [(EntityID, Int)] = []
@@ -165,7 +166,7 @@ public struct Simulation: Equatable, Sendable {
             tick: tick,
             content: state.content,
             bounds: state.arena.boundsUnits.aabb,
-            solids: state.liveSolids,
+            solids: liveSolids,
             allocator: &state.allocator,
             projectiles: &state.projectiles,
             mines: &state.mines,
@@ -190,7 +191,7 @@ public struct Simulation: Equatable, Sendable {
                 player: state.player,
                 tick: tick,
                 emitters: state.arena.captainCameraEmitters,
-                solids: state.liveSolids,
+                solids: liveSolids,
                 allocator: &state.allocator,
                 projectiles: &state.projectiles,
                 exposurePulse: &pulse,
@@ -226,7 +227,7 @@ public struct Simulation: Equatable, Sendable {
             cameras: &state.cameras,
             player: state.player,
             tick: tick,
-            solids: state.liveSolids
+            solids: liveSolids
         )
         state.tutorial.noteContact(!contacts.isEmpty)
         state.tutorial.lethalWarningPreempts = LethalWarning.isOn(state)
@@ -244,11 +245,11 @@ public struct Simulation: Equatable, Sendable {
             state.tutorial.noteCameraInViewport()
         }
 
-        fireCivicPulseIfNeeded(tick: tick)
+        fireCivicPulseIfNeeded(tick: tick, solids: liveSolids)
 
         moveProjectilesAndCollectHits(tick: tick)
 
-        let destroyedThisTick = resolveDamage(tick: tick)
+        let destroyedThisTick = resolveDamage(tick: tick, solids: liveSolids)
         let survivingContacts = contacts.filter { id in
             !destroyedThisTick.contains(id) && state.cameras.contains { $0.entityId == id && $0.isDamageable }
         }
@@ -371,14 +372,14 @@ public struct Simulation: Equatable, Sendable {
         return state.arena.extraction.aabb.contains(position) ? .lockedContact : nil
     }
 
-    private mutating func fireCivicPulseIfNeeded(tick: UInt64) {
+    private mutating func fireCivicPulseIfNeeded(tick: UInt64, solids: [(id: String, box: AABB)]) {
         guard tick >= Targeting.firstOpportunity, tick % UInt64(Targeting.cadence) == 0 else { return }
         guard state.civicPool.liveCount < Targeting.activeCeiling else { return }
         guard let target = Targeting.select(
             player: state.player,
             enemies: state.enemies,
             cameras: state.cameras,
-            solids: state.liveSolids,
+            solids: solids,
             unawarePatrolRange: state.content.patrol.sightUnits
         ) else { return }
 
@@ -430,6 +431,9 @@ public struct Simulation: Equatable, Sendable {
     }
 
     private mutating func moveProjectilesAndCollectHits(tick: UInt64) {
+        // Compact projectiles retired on earlier ticks before advancing live ones,
+        // keeping post-step inspection of just-retired bolts intact while bounding array size.
+        state.projectiles.removeAll { !$0.alive }
         for i in state.projectiles.indices where state.projectiles[i].alive {
             if state.projectiles[i].age > 1 {
                 state.projectiles[i].previous = state.projectiles[i].position
@@ -450,7 +454,7 @@ public struct Simulation: Equatable, Sendable {
         _ = tick
     }
 
-    private mutating func resolveDamage(tick: UInt64) -> Set<EntityID> {
+    private mutating func resolveDamage(tick: UInt64, solids: [(id: String, box: AABB)]) -> Set<EntityID> {
         // Ordering lives in `DamageHit` so CB-005 through CB-007 can be tested
         // as the rule. `isCamera` was carried on every hit and read by nothing —
         // the loop below dispatches by looking the target up in `enemies` and
@@ -462,7 +466,7 @@ public struct Simulation: Equatable, Sendable {
             let ownMount = projectile.targetCameraId.flatMap { id in
                 state.cameras.first { $0.entityId == id }?.mountSolidId
             }
-            for solid in state.liveSolids where solid.id != ownMount {
+            for solid in solids where solid.id != ownMount {
                 if let entry = Collision.segmentEntryTime(projectile.previous, projectile.position, box: solid.box) {
                     wallT = min(wallT ?? entry, entry)
                 }
@@ -639,17 +643,22 @@ public struct Simulation: Equatable, Sendable {
         }
 
         for (source, origin, excluded) in ricochetFrom {
-            spawnRicochet(from: source, origin: origin, excluding: excluded, tick: tick)
+            spawnRicochet(from: source, origin: origin, excluding: excluded, tick: tick, solids: solids)
         }
         // upgrades.md: continuation resolves after the first hit in the same damage phase.
         if !ricochetFrom.isEmpty {
-            destroyed.formUnion(resolveDamage(tick: tick))
+            destroyed.formUnion(resolveDamage(tick: tick, solids: state.liveSolids))
         }
         return destroyed
     }
 
-    private mutating func spawnRicochet(from source: ProjectileBody, origin: VecQ8, excluding: EntityID, tick: UInt64) {
-        let solids = state.liveSolids
+    private mutating func spawnRicochet(
+        from source: ProjectileBody,
+        origin: VecQ8,
+        excluding: EntityID,
+        tick: UInt64,
+        solids: [(id: String, box: AABB)]
+    ) {
         guard let next = Targeting.ricochetTarget(
             origin: origin,
             excluding: excluding,
@@ -1018,13 +1027,13 @@ public struct Simulation: Equatable, Sendable {
     /// this block was inline, against about 96 KB with Swift 6.3, and crashed
     /// Swift Testing's 512 KB worker threads with SIGBUS (SS-runtime #104).
     @inline(never)
-    private mutating func resolveAwareness(tick: UInt64) -> Set<EntityID> {
+    private mutating func resolveAwareness(tick: UInt64, solids: [(id: String, box: AABB)]) -> Set<EntityID> {
         let alerts = AwarenessSystem.resolve(
             enemies: &state.enemies,
             player: state.player.position,
             detection: state.exposure.detectionState,
             spec: state.content.awareness,
-            solids: state.liveSolids,
+            solids: solids,
             patrol: state.content.patrol
         )
         for alert in alerts {
@@ -1435,7 +1444,7 @@ public struct Simulation: Equatable, Sendable {
 
     private mutating func finishTick() -> TickResult {
         let published = events.publish()
-        return TickResult(tick: state.tick, events: published, digest: state.digest(), outcome: state.outcome)
+        return TickResult(tick: state.tick, events: published, lazyState: state, outcome: state.outcome)
     }
 
     mutating func testing_armUpgradeSelection() {
