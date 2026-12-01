@@ -59,5 +59,32 @@
       "glbFile": "art/environment/sources/meshy_env_prop_signal_mast.glb",
       "glbSha256": "64decd4301521c80d7c598603fb15e864f8b3eb26f1fd05938f203427c9a5978"
     }
+  },
+  "supersedingDecisionId": "D-135",
+  "canonicalExportQualification": {
+    "decisionId": "D-135",
+    "qualifiedDate": "2026-12-01",
+    "result": "PINNED_CANDIDATE_REPRODUCES_APPROVED_OUTPUTS",
+    "twoProcessFullEnvironmentRepro": "36/36 byte-identical",
+    "platform": "Linux x86_64",
+    "blenderVersion": "4.2.5 LTS (27be13ad2d5a)",
+    "blenderTarballSha256": "cd28ab8164d88237c0c45a188ef7e4974bcb8c651de15fcbc3635166e584e4b3",
+    "rendererSha256": "17770914efce83e80882a787811930252589f7a6ad4f204a01bca2643f49fc0c",
+    "rendererTreeSha256": "091f3a09d19c3361510c68ad1625d28b265f1728da619ace0fb362ba3bb239f4",
+    "cyclesDeterminismSettings": {
+      "device": "CPU",
+      "threadsMode": "FIXED",
+      "threads": 1,
+      "useAdaptiveSampling": false,
+      "useDenoising": false,
+      "useLightTree": false,
+      "seed": 42,
+      "useAnimatedSeed": false
+    },
+    "pythonVersion": "3.14.4",
+    "dependencies": {
+      "numpy": "2.5.5",
+      "Pillow": "13.0.0"
+    }
   }
 }

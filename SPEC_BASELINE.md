@@ -2,12 +2,12 @@
 
 Status: PINNED
 
-D-134 / T1063 candidate adoption: SS-specs PR122 at `ec9b35e3b8c9f8a7e61ae42a9c8351850a345589` records the owner's November 30 warning/readability/export decisions. Armed mine warning containment now follows the unchanged center-radius damage predicate. Ruleset, content, arena, replay identities and approved asset bytes are unchanged. The specification dependency stack must be reviewed and merged before runtime adoption. Historical packet validation uses its original tooling revision, not this candidate's new specification identity.
+D-135 / OD-1..OD-6 candidate adoption: SS-specs D-135 at `bd171ede3198d81fbc0ccd7ad62793a18c0fc2e4` records owner-approved decisions OD-1..OD-6: shipping BP-009 foreground prop occlusion (`0.35` alpha, restoring to `1.0`), compact bottom-center control-corridor-clamped boss integrity bar, 36-asset weathered San Francisco environment visual cohesion pass (3D Cycles shadow-catcher grounding, 3D barricade, upgraded procedural props, coplanar parapet roof-corner fix, enriched encounter cover variants), and Linux x86_64 Blender 4.2.5 LTS (`27be13ad2d5a`) two-process byte-identical export qualification (`PINNED_CANDIDATE_REPRODUCES_APPROVED_OUTPUTS`). Ruleset, content, arena, replay identities, and golden gameplay digests are unchanged (`ss-rules-015`). Physical iPhone 12 (`D-020`/`D-021`) and human playtest gates remain open.
 
 | Identity | Value |
 |---|---|
 | Specification repository | `Zero-State-LLC/SS-specs` |
-| Specification commit | `ec9b35e3b8c9f8a7e61ae42a9c8351850a345589` |
+| Specification commit | `bd171ede3198d81fbc0ccd7ad62793a18c0fc2e4` |
 | Ruleset | `ss-rules-015` |
 | Content | `civic-seam-content-010` |
 | Arena | `civic-seam-arena-005` |

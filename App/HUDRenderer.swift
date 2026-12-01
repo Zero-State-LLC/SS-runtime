@@ -123,8 +123,29 @@ final class HUDRenderer {
                 hudScale: hudScale, informational: true
             )
             let pause = projector.mappedControl(HUDElement.pause.topLeftReferenceRect(handedness: handedness))
-            return HUDRect(x: min(compact.x, pause.x - compact.width - 12),
-                           y: compact.y, width: compact.width, height: compact.height)
+            let clampedX = max(0, min(compact.x, pause.x - compact.width - 12))
+            return HUDRect(x: clampedX, y: compact.y, width: compact.width, height: compact.height)
+        }
+        if element == .bossIntegrity {
+            // OD-2 presentation reflow: keep the boss integrity bar in a compact
+            // bottom-center strip centered strictly between stick and dodge controls
+            // so it never obscures the Algorithmic Moderate, upper-arena telegraphs,
+            // or thumb controls across any supported viewport, inset, or HUD scale.
+            let compact = projector.mapped(
+                HUDRect(x: 322, y: 364, width: 200, height: 10),
+                hudScale: hudScale, informational: true
+            )
+            let stick = projector.mappedControl(HUDElement.stick.topLeftReferenceRect(handedness: handedness))
+            let dodge = projector.mappedControl(HUDElement.dodge.topLeftReferenceRect(handedness: handedness))
+            let leftControl = stick.x < dodge.x ? stick : dodge
+            let rightControl = stick.x < dodge.x ? dodge : stick
+            let corridorMinX = max(12, leftControl.x + leftControl.width + 12)
+            let corridorMaxX = min(projector.safeWidth - 12, rightControl.x - 12)
+            let corridorWidth = max(120, corridorMaxX - corridorMinX)
+            let clampedWidth = min(compact.width, max(100, corridorWidth - 20))
+            let centeredX = corridorMinX + (corridorWidth - clampedWidth) / 2
+            let clampedY = max(0, min(compact.y, projector.safeHeight - compact.height - 6))
+            return HUDRect(x: centeredX, y: clampedY, width: clampedWidth, height: compact.height)
         }
         return element.isControl
             ? projector.mappedControl(reference)
@@ -377,7 +398,23 @@ final class HUDRenderer {
 
     private func drawBoss(_ snap: PresentationSnapshot, _ projector: HUDProjector) {
         guard let boss = snap.boss else { return }
-        let mapped = meter(
+        let mapped = rect(.bossIntegrity, projector)
+        let centre = projector.sceneCentre(of: mapped)
+        let width = projector.sceneLength(points: mapped.width)
+        let height = projector.sceneLength(points: mapped.height)
+        let padX = projector.sceneLength(points: 8)
+        let labelRise = projector.sceneLength(points: 11)
+        let backdropSize = CGSize(width: width + padX * 2, height: height + labelRise + projector.sceneLength(points: 6))
+        let backdrop = node("boss-backdrop") { () -> SKShapeNode in
+            let shape = SKShapeNode(rectOf: backdropSize, cornerRadius: 4 * Self.framingScale)
+            shape.fillColor = SKColor(white: 0.08, alpha: 0.72)
+            shape.strokeColor = HUDPalette.frame.withAlphaComponent(0.45)
+            shape.lineWidth = 1 * Self.framingScale
+            shape.zPosition = -0.2
+            return shape
+        }
+        backdrop.position = CGPoint(x: centre.x, y: centre.y + labelRise * 0.42)
+        _ = meter(
             key: "boss",
             element: .bossIntegrity,
             projector: projector,
@@ -387,14 +424,12 @@ final class HUDRenderer {
             fillColour: boss.inTransition ? HUDPalette.dim : HUDPalette.boss,
             assetId: RuntimeAssetRegistry.HUD.bossBar
         )
-        let centre = projector.sceneCentre(of: mapped)
-        let height = projector.sceneLength(points: mapped.height)
         label(
             key: "boss-phase",
             text: phaseCopy(boss.phase),
-            at: CGPoint(x: centre.x, y: centre.y - height),
+            at: CGPoint(x: centre.x, y: centre.y + height * 0.5 + projector.sceneLength(points: 6)),
             size: 7,
-            colour: HUDPalette.dim
+            colour: HUDPalette.text
         )
     }
 

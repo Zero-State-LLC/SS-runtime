@@ -34,6 +34,8 @@ def add_captain_crest(active: bool) -> None:
     eye.name = "CaptainOpticEye"
     mat_eye = bpy.data.materials.new("CaptainOpticMat")
     mat_eye.use_nodes = True
+    if hasattr(mat_eye, "cycles") and hasattr(mat_eye.cycles, "emission_sampling"):
+        mat_eye.cycles.emission_sampling = "NONE"
     ebsdf = mat_eye.node_tree.nodes["Principled BSDF"]
     if active:
         ebsdf.inputs["Base Color"].default_value = (0.95, 0.28, 0.18, 1.0)
@@ -52,6 +54,14 @@ def main() -> None:
         bpy.ops.wm.open_mainfile(filepath=str(CAM_BLEND))
         add_captain_crest(active)
         scene = bpy.context.scene
+        scene.cycles.device = "CPU"
+        scene.cycles.use_adaptive_sampling = False
+        scene.cycles.use_denoising = False
+        scene.cycles.use_light_tree = False
+        scene.cycles.seed = 42
+        scene.cycles.use_animated_seed = False
+        scene.render.threads_mode = "FIXED"
+        scene.render.threads = 1
         scene.render.resolution_x = 256
         scene.render.resolution_y = 384
         raw = OUT_DIR / f"_raw_{name}.png"

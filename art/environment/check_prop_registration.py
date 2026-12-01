@@ -21,7 +21,7 @@ from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Vector
 
 ENV_DIR = Path(__file__).resolve().parent
-ASSETS = ('env_prop_trolley_pole', 'env_prop_bike_rack', 'env_prop_seismic_brace')
+ASSETS = ('env_prop_trolley_pole', 'env_prop_bike_rack', 'env_prop_seismic_brace', 'env_prop_barricade')
 REGISTERED = {'env_prop_trolley_pole', 'env_prop_seismic_brace'}
 
 
@@ -69,11 +69,7 @@ def main() -> None:
         records.append(record)
         if args.render_to and asset in REGISTERED:
             args.render_to.mkdir(parents=True, exist_ok=True)
-            raw = args.render_to / f'{asset}-raw.png'
-            scene.render.filepath = str(raw)
-            bpy.ops.render.render(write_still=True)
-            subprocess.run(['python3', str(ENV_DIR / 'postpass_env.py'), str(raw),
-                            str(args.render_to / f'{asset}@4x.png'), '--mode', 'prop'], check=True)
+            props.render_prop_with_shadow(namespace['objs'], args.render_to / f'{asset}@4x.png')
     print('PROP_REGISTRATION=' + json.dumps(records), flush=True)
     assert len(records) == len(ASSETS), 'The procedural builder layout changed; update the probe explicitly.'
     if args.check:

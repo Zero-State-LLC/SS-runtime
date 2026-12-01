@@ -87,6 +87,7 @@ final class WorldRenderer {
     /// The arena does not move, so the ground is tiled once.
     private var groundBuilt = false
     private var decorationsBuilt = false
+    private var uprightPropSprites: [SKSpriteNode] = []
     var fogBuilt = false
     /// Clip currently playing per actor key, so an animation is not restarted
     /// on every frame.
@@ -140,6 +141,7 @@ final class WorldRenderer {
         }
         solidSignature = nil
         buildingSprites = [:]
+        uprightPropSprites = []
         fogThinning.reset()
         activeClips = [:]
         cameraPaths = [:]
@@ -297,6 +299,7 @@ final class WorldRenderer {
         renderMines(snap)
         renderSpawnSockets(snap)
         renderActors(snap, reducedMotion: reducedMotion)
+        updatePropOcclusion(snap)
         renderProjectiles(snap)
         renderMarkers(snap)
     }
@@ -635,6 +638,7 @@ final class WorldRenderer {
                 node.zRotation = -WorldProjection.groundRotationRadians
                 node.zPosition = CGFloat(Layer.actors.rawValue - Layer.decorations.rawValue)
                     + WorldProjection.depthOffset(worldX: CGFloat(decoration.center.x), worldY: CGFloat(decoration.center.y))
+                uprightPropSprites.append(node)
             } else if decoration.rotation != 0 {
                 node.zRotation = CGFloat(decoration.rotation) / 1000 * .pi / 180
             }
@@ -790,6 +794,64 @@ final class WorldRenderer {
             let targetAlpha: CGFloat = occluded ? fadeAlpha : 1.0
             if abs(entry.sprite.alpha - targetAlpha) > 0.01 {
                 entry.sprite.alpha = targetAlpha
+            }
+        }
+    }
+
+    /// BP-009 / OD-2: fade foreground upright street props (parklet, tree, bus
+    /// shelter, newsbox, poles) to `0.35` alpha when their projected canvas
+    /// overlaps the Player or a living enemy standing behind them, restoring
+    /// full `1.0` opacity immediately once clear. Presentation-only.
+    private func updatePropOcclusion(_ snap: PresentationSnapshot) {
+        guard is25DProjected, !uprightPropSprites.isEmpty else { return }
+        let fadeAlpha = CGFloat(visualLanguage?.readability?.buildingOcclusionAlpha ?? 0.35)
+        let actorLayer = layers[.actors]
+        let decoLayer = layers[.decorations]
+        let actorBaseZ = actorLayer?.zPosition ?? CGFloat(Layer.actors.rawValue)
+        let decoBaseZ = decoLayer?.zPosition ?? CGFloat(Layer.decorations.rawValue)
+
+        func spriteBoundsInRoot(_ sprite: SKSpriteNode) -> CGRect {
+            let x = -sprite.size.width * sprite.anchorPoint.x
+            let y = -sprite.size.height * sprite.anchorPoint.y
+            let corners = [
+                CGPoint(x: x, y: y),
+                CGPoint(x: x + sprite.size.width, y: y),
+                CGPoint(x: x, y: y + sprite.size.height),
+                CGPoint(x: x + sprite.size.width, y: y + sprite.size.height)
+            ].map { root.convert($0, from: sprite) }
+            let xs = corners.map(\.x)
+            let ys = corners.map(\.y)
+            guard let minX = xs.min(), let maxX = xs.max(), let minY = ys.min(), let maxY = ys.max() else {
+                return .zero
+            }
+            return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+        }
+
+        var actorBoxes: [(bounds: CGRect, depth: CGFloat)] = []
+        if let actorNodes = nodes[.actors] {
+            for (key, node) in actorNodes where key.hasPrefix("sprite-") && !key.hasPrefix("sprite-camera-") {
+                guard let sprite = node as? SKSpriteNode else { continue }
+                actorBoxes.append((spriteBoundsInRoot(sprite), actorBaseZ + sprite.zPosition))
+            }
+        }
+        guard !actorBoxes.isEmpty else {
+            for sprite in uprightPropSprites where abs(sprite.alpha - 1.0) > 0.01 {
+                sprite.alpha = 1.0
+            }
+            return
+        }
+
+        for sprite in uprightPropSprites {
+            let propDepth = decoBaseZ + sprite.zPosition
+            let propBounds = spriteBoundsInRoot(sprite)
+            let occluded = actorBoxes.contains { actor in
+                propDepth > actor.depth
+                    && propBounds.minX < actor.bounds.maxX && actor.bounds.minX < propBounds.maxX
+                    && propBounds.minY < actor.bounds.maxY && actor.bounds.minY < propBounds.maxY
+            }
+            let targetAlpha: CGFloat = occluded ? fadeAlpha : 1.0
+            if abs(sprite.alpha - targetAlpha) > 0.01 {
+                sprite.alpha = targetAlpha
             }
         }
     }

@@ -267,7 +267,9 @@ final class PropOcclusionMotionTests: XCTestCase {
         var originals: [String: (SKSpriteNode, CGFloat)] = [:]
         scene.enumerateChildNodes(withName: "//environment-upright-*") { node, _ in
             if let sprite = node as? SKSpriteNode, let name = sprite.name, name.contains("env_prop_") {
-                originals[name] = (sprite, sprite.alpha)
+                // OD-2: shipping WorldRenderer already fades foreground occluding props to 0.35;
+                // retain 1.0 as the opaque control baseline for comparison evidence.
+                originals[name] = (sprite, 1.0)
             }
         }
         defer { for (_, pair) in originals { pair.0.alpha = pair.1 } }
