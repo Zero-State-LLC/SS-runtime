@@ -84,24 +84,19 @@ struct AudioDeliveryTests {
         let eventIds = Set(try presentation()["audioEventIds"] as! [String])
         let playable = catalog.deliveredAudioPaths
 
+        // 33 = presentation-assets-004 adds player_lethal_warning.
         #expect(eventIds.count == 33)
-        let planned = Set(
-            catalog.entries
-                .filter { $0.admissionDecision == .plannedOriginal && eventIds.contains($0.record.assetId) }
-                .map(\.record.assetId)
-        )
-        #expect(eventIds.subtracting(planned).isSubset(of: Set(playable.keys)),
-                "silent: \(eventIds.subtracting(planned).subtracting(playable.keys).sorted())")
-        let originals = Set(
-            catalog.entries
-                .filter { $0.admissionDecision == .originalAccepted && eventIds.contains($0.record.assetId) }
-                .map(\.record.assetId)
-        )
-        #expect(originals.isSuperset(of: [
+        #expect(eventIds.isSubset(of: Set(playable.keys)), "silent: \(eventIds.subtracting(playable.keys).sorted())")
+        let originals = catalog.entries
+            .filter { $0.admissionDecision == .originalAccepted && eventIds.contains($0.record.assetId) }
+            .map(\.record.assetId)
+        #expect(Set(originals) == [
             "boss_telegraph_safetyRationale",
             "boss_telegraph_narrowTailoring",
-            "boss_telegraph_independentReview"
-        ]))
+            "boss_telegraph_independentReview",
+            "player_lethal_warning"
+        ])
+        #expect(!catalog.entries.contains { $0.admissionDecision == .plannedOriginal && eventIds.contains($0.record.assetId) })
     }
 
     /// Accepted original audio plays, not only admitted legacy audio. The

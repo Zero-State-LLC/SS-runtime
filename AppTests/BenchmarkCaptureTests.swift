@@ -1248,13 +1248,16 @@ final class BenchmarkCaptureTests: XCTestCase {
                 guard let tile = node as? SKSpriteNode else { XCTFail("Patch must be a surface tile"); return }
                 patchCount += 1
                 XCTAssertTrue(road.contains(tile.frame))
+                // Exact density, derived from the catalog (256px @4x -> 64pt over a
+                // 128-unit tile = 0.5pt/unit). One accepted value, not a set:
+                // a texture delivered at any other scale is a sizing regression.
                 let texSize = tile.texture?.size() ?? .zero
-                let ratio = texSize.width / max(1, tile.size.width)
-                XCTAssertTrue(
-                    abs(ratio - 0.5) < 0.001 || abs(ratio - 1.0) < 0.001 || abs(ratio - 2.0) < 0.001,
-                    "Ground tile source density (@4x atlas 0.5pt/unit, 1x, or 2x) must survive edge cropping"
-                )
-                XCTAssertEqual(texSize.height, tile.size.height * ratio, accuracy: 0.001)
+                let density = env.logicalSize(assetId: "env_ground_asphalt", fallback: .zero).width / 128
+                XCTAssertEqual(density, 0.5, accuracy: 0.0001, "env_ground_asphalt must deliver 256px @4x")
+                XCTAssertEqual(texSize.width, tile.size.width * density, accuracy: 0.001,
+                    "128-unit @4x source density must survive edge cropping")
+                XCTAssertEqual(texSize.height, tile.size.height * density, accuracy: 0.001,
+                    "128-unit @4x source density must survive edge cropping")
             }
             XCTAssertEqual(patchCount, 11 * 12)
             if style == .paired && integrity == 3 {
