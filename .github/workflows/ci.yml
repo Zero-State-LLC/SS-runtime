@@ -19,7 +19,7 @@ jobs:
       - name: Verify pinned specification
         # Literal pin, not read from SPEC_PIN.txt: a one-place pin move must fail here.
         run: |
-          PIN="5d559319fc54ff5d42b468c2f1ab40cf5a23e38c"
+          PIN="ec9b35e3b8c9f8a7e61ae42a9c8351850a345589"
           grep -qx "SS-specs commit $PIN" Sources/SurveillanceCore/Resources/SPEC_PIN.txt
           grep -q "$PIN" SPEC_BASELINE.md
       - name: Test deterministic core
@@ -49,7 +49,7 @@ jobs:
       - name: Verify pinned specification
         # Literal pin, not read from SPEC_PIN.txt: a one-place pin move must fail here.
         run: |
-          PIN="5d559319fc54ff5d42b468c2f1ab40cf5a23e38c"
+          PIN="ec9b35e3b8c9f8a7e61ae42a9c8351850a345589"
           grep -qx "SS-specs commit $PIN" Sources/SurveillanceCore/Resources/SPEC_PIN.txt
           grep -q "$PIN" SPEC_BASELINE.md
       - name: Test runtime audit wiring guards
