@@ -7,7 +7,7 @@ D-135 / D-136 / D-137 candidate adoption: SS-specs D-135 / D-136 / D-137 at `b3b
 | Identity | Value |
 |---|---|
 | Specification repository | `Zero-State-LLC/SS-specs` |
-| Specification commit | `b3b623b879a6c733cc1c1b0b3dd618439e8ef3ee` |
+| Specification commit | `c5243d9b2ccd4709efbdf0d5ac48a61f1e8e1ad2` |
 | Ruleset | `ss-rules-015` |
 | Content | `civic-seam-content-010` |
 | Arena | `civic-seam-arena-005` |
@@ -110,3 +110,5 @@ D-130 Municipal Camera family adoption (`SS-specs #118` at `83e9be6d7d2bdfc58740
 D-133 / BP-007 registration correction (`SS-specs #118` at `5d559319fc54ff5d42b468c2f1ab40cf5a23e38c`): two procedural prop hashes change after scale-preserving source-camera registration to existing ground anchors. Geometry, placement, gameplay identities and all other catalog entries are unchanged. This is not fresh visual-owner acceptance. The bike rack and unreviewed Meshy roots remain unresolved under #280. See `docs/review/d133-prop-registration.md`.
 
 D-131 Standard Enemy squad adoption (`SS-specs #118` at `edeb2226c8ab9840eb4dcfaf3cd29980a0125e56`, owner sign-off 2026-11-29): replaces all 520 standard enemy frames (`autonomousInformant`, `cableCarCorrelator`, `fogAnalyticsCloud`, `sutroSignalWitch`, `victorianVendor`) in `RuntimeAssets/` and `App/Assets.xcassets/enemies_standard.spriteatlas/` with sculpted Meshy 7 + Blender 4.2.5 LTS masters (`art/enemies/*/`) and updates `asset-catalog-001.json` hashes. Zero gameplay/ruleset/digest change (`ss-rules-015` unchanged). Physical iPhone `D-020`/`D-021` acceptance remains open.
+
+Re-pin (2026-12-01): candidate pin `b3b623b879a6c733cc1c1b0b3dd618439e8ef3ee` (open SS-specs #122 head) moves to SS-specs `main` at `c5243d9b2ccd4709efbdf0d5ac48a61f1e8e1ad2` (#125, which landed #118 and #122). `contracts/` and `fixtures/` are byte-identical at both commits, so only the pin moves.
