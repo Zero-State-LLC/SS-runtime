@@ -78,6 +78,9 @@ final class WorldRenderer {
         startTime: TimeInterval?, lastTime: TimeInterval?)?
     var benchmarkPlayerSettleFrame: Int?
     var benchmarkFieldContrast: BenchmarkFieldContrast = .control
+    /// Disables shipping prop occlusion strictly during PropOcclusionMotionTests A/B capture
+    /// so the test harness owns prop alpha cleanly without double-writer interference.
+    var benchmarkDisableShippingPropOcclusion = false
 #endif
 
     /// Admitted clip frames. Empty until assets are admitted, in which case

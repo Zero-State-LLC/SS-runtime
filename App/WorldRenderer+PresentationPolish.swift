@@ -23,9 +23,10 @@ extension WorldRenderer {
         return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
     }
 
-    /// BP-009: exact screen-space depth+overlap occlusion for permanent 2.5D
-    /// buildings, checking strictly the Player and the active Boss so neither is
-    /// ever concealed behind solid facades while non-occluding blocks stay solid.
+    /// BP-009 / D-135 OD-2: exact screen-space depth+overlap occlusion for
+    /// permanent 2.5D buildings, checking the Player and all living enemies
+    /// (standard enemies, elites, and the active Boss) so no combatant is
+    /// concealed behind solid facades while non-occluding blocks stay solid.
     func updateBuildingOcclusion(_ snap: PresentationSnapshot) {
         guard is25DProjected, !buildingSprites.isEmpty else { return }
         let fadeAlpha = CGFloat(visualLanguage?.readability?.buildingOcclusionAlpha ?? 0.35)
@@ -39,12 +40,13 @@ extension WorldRenderer {
                 actorBaseZ + playerSprite.zPosition
             ))
         }
-        if let boss = snap.boss,
-           let bossSprite = nodes[.actors]?["sprite-enemy-\(boss.id.raw)"] as? SKSpriteNode {
-            targets.append((
-                spriteBoundsInScreen(bossSprite, insetX: 0.18, insetY: 0.14),
-                actorBaseZ + bossSprite.zPosition
-            ))
+        for enemy in snap.enemies {
+            if let enemySprite = nodes[.actors]?["sprite-enemy-\(enemy.id.raw)"] as? SKSpriteNode {
+                targets.append((
+                    spriteBoundsInScreen(enemySprite, insetX: 0.20, insetY: 0.16),
+                    actorBaseZ + enemySprite.zPosition
+                ))
+            }
         }
         guard !targets.isEmpty else {
             for (_, entry) in buildingSprites where abs(entry.sprite.alpha - 1.0) > 0.01 {
@@ -66,9 +68,13 @@ extension WorldRenderer {
         }
     }
 
-    /// BP-009 / OD-2: fade foreground upright street props strictly when their
-    /// non-transparent core overlaps the Player (or active Boss) behind them.
+    /// BP-009 / D-135 OD-2: fade foreground upright street props strictly when
+    /// their non-transparent core overlaps the Player or any living enemy
+    /// behind them (excluding static cameras).
     func updatePropOcclusion(_ snap: PresentationSnapshot) {
+#if DEBUG || SS_RENDERER_TEST_SUPPORT
+        if benchmarkDisableShippingPropOcclusion { return }
+#endif
         guard is25DProjected, !uprightPropSprites.isEmpty else { return }
         let fadeAlpha = CGFloat(visualLanguage?.readability?.buildingOcclusionAlpha ?? 0.35)
         let actorBaseZ = layers[.actors]?.zPosition ?? CGFloat(Layer.actors.rawValue)
@@ -81,12 +87,13 @@ extension WorldRenderer {
                 actorBaseZ + playerSprite.zPosition
             ))
         }
-        if let boss = snap.boss,
-           let bossSprite = nodes[.actors]?["sprite-enemy-\(boss.id.raw)"] as? SKSpriteNode {
-            targets.append((
-                spriteBoundsInScreen(bossSprite, insetX: 0.16, insetY: 0.14),
-                actorBaseZ + bossSprite.zPosition
-            ))
+        for enemy in snap.enemies {
+            if let enemySprite = nodes[.actors]?["sprite-enemy-\(enemy.id.raw)"] as? SKSpriteNode {
+                targets.append((
+                    spriteBoundsInScreen(enemySprite, insetX: 0.18, insetY: 0.14),
+                    actorBaseZ + enemySprite.zPosition
+                ))
+            }
         }
         guard !targets.isEmpty else {
             for sprite in uprightPropSprites where abs(sprite.alpha - 1.0) > 0.01 {

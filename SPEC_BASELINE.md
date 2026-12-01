@@ -2,12 +2,12 @@
 
 Status: PINNED
 
-D-135 / OD-1..OD-6 candidate adoption: SS-specs D-135 at `b283976051a5ed32b67f7453c7b58ae6fc34c442` records owner-approved decisions OD-1..OD-6: shipping BP-009 foreground prop occlusion (`0.35` alpha, restoring to `1.0`), compact bottom-center control-corridor-clamped boss integrity bar, 36-asset weathered San Francisco environment visual cohesion pass (independent visual QA **96/100 PASS**, zero blocking defects: 3D Cycles shadow-catcher grounding, 45° chevron 3D barricade, fluted trolley pole, galvanized-flange bike rack, coplanar parapet roof-corner fix, enriched encounter cover variants), and Linux x86_64 Blender 4.2.5 LTS (`27be13ad2d5a`) two-process byte-identical export qualification (`PINNED_CANDIDATE_REPRODUCES_APPROVED_OUTPUTS`). Ruleset, content, arena, replay identities, and golden gameplay digests are unchanged (`ss-rules-015`). Physical iPhone 12 (`D-020`/`D-021`) and human playtest gates remain open.
+D-135 / D-136 candidate adoption: SS-specs D-135 / D-136 at `52706f573c752213761d7eb37c0dc73a3e1b54eb` records owner-approved decisions OD-1..OD-6 and whole-game integrated visual cohesion (Pass 2.5): shipping BP-009 foreground prop and permanent building screen-space occlusion (`0.35` alpha over Player and all living enemies, restoring to `1.0`), compact bottom-center control-corridor-clamped boss integrity bar, 36-asset weathered San Francisco environment cohesion pass (independent visual QA **96/100 PASS**), 1,124-frame Pass 2.5 actor polish (independent visual QA **92/100** Character, **90/100** Animation, `0/1,124` clipped frames), integrated HUD vector icons/lighting shadows/camera FX (independent 8-category native Release QA **90–92/100 PASS**, zero blocking defects), and Linux x86_64 Blender 4.2.5 LTS (`27be13ad2d5a`) two-process byte-identical export qualification (`PINNED_CANDIDATE_REPRODUCES_APPROVED_OUTPUTS`). Ruleset, content, arena, replay identities, `procedural-vfx-003` recipes, and golden gameplay digests are unchanged (`ss-rules-015`). Physical iPhone 12 (`D-020`/`D-021`) and human playtest gates remain open.
 
 | Identity | Value |
 |---|---|
 | Specification repository | `Zero-State-LLC/SS-specs` |
-| Specification commit | `b283976051a5ed32b67f7453c7b58ae6fc34c442` |
+| Specification commit | `52706f573c752213761d7eb37c0dc73a3e1b54eb` |
 | Ruleset | `ss-rules-015` |
 | Content | `civic-seam-content-010` |
 | Arena | `civic-seam-arena-005` |

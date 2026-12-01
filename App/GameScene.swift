@@ -66,6 +66,9 @@ final class GameScene: SKScene {
         enterLegacyBenchmarkUnprojectedMode()
         renderer.benchmarkFieldContrast = style
     }
+    func setBenchmarkDisableShippingPropOcclusion(_ disabled: Bool) {
+        renderer.benchmarkDisableShippingPropOcclusion = disabled
+    }
 
     /// Refresh the shipping presentation without advancing authoritative gameplay.
     func redrawBenchmarkPresentation() { redraw() }

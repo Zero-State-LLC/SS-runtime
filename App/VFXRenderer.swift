@@ -448,48 +448,25 @@ final class VFXRenderer {
         root.addChild(backing)
 
         if !reduced {
-            // Crisp white-crimson burst ring + directional sparks around the Player.
-            let ring = SKShapeNode(circleOfRadius: 20)
+            // One to two frames of impact: a ring around the Player, not a
+            // full-screen or perimeter flash (`procedural-vfx-003` `playerHit`).
+            let ring = SKShapeNode(circleOfRadius: 18)
             ring.strokeColor = VFXPalette.impact
-            ring.fillColor = VFXPalette.damage.withAlphaComponent(0.24)
-            ring.lineWidth = 3.5
+            ring.lineWidth = 3
             ring.zPosition = 0.3
-            ring.run(.sequence([
-                .group([.scale(to: 1.35, duration: 0.08), .fadeOut(withDuration: 0.08)]),
-                .removeFromParent()
-            ]))
+            ring.run(.sequence([.wait(forDuration: 2.0 / 60), .removeFromParent()]))
             root.addChild(ring)
-            for index in 0..<max(6, particles) {
-                let spread = CGFloat(index) - CGFloat(max(6, particles) - 1) / 2
-                let angle = from == nil
-                    ? CGFloat(index) * 2 * .pi / CGFloat(max(6, particles))
-                    : facing + spread * 0.42
-                let bit = dot(3.6, index % 2 == 0 ? VFXPalette.impact : VFXPalette.damage)
-                bit.position = CGPoint(x: 20 * cos(angle), y: 20 * sin(angle))
+            for index in 0..<particles {
+                let spread = CGFloat(index) - CGFloat(particles - 1) / 2
+                let angle = from == nil ? CGFloat(index) * 2 * .pi / CGFloat(max(1, particles)) : facing + spread * 0.5
+                let bit = dot(3, VFXPalette.damage)
+                bit.position = CGPoint(x: 24 * cos(angle), y: 24 * sin(angle))
                 bit.run(.group([
-                    .moveBy(x: 18 * cos(angle), y: 18 * sin(angle), duration: seconds),
+                    .moveBy(x: 14 * cos(angle), y: 14 * sin(angle), duration: seconds),
                     .fadeOut(withDuration: seconds)
                 ]))
                 root.addChild(bit)
             }
-            // Brief perimeter crimson damage pulse on screen edges (narrow 5pt bars, never full-screen).
-            let edges = SKNode()
-            let w = CGFloat(PresentationCamera.visibleWidth)
-            let h = CGFloat(PresentationCamera.visibleHeight)
-            for edgeRect in [
-                CGRect(x: -w / 2, y: h / 2 - 5, width: w, height: 5),
-                CGRect(x: -w / 2, y: -h / 2, width: w, height: 5),
-                CGRect(x: -w / 2, y: -h / 2, width: 5, height: h),
-                CGRect(x: w / 2 - 5, y: -h / 2, width: 5, height: h)
-            ] {
-                let bar = SKShapeNode(rect: edgeRect)
-                bar.fillColor = VFXPalette.damage.withAlphaComponent(0.75)
-                bar.strokeColor = .clear
-                edges.addChild(bar)
-            }
-            edges.run(.fadeOut(withDuration: min(seconds, 0.22)))
-            screenLayer.addChild(edges)
-            linked[ObjectIdentifier(root)] = edges
         }
         return root
     }
