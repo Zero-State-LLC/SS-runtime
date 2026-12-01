@@ -1,5 +1,5 @@
 public enum ContractVersions {
-    public static let specificationCommit = "0e0290eda4eb66792cf215f4ba52f0f95ebbd357"
+    public static let specificationCommit = "23bab6ea4a9051e45f8eb42442ba12c99b2efcee"
     public static let ruleset = "ss-rules-014"
     public static let content = "civic-seam-content-009"
     public static let arena = "civic-seam-arena-004"
