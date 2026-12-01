@@ -330,31 +330,21 @@ final class WorldRenderer {
         let hasReviewArt = false
         let reviewPaving: SKTexture? = nil
 #endif
-        // `arena-presentation-001` exterior street skirt: extend continuous weathered
-        // street paving 512 world units outside the playable block when 2.5D projected
-        // so full-bleed corners never expose raw background void.
         if is25DProjected, !hasReviewArt {
             let skirtMargin = CGFloat(arenaPresentation?.exteriorSkirt.marginUnits ?? 512)
             let skirtAsset = arenaPresentation?.exteriorSkirt.assetId ?? "env_ground_exterior_skirt"
-            let skirtTexture = environment.texture(assetId: skirtAsset)
-                ?? environment.texture(assetId: "env_ground_asphalt")
-            if let skirtTexture {
+            if let skirtTexture = environment.texture(assetId: skirtAsset) ?? environment.texture(assetId: "env_ground_asphalt") {
                 var sy = minY - skirtMargin
                 while sy < minY + height + skirtMargin {
                     var sx = minX - skirtMargin
                     while sx < minX + width + skirtMargin {
-                        let insideArena = sx >= minX && sx < minX + width && sy >= minY && sy < minY + height
-                        if !insideArena {
+                        if !(sx >= minX && sx < minX + width && sy >= minY && sy < minY + height) {
                             let sprite = SKSpriteNode(texture: skirtTexture, size: CGSize(width: tile, height: tile))
                             sprite.name = "exterior-skirt-tile"
                             sprite.position = CGPoint(x: sx + tile / 2, y: sy + tile / 2)
-                            // Gentle architectural falloff with distance from the playable block
-                            // so exterior streets read as textured San Francisco pavement receding
-                            // into fog rather than a flat charcoal void.
-                            let dxEdge = max(0, max(minX - (sx + tile / 2), (sx + tile / 2) - (minX + width)))
-                            let dyEdge = max(0, max(minY - (sy + tile / 2), (sy + tile / 2) - (minY + height)))
-                            let distFactor = min(1.0, hypot(dxEdge, dyEdge) / max(1, skirtMargin))
-                            sprite.colorBlendFactor = 0.10 + 0.14 * distFactor
+                            let dxEdge = max(0, max(minX - sprite.position.x, sprite.position.x - (minX + width)))
+                            let dyEdge = max(0, max(minY - sprite.position.y, sprite.position.y - (minY + height)))
+                            sprite.colorBlendFactor = 0.10 + 0.14 * min(1.0, hypot(dxEdge, dyEdge) / max(1, skirtMargin))
                             sprite.color = SKColor(red: 0.24, green: 0.26, blue: 0.29, alpha: 1)
                             sprite.zPosition = -0.2
                             layer.addChild(sprite)
@@ -363,7 +353,6 @@ final class WorldRenderer {
                     }
                     sy += tile
                 }
-                // Stepped SF granite retaining curb + recessed outer gutter framing the block edge
                 let outerGutter = SKShapeNode(rect: CGRect(x: minX - 10, y: minY - 10, width: width + 20, height: height + 20))
                 outerGutter.name = "arena-perimeter-gutter"
                 outerGutter.fillColor = .clear
@@ -371,7 +360,6 @@ final class WorldRenderer {
                 outerGutter.lineWidth = 10
                 outerGutter.zPosition = 0.12
                 layer.addChild(outerGutter)
-
                 let perimeterCurb = SKShapeNode(rect: CGRect(x: minX, y: minY, width: width, height: height))
                 perimeterCurb.name = "arena-perimeter-curb"
                 perimeterCurb.fillColor = .clear
@@ -779,88 +767,49 @@ final class WorldRenderer {
         }
     }
 
-    /// BP-009: fade occluding 2.5D building facades to `0.35` alpha strictly when
-    /// the Player stands behind the southern/eastern wall (never triggered by
-    /// background enemies, preventing city-block X-ray soup), while keeping the
-    /// ground-contact `solid-footprint` plinth at `1.0` alpha.
     private func updateBuildingOcclusion(_ snap: PresentationSnapshot) {
         guard is25DProjected, !buildingSprites.isEmpty else { return }
         let fadeAlpha = CGFloat(visualLanguage?.readability?.buildingOcclusionAlpha ?? 0.35)
+        let ax = snap.player.exactX, ay = snap.player.exactY, sum = ax + ay
         for (_, entry) in buildingSprites {
             let box = entry.box
             let roofReach = Double(entry.heightUnits * 2 + 8)
             let spanX = Double(box.halfSize.x + box.halfSize.y + 4)
-            let centerDiff = Double(box.center.x - box.center.y)
-            let frontSum = Double(box.minX + box.minY + 14)
-            let backLimit = Double(box.maxX + box.maxY) + roofReach
-
-            let ax = snap.player.exactX
-            let ay = snap.player.exactY
-            let sum = ax + ay
-            let occluded = sum > frontSum
-                && sum < backLimit
-                && abs((ax - ay) - centerDiff) < spanX
+            let occluded = sum > Double(box.minX + box.minY + 14)
+                && sum < Double(box.maxX + box.maxY) + roofReach
+                && abs((ax - ay) - Double(box.center.x - box.center.y)) < spanX
             let targetAlpha: CGFloat = occluded ? fadeAlpha : 1.0
-            if abs(entry.sprite.alpha - targetAlpha) > 0.01 {
-                entry.sprite.alpha = targetAlpha
-            }
+            if abs(entry.sprite.alpha - targetAlpha) > 0.01 { entry.sprite.alpha = targetAlpha }
         }
     }
 
-    /// BP-009 / OD-2: fade foreground upright street props (parklet, tree, bus
-    /// shelter, newsbox, poles) to `0.35` alpha strictly when their core visual
-    /// bounds overlap the Player standing behind them, restoring full `1.0`
-    /// opacity immediately once clear. Presentation-only.
     private func updatePropOcclusion(_ snap: PresentationSnapshot) {
         guard is25DProjected, !uprightPropSprites.isEmpty else { return }
         let fadeAlpha = CGFloat(visualLanguage?.readability?.buildingOcclusionAlpha ?? 0.35)
-        let actorLayer = layers[.actors]
-        let decoLayer = layers[.decorations]
-        let actorBaseZ = actorLayer?.zPosition ?? CGFloat(Layer.actors.rawValue)
-        let decoBaseZ = decoLayer?.zPosition ?? CGFloat(Layer.decorations.rawValue)
-
-        func spriteBoundsInRoot(_ sprite: SKSpriteNode, insetFraction: CGFloat = 0) -> CGRect {
-            let x = -sprite.size.width * sprite.anchorPoint.x
-            let y = -sprite.size.height * sprite.anchorPoint.y
-            let padX = sprite.size.width * insetFraction
-            let padY = sprite.size.height * insetFraction
-            let minLocalX = x + padX
-            let maxLocalX = x + sprite.size.width - padX
-            let minLocalY = y + padY
-            let maxLocalY = y + sprite.size.height - padY
-            let corners = [
-                CGPoint(x: minLocalX, y: minLocalY),
-                CGPoint(x: maxLocalX, y: minLocalY),
-                CGPoint(x: minLocalX, y: maxLocalY),
-                CGPoint(x: maxLocalX, y: maxLocalY)
-            ].map { root.convert($0, from: sprite) }
-            let xs = corners.map(\.x)
-            let ys = corners.map(\.y)
-            guard let minX = xs.min(), let maxX = xs.max(), let minY = ys.min(), let maxY = ys.max() else {
-                return .zero
-            }
+        let actorBaseZ = layers[.actors]?.zPosition ?? CGFloat(Layer.actors.rawValue)
+        let decoBaseZ = layers[.decorations]?.zPosition ?? CGFloat(Layer.decorations.rawValue)
+        func spriteBoundsInRoot(_ sprite: SKSpriteNode, inset: CGFloat) -> CGRect {
+            let x = -sprite.size.width * sprite.anchorPoint.x + sprite.size.width * inset
+            let y = -sprite.size.height * sprite.anchorPoint.y + sprite.size.height * inset
+            let w = sprite.size.width * (1 - 2 * inset), h = sprite.size.height * (1 - 2 * inset)
+            let pts = [CGPoint(x: x, y: y), CGPoint(x: x + w, y: y), CGPoint(x: x, y: y + h), CGPoint(x: x + w, y: y + h)]
+                .map { root.convert($0, from: sprite) }
+            guard let minX = pts.map(\.x).min(), let maxX = pts.map(\.x).max(),
+                  let minY = pts.map(\.y).min(), let maxY = pts.map(\.y).max() else { return .zero }
             return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
         }
-
         guard let playerSprite = nodes[.actors]?["sprite-player"] as? SKSpriteNode else {
-            for sprite in uprightPropSprites where abs(sprite.alpha - 1.0) > 0.01 {
-                sprite.alpha = 1.0
-            }
+            for sprite in uprightPropSprites where abs(sprite.alpha - 1.0) > 0.01 { sprite.alpha = 1.0 }
             return
         }
-        let playerBounds = spriteBoundsInRoot(playerSprite, insetFraction: 0.14)
-        let playerDepth = actorBaseZ + playerSprite.zPosition
-
+        let pb = spriteBoundsInRoot(playerSprite, inset: 0.14)
+        let pDepth = actorBaseZ + playerSprite.zPosition
         for sprite in uprightPropSprites {
-            let propDepth = decoBaseZ + sprite.zPosition
-            let propBounds = spriteBoundsInRoot(sprite, insetFraction: 0.08)
-            let occluded = propDepth > playerDepth
-                && propBounds.minX < playerBounds.maxX && playerBounds.minX < propBounds.maxX
-                && propBounds.minY < playerBounds.maxY && playerBounds.minY < propBounds.maxY
+            let b = spriteBoundsInRoot(sprite, inset: 0.08)
+            let occluded = (decoBaseZ + sprite.zPosition) > pDepth
+                && b.minX < pb.maxX && pb.minX < b.maxX && b.minY < pb.maxY && pb.minY < b.maxY
             let targetAlpha: CGFloat = occluded ? fadeAlpha : 1.0
-            if abs(sprite.alpha - targetAlpha) > 0.01 {
-                sprite.alpha = targetAlpha
-            }
+            if abs(sprite.alpha - targetAlpha) > 0.01 { sprite.alpha = targetAlpha }
         }
     }
 
@@ -1084,8 +1033,6 @@ final class WorldRenderer {
                 (body as? SKShapeNode)?.fillColor = Palette.cameraFill(camera.presentationState)
             }
 
-            // BP-004: persistent damage-stage notches are independent of clip playback.
-            // Only standard Cameras enter this loop; Captain emitters cannot inherit them.
             if camera.integrity == 2 || camera.integrity == 1 {
                 let marker = node(.actors, "camera-damage-\(camera.id.raw)") {
                     let badge = SKShapeNode(rectOf: CGSize(width: 14, height: 10), cornerRadius: 2.5)
@@ -1098,35 +1045,29 @@ final class WorldRenderer {
                         notch.name = "notch-\(index)"
                         notch.fillColor = SKColor(red: 1.0, green: 0.86, blue: 0.42, alpha: 1)
                         notch.strokeColor = .clear
-                        notch.position.x = CGFloat(index * 5 - 2.5)
+                        notch.position.x = CGFloat(index) * 5.0 - 2.5
                         badge.addChild(notch)
                     }
                     return badge
                 }
                 marker.position = CGPoint(x: camera.x - 14, y: camera.y + 8)
-                if is25DProjected {
-                    marker.zRotation = -WorldProjection.groundRotationRadians
-                    marker.yScale = 2.0
-                } else {
-                    marker.zRotation = 0
-                    marker.yScale = 1.0
-                }
-                if let badge = marker as? SKShapeNode {
-                    badge.strokeColor = camera.integrity == 1
-                        ? SKColor(red: 0.96, green: 0.34, blue: 0.24, alpha: 0.95)
-                        : SKColor(red: 0.94, green: 0.68, blue: 0.24, alpha: 0.92)
-                }
-                let notchColour = camera.integrity == 1
+                marker.zRotation = is25DProjected ? -WorldProjection.groundRotationRadians : 0
+                marker.yScale = is25DProjected ? 2.0 : 1.0
+                let crit = camera.integrity == 1
+                (marker as? SKShapeNode)?.strokeColor = crit
+                    ? SKColor(red: 0.96, green: 0.34, blue: 0.24, alpha: 0.95)
+                    : SKColor(red: 0.94, green: 0.68, blue: 0.24, alpha: 0.92)
+                let notchColour = crit
                     ? SKColor(red: 1.0, green: 0.44, blue: 0.32, alpha: 1)
                     : SKColor(red: 1.0, green: 0.86, blue: 0.42, alpha: 1)
                 if let n0 = marker.childNode(withName: "notch-0") as? SKShapeNode {
-                    n0.position.x = camera.integrity == 2 ? 0 : -2.5
+                    n0.position.x = crit ? -2.5 : 0
                     n0.fillColor = notchColour
                 }
                 if let n1 = marker.childNode(withName: "notch-1") as? SKShapeNode {
                     n1.position.x = 2.5
                     n1.fillColor = notchColour
-                    n1.isHidden = camera.integrity == 2
+                    n1.isHidden = !crit
                 }
             }
 
