@@ -5,10 +5,10 @@ Status: PINNED
 | Identity | Value |
 |---|---|
 | Specification repository | `Zero-State-LLC/SS-specs` |
-| Specification commit | `23bab6ea4a9051e45f8eb42442ba12c99b2efcee` |
-| Ruleset | `ss-rules-014` |
-| Content | `civic-seam-content-009` |
-| Arena | `civic-seam-arena-004` |
+| Specification commit | `ff2e6def3217ec3d504cb2ee8f8d0fc3dea5363a` |
+| Ruleset | `ss-rules-015` |
+| Content | `civic-seam-content-010` |
+| Arena | `civic-seam-arena-005` |
 | Replay schema | `runtime-kernel-001` |
 | Diagnostic receipt | `run-receipt-002` |
 | Visual language | `visual-language-002` |
@@ -97,6 +97,8 @@ D-121 adoption (SS-specs #91): the Victorian Vendor mine is a clear-filled ring 
 
 D-123 / T1061 candidate adoption (SS-specs #115, owner intent accepted 2026-11-15 23:18 UTC): new diagnostic writes declare `run-receipt-002`, preserve Camera/objective evidence and record the selected upgrade as exact ID plus `upgrades-003`. Historical v1 schema and archived bytes remain unchanged. Archive reads report identity recognition without conformance certification; unsupported writer identities fail before side effects. RC-001–RC-008 govern verification. Ruleset, content, arena, replay schema and golden gameplay digests are unchanged. The asset catalog pin field alone follows the specification commit. **Merge SS-specs #115 before this dependent runtime change.** Candidate implementation is not main adoption, defect closure or physical acceptance.
 
-D-122 / D-124 / D-125 / D-126 Stage-1 candidate adoption (`feat/stage1-civic-seam-25d-specs` at `0e0290eda4eb66792cf215f4ba52f0f95ebbd357`): `visual-language-002`, `clip-metadata-002`, `presentation-assets-004`, `arena-presentation-001`, and canonical `run-shell-001` (`PAUSED` overlay, RS-043–RS-046). Ruleset (`ss-rules-014`), content (`civic-seam-content-009`), arena (`civic-seam-arena-004`), replay schema (`runtime-kernel-001`), and all golden fixtures remain byte-frozen with zero digest drift.
+D-122 / D-124 / D-125 / D-126 Stage-1 candidate adoption (`SS-specs #116` at `0e0290eda4eb66792cf215f4ba52f0f95ebbd357`): `visual-language-002`, `clip-metadata-002`, `presentation-assets-004`, `arena-presentation-001`, and canonical `run-shell-001` (`PAUSED` overlay, RS-043–RS-046).
 
-Re-pin (2026-12-01): SS-specs Stage 1 branch was squash-merged to SS-specs `main` as #116 (`23bab6ea4a9051e45f8eb42442ba12c99b2efcee`). Its `contracts/` and `fixtures/` trees are byte-identical to the former candidate pin `0e0290eda4eb66792cf215f4ba52f0f95ebbd357`, so only the pin moves. No contract or fixture bytes change.
+D-127 Stage-2 candidate adoption (`SS-specs #117` at `91631e59e9afa1d053c5a62775ca4adb35286a22`): ruleset `ss-rules-015`, content `civic-seam-content-010` (`combat-content-010`), and arena `civic-seam-arena-005`. Blackout-gated Extraction pursuit (`xp-01..04`, up to 4 aware `autonomousInformant` pursuers when `< 8/8` Cameras destroyed, silent at `8/8` Network Blackout), `improperSearchDaemon` `CaptainPath` corner Dijkstra routing, Authority Court rear barrier lock-in (`gate-mc-forward` + `gate-elite-forward`), armed/1-tick-from-arming Vendor mine `LETHAL THREAT` warning, and calibrated `SURGICAL` (`damageTaken <= 75`) and `SWIFT` (`elapsedTicks < 17100`) medals. `ss-rules-014` replays fail closed; all four golden fixtures and complete-run vectors are refreshed for `ss-rules-015`.
+
+Re-pin (2026-12-01): SS-specs Stage 2 branch was squash-merged to SS-specs `main` as #117 (`ff2e6def3217ec3d504cb2ee8f8d0fc3dea5363a`). Its `contracts/` and `fixtures/` trees are byte-identical to the former candidate pin `91631e59e9afa1d053c5a62775ca4adb35286a22`, so only the pin moves. No contract or fixture bytes change.

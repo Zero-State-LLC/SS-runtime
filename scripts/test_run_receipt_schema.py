@@ -26,9 +26,9 @@ MAX_UINT64 = (1 << 64) - 1
 PHASES = ["publicSafety", "civilLiberties", "temporarySafeguard", "independentReview"]
 
 
-def validate_receipt(receipt):
+def validate_receipt(receipt, validator=VALIDATOR):
     """Structural schema plus the ordering/projection rules schema cannot express."""
-    VALIDATOR.validate(receipt)
+    validator.validate(receipt)
     destructions = receipt["cameraDestructions"]
     for record in destructions:
         if int(record["cameraId"]) > MAX_UINT64:
@@ -187,7 +187,16 @@ class RunReceiptSchemaTests(unittest.TestCase):
         self.assertEqual(hashlib.sha256(raw).hexdigest(),
                          "3718a3233a3429949ecfa20b33b59d2dee03c9e79d80cced3caf1854a57a9316")
         current = json.loads(raw)
-        validate_receipt(current)
+        # Active schema requires ss-rules-015; historical D-123 v2 evidence (ss-rules-014)
+        # fails closed against the live validator while preserving every D-123 projection.
+        with self.assertRaises(ValidationError):
+            VALIDATOR.validate(current)
+        d123_schema = deepcopy(SCHEMA)
+        d123_props = d123_schema["properties"]["identity"]["properties"]
+        d123_props["rulesetVersion"] = {"const": "ss-rules-014"}
+        d123_props["contentVersion"] = {"const": "civic-seam-content-009"}
+        d123_props["arenaVersion"] = {"const": "civic-seam-arena-004"}
+        validate_receipt(current, validator=Draft202012Validator(d123_schema))
         historical = json.loads((ROOT / "scripts/fixtures/receipt-v1-observed.json").read_bytes())
         historical["schemaVersion"] = "run-receipt-002"
         historical["upgrade"] = {"id": historical["upgrade"], "contractVersion": "upgrades-003"}

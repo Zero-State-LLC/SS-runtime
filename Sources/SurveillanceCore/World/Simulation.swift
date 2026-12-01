@@ -913,6 +913,9 @@ public struct Simulation: Equatable, Sendable {
 
     private mutating func advanceEncounters(tick: UInt64, forceLockdown: inout Bool) {
         if tick == 1 { spawnPatrols(tick: tick) }
+        if state.bossRuntime != nil, !state.bossDefeated {
+            lockAuthorityCourtRearGates()
+        }
         for trigger in state.arena.encounterTriggers {
             let id = trigger.encounterId ?? trigger.id
             if id == "improperSearchDaemon" {
@@ -1256,7 +1259,27 @@ public struct Simulation: Equatable, Sendable {
         if let gate = state.gates.firstIndex(where: { $0.id == "gate-mc-forward" }) {
             state.gates[gate].closed = true
         }
+        lockAuthorityCourtRearGates()
         applyCourtThreshold()
+    }
+
+    /// D-127: seal Authority Court rear routes (`gate-mc-forward` and
+    /// `gate-elite-forward`) once the Player's circle clears `gate-elite-forward`
+    /// eastward into `Z-06`, preventing kiting the Captain back into `Z-05`.
+    private mutating func lockAuthorityCourtRearGates() {
+        let playerCircle = Circle(center: state.player.position, radiusUnits: PlayerBody.radiusUnits)
+        for gateId in ["gate-mc-forward", "gate-elite-forward"] {
+            guard let index = state.gates.firstIndex(where: { $0.id == gateId }),
+                  !state.gates[index].closed else { continue }
+            let box = state.gates[index].box
+            if gateId == "gate-elite-forward" {
+                guard state.player.position.x.unitsTruncated > box.maxX + PlayerBody.radiusUnits,
+                      !playerCircle.penetrates(box) else { continue }
+            } else if playerCircle.penetrates(box) {
+                continue
+            }
+            state.gates[index].closed = true
+        }
     }
 
     /// Captain Court threshold (D-096, bosses.md, BO-020/BO-021): on the
@@ -1344,6 +1367,13 @@ public struct Simulation: Equatable, Sendable {
                     type: .extractionCountdownChanged,
                     payload: ["remainingTicks": .integer(Int64(state.extraction.remaining))]
                 )
+                if !state.networkBlackout,
+                   state.extraction.pursuitSpawned < 4,
+                   [299, 239, 179, 119].contains(state.extraction.remaining),
+                   spawnExtractionPursuer(tick: tick)
+                {
+                    state.extraction.pursuitSpawned += 1
+                }
             }
             if state.extraction.remaining == 0 && state.player.isAlive {
                 succeed(tick: tick)
@@ -1360,6 +1390,50 @@ public struct Simulation: Equatable, Sendable {
                 payload: ["previousRemainingTicks": .integer(Int64(previous))]
             )
         }
+    }
+
+    /// D-127: bounded Extraction pursuit from `extractionPressureSockets`
+    /// (`xp-01..04`) while `networkBlackout == false`.
+    private mutating func spawnExtractionPursuer(tick: UInt64) -> Bool {
+        guard let stats = state.content.standardEnemies[.autonomousInformant] else { return false }
+        let closed = Set(state.gates.filter(\.closed).map(\.id))
+        let mounts = state.cameras.map { camera in
+            AABB(
+                center: camera.position,
+                halfSize: VecI(x: camera.mountCollisionRadius, y: camera.mountCollisionRadius)
+            )
+        }
+        guard let socket = SpawnFairness.select(
+            sockets: state.arena.extractionPressureSockets,
+            player: state.player.position,
+            heading: state.player.facing,
+            archetypeRadius: stats.radius,
+            manifest: state.arena,
+            closedGateIDs: closed,
+            extraSolids: mounts,
+            lethalVolumes: lethalVolumes()
+        ) else { return false }
+        let id = state.allocator.next()
+        state.enemies.append(
+            EnemyBody(
+                id: id,
+                archetype: .autonomousInformant,
+                position: VecI(x: socket.x, y: socket.y).asQ8,
+                velocity: .zero,
+                integrity: stats.hp,
+                radius: stats.radius,
+                speedUnitsPerSecond: stats.speed,
+                contactDps: stats.contactDps,
+                state: .pursue,
+                stateTicks: 0,
+                spawnTick: tick,
+                nextSpecialTick: tick,
+                lockPosition: nil,
+                encounterId: "extraction",
+                awareness: .aware
+            )
+        )
+        return true
     }
 
     private mutating func emitExposure(_ resolution: ExposureState.Resolution, tick: UInt64) {
@@ -1693,6 +1767,12 @@ public struct Simulation: Equatable, Sendable {
             testing_completeEncounter(id)
         }
         state.eliteDefeated = true
+    }
+
+    mutating func testing_setGateClosed(id: String, closed: Bool) {
+        if let idx = state.gates.firstIndex(where: { $0.id == id }) {
+            state.gates[idx].closed = closed
+        }
     }
 
     /// D-109 tests: spawn the Daemon and defeat it through the real defeat

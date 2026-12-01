@@ -123,7 +123,7 @@ struct EnvironmentContractTests {
     /// never be backed. This is the renderer/contract agreement, asserted at
     /// the contract so a regression fails here rather than as missing fog.
     @Test func fogIDsResolveThroughThePresentationContract() throws {
-        let presentation = try SpecBundle.contract(ContractVersions.presentationAssets)
+        let presentation = SpecBundle.contract(ContractVersions.presentationAssets)
         let root = try #require(
             try JSONSerialization.jsonObject(with: presentation) as? [String: Any]
         )

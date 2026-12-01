@@ -64,6 +64,23 @@ public enum LethalWarning {
         let solids = state.liveSolids
         if bossTelegraphWouldExhaust(state, solids: solids) { return true }
         let percent = state.content.player.damageTakenPercent
+        for mine in state.mines where mine.lifeRemaining > 1 {
+            if mine.armed {
+                let reach = Int64(mine.radius + PlayerBody.radiusUnits) * Q8.scale
+                if state.player.position.distanceSquared(to: mine.position) <= reach * reach,
+                   wouldExhaust(mine.damage, state: state, percent: percent)
+                {
+                    return true
+                }
+            } else if mine.armRemaining == 1 {
+                let r = Int64(mine.radius) * Q8.scale
+                if state.player.position.distanceSquared(to: mine.position) <= r * r,
+                   wouldExhaust(mine.damage, state: state, percent: percent)
+                {
+                    return true
+                }
+            }
+        }
         for enemy in state.enemies where enemy.alive && !enemy.isUnaware {
             switch enemy.archetype {
             case .improperSearchDaemon where enemy.state == .queryTelegraph:

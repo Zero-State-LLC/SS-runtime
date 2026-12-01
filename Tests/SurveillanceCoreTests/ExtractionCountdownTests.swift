@@ -96,4 +96,75 @@ struct ExtractionCountdownTests {
         }
         #expect(sim.state.extraction.remaining == countdown)
     }
+
+    @Test func extractionD127BlackoutSilencesPursuitWhileLiveNetworkSpawnsBoundedInformants() throws {
+        var contested = try Simulation.make(seed: 1)
+        contested.testing_completeCombatGraph()
+        _ = contested.step(command: .neutral(tick: 1))
+        contested.testing_setPlayerPosition(extractCenter(contested))
+        for tick in 2...200 {
+            _ = contested.step(command: .neutral(tick: UInt64(tick)))
+        }
+        let contestedPursuers = contested.state.enemies.filter { $0.encounterId == "extraction" }
+        #expect(contested.state.extraction.pursuitSpawned == 4)
+        #expect(contestedPursuers.count == 4)
+        #expect(contestedPursuers.allSatisfy { $0.archetype == .autonomousInformant && $0.awareness == .aware })
+
+        var blackout = try Simulation.make(seed: 1)
+        for index in blackout.state.cameras.indices {
+            blackout.testing_destroyCameraAtIndex(index)
+        }
+        #expect(blackout.state.networkBlackout)
+        blackout.testing_completeCombatGraph()
+        _ = blackout.step(command: .neutral(tick: blackout.state.tick + 1))
+        blackout.testing_setPlayerPosition(extractCenter(blackout))
+        for _ in 0..<200 {
+            _ = blackout.step(command: .neutral(tick: blackout.state.tick + 1))
+        }
+        #expect(blackout.state.extraction.pursuitSpawned == 0)
+        #expect(blackout.state.enemies.filter { $0.encounterId == "extraction" }.isEmpty)
+    }
+
+    @Test func d127DaemonRoutesAroundSolidAndAuthorityCourtSealsRearGates() throws {
+        // 1. Daemon Dijkstra pursuit routes around a blocking wall instead of stalling at its face.
+        var sim = try Simulation.make(seed: 1)
+        sim.testing_setCollisionSolids([
+            AABB(center: VecI(x: 1152, y: 768), halfSize: VecI(x: 64, y: 160))
+        ])
+        sim.testing_setPlayerPosition(VecI(x: 960, y: 768))
+        let daemonId = EntityID(777)
+        sim.testing_insertEnemy(
+            EnemyBody(
+                id: daemonId,
+                archetype: .improperSearchDaemon,
+                position: VecI(x: 1344, y: 768).asQ8,
+                velocity: .zero,
+                integrity: 450,
+                radius: 26,
+                speedUnitsPerSecond: 108,
+                contactDps: 14,
+                state: .pursue,
+                stateTicks: 120,
+                spawnTick: 0,
+                nextSpecialTick: 0,
+                lockPosition: nil,
+                encounterId: "elite"
+            )
+        )
+        _ = sim.step(command: .neutral(tick: 1))
+        let daemonAfter = try #require(sim.state.enemies.first { $0.id == daemonId })
+        #expect(daemonAfter.position.y.raw != VecI(x: 1344, y: 768).asQ8.y.raw, "Daemon routes vertically around wall corner")
+
+        // 2. Authority Court seals both gate-mc-forward and gate-elite-forward once Player clears into Z-06.
+        var court = try Simulation.make(seed: 1)
+        court.testing_completeMobAndEliteGraph()
+        court.testing_setGateClosed(id: "gate-mc-forward", closed: false)
+        court.testing_setGateClosed(id: "gate-elite-forward", closed: false)
+        #expect(court.state.gates.first { $0.id == "gate-mc-forward" }?.closed == false)
+        #expect(court.state.gates.first { $0.id == "gate-elite-forward" }?.closed == false)
+        court.testing_setPlayerPosition(VecI(x: 1984, y: 640))
+        _ = court.step(command: .neutral(tick: 1))
+        #expect(court.state.gates.first { $0.id == "gate-mc-forward" }?.closed == true)
+        #expect(court.state.gates.first { $0.id == "gate-elite-forward" }?.closed == true)
+    }
 }

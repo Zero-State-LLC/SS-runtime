@@ -1,8 +1,8 @@
 public enum ContractVersions {
-    public static let specificationCommit = "23bab6ea4a9051e45f8eb42442ba12c99b2efcee"
-    public static let ruleset = "ss-rules-014"
-    public static let content = "civic-seam-content-009"
-    public static let arena = "civic-seam-arena-004"
+    public static let specificationCommit = "ff2e6def3217ec3d504cb2ee8f8d0fc3dea5363a"
+    public static let ruleset = "ss-rules-015"
+    public static let content = "civic-seam-content-010"
+    public static let arena = "civic-seam-arena-005"
     public static let replaySchema = "runtime-kernel-001"
     public static let runReceipt = "run-receipt-002"
     public static let upgrades = "upgrades-003"

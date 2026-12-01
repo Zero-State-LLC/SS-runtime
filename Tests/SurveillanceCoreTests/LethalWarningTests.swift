@@ -150,8 +150,15 @@ struct LethalWarningTests {
 
         var mined = try Simulation.make(seed: 1)
         mined.testing_insertMine(at: playerPoint(mined), armRemaining: 0, radius: 42)
-        mined.testing_setPlayerIntegrity(1)
+        mined.testing_setPlayerIntegrity(7)
+        #expect(LethalWarning.isOn(mined.state), "D-127: armed mine (15 -> 7 scaled) warns at <= 7 Integrity")
+        mined.testing_setPlayerIntegrity(8)
         #expect(!LethalWarning.isOn(mined.state))
+
+        var armingMine = try Simulation.make(seed: 1)
+        armingMine.testing_insertMine(at: playerPoint(armingMine), armRemaining: 15, radius: 42)
+        armingMine.testing_setPlayerIntegrity(1)
+        #expect(!LethalWarning.isOn(armingMine.state), "unarmed mine does not warn until 1 tick before arming")
     }
 
     @Test func theWitchTelegraphWarnsAndTheFireTickDoesNot() throws {
