@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Verify pinned specification
-        run: grep -q "dc4c7ccc02294dd8c916ee59a0cf44dd1ad64311" SPEC_BASELINE.md
+        run: grep -q "c7f750256d0614cfbfe747fc54bdfe75c368eab4" SPEC_BASELINE.md
       - name: Test deterministic core
         run: swift test --skip CameraPlacementTests --skip CameraFairnessTests --parallel --num-workers 1
       - name: Test camera placement
@@ -43,7 +43,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Verify pinned specification
-        run: grep -q "dc4c7ccc02294dd8c916ee59a0cf44dd1ad64311" SPEC_BASELINE.md
+        run: grep -q "c7f750256d0614cfbfe747fc54bdfe75c368eab4" SPEC_BASELINE.md
       - name: Test runtime audit wiring guards
         run: python3 -B scripts/test_runtime_audit_guards.py
       - name: Test spec-parity checkout isolation
