@@ -6,6 +6,7 @@ be copied into a GameScene artifact or presented as renderer/device acceptance.
 """
 
 import copy
+import os
 import json
 from pathlib import Path
 import struct
@@ -15,6 +16,13 @@ from unittest.mock import patch
 import zlib
 
 import validate_prop_motion as validator
+
+
+def setUpModule():
+    if os.environ.get("SS_REQUIRE_PILLOW") == "1" and validator.Image is None:
+        raise RuntimeError(
+            "SS_REQUIRE_PILLOW=1 but Pillow is not importable; 6 image tests would skip silently"
+        )
 
 
 def synthetic_png(path, size=(704, 326), color=(80, 80, 80)):

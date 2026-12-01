@@ -1,6 +1,5 @@
 import CoreImage
 import SpriteKit
-import SurveillanceAutopilot
 @testable import SSRuntime
 @testable import SurveillanceCore
 import Testing
