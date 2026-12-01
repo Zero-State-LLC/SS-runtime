@@ -47,5 +47,13 @@ class RuntimeAuditGuards(unittest.TestCase):
         self.assertIn('return unavailable', registry)
         self.assertIn('diagnose(', registry)
 
+    def test_prop_motion_image_validation_is_wired_with_pillow_required(self):
+        workflow = source('.github/workflows/ci.yml')
+        job = workflow.split('  spec-parity:', 1)[1].split('\n  app:', 1)[0]
+        self.assertIn('scripts/test_validate_prop_motion.py', job)
+        self.assertIn('SS_REQUIRE_PILLOW=1', job)
+        self.assertIn('scripts/review-requirements.txt', job)
+        self.assertNotIn('continue-on-error:', job)
+
 if __name__ == '__main__':
     unittest.main()
