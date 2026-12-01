@@ -2,12 +2,12 @@
 
 Status: PINNED
 
-D-135 / D-136 candidate adoption: SS-specs D-135 / D-136 at `52706f573c752213761d7eb37c0dc73a3e1b54eb` records owner-approved decisions OD-1..OD-6 and whole-game integrated visual cohesion (Pass 2.5): shipping BP-009 foreground prop and permanent building screen-space occlusion (`0.35` alpha over Player and all living enemies, restoring to `1.0`), compact bottom-center control-corridor-clamped boss integrity bar, 36-asset weathered San Francisco environment cohesion pass (independent visual QA **96/100 PASS**), 1,124-frame Pass 2.5 actor polish (independent visual QA **92/100** Character, **90/100** Animation, `0/1,124` clipped frames), integrated HUD vector icons/lighting shadows/camera FX (independent 8-category native Release QA **90–92/100 PASS**, zero blocking defects), and Linux x86_64 Blender 4.2.5 LTS (`27be13ad2d5a`) two-process byte-identical export qualification (`PINNED_CANDIDATE_REPRODUCES_APPROVED_OUTPUTS`). Ruleset, content, arena, replay identities, `procedural-vfx-003` recipes, and golden gameplay digests are unchanged (`ss-rules-015`). Physical iPhone 12 (`D-020`/`D-021`) and human playtest gates remain open.
+D-135 / D-136 / D-137 candidate adoption: SS-specs D-135 / D-136 / D-137 at `b3b623b879a6c733cc1c1b0b3dd618439e8ef3ee` records owner verbatim sign-off (`2026-12-01 15:36–15:37 UTC`) for OD-1..OD-6, Pass 2.5 whole-game integrated visual cohesion (`docs/review/pass25-integrated-visual-review-2026-12-01.md`), and v1 stack reconciliations: shipping BP-009 foreground prop and permanent building screen-space occlusion (`0.35` alpha over Player and all living enemies, restoring to `1.0`), compact bottom-center control-corridor-clamped boss integrity bar, 36-asset weathered San Francisco environment cohesion pass (independent visual QA **96/100 PASS**), 1,124-frame Pass 2.5 actor polish (independent visual QA **92/100** Character, **90/100** Animation, `0/1,124` clipped frames), integrated HUD vector icons/lighting shadows/camera FX and `playerHit` dark arc backing stroke (independent 8-category native Release QA **90–92/100 PASS**, zero blocking defects), and Linux x86_64 Blender 4.2.5 LTS (`27be13ad2d5a`) two-process byte-identical export qualification (`PINNED_CANDIDATE_REPRODUCES_APPROVED_OUTPUTS`). Ruleset, content, arena, replay identities, `procedural-vfx-003` recipes, and golden gameplay digests are unchanged (`ss-rules-015`). Physical iPhone 12 (`D-020`/`D-021`) and human playtest gates remain open.
 
 | Identity | Value |
 |---|---|
 | Specification repository | `Zero-State-LLC/SS-specs` |
-| Specification commit | `52706f573c752213761d7eb37c0dc73a3e1b54eb` |
+| Specification commit | `b3b623b879a6c733cc1c1b0b3dd618439e8ef3ee` |
 | Ruleset | `ss-rules-015` |
 | Content | `civic-seam-content-010` |
 | Arena | `civic-seam-arena-005` |

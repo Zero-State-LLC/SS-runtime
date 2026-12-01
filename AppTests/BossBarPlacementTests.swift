@@ -88,33 +88,102 @@ struct BossBarPlacementTests {
     @Test func compactBossBarClearsBossScreenFrameInCourtFraming() throws {
         let size = CGSize(width: 704, height: 326)
         let projector = HUDProjector(viewSize: size, safeInsets: .zero, sceneSize: size)
+        let scene = SKScene(size: size)
+        let worldScaleNode = SKNode()
+        worldScaleNode.yScale = WorldProjection.groundYScale
+        let worldRotateNode = SKNode()
+        worldRotateNode.zRotation = WorldProjection.groundRotationRadians
+        let cameraNode = SKCameraNode()
+        scene.addChild(worldScaleNode)
+        worldScaleNode.addChild(worldRotateNode)
+        scene.addChild(cameraNode)
+        scene.camera = cameraNode
+
+        let renderer = WorldRenderer()
+        renderer.is25DProjected = true
+        worldRotateNode.addChild(renderer.root)
+
         let hud = HUDRenderer()
         hud.configure(projector: projector, handedness: .right, hudScale: .standard)
-        let session = GameSession()
-        var snapshot = session.snapshot
-        snapshot.boss = PresentationSnapshot.BossHUD(
-            id: EntityID(999),
-            integrity: 480,
-            maxIntegrity: 600,
-            phase: .publicSafety,
-            inTransition: false
-        )
-        hud.render(snapshot, cameraHUD: session.cameraHUDProjection, paused: false)
-        let backdrop = try #require(
-            hud.root.children.first { $0.userData?["hudElementKey"] as? String == "boss-backdrop" }
-        ).calculateAccumulatedFrame()
+        cameraNode.addChild(hud.root)
 
-        // Boss sprite is 96x96 in scene space centered on its projected offset from Player/camera center.
-        // Verify north entry, level combat, and south-flank combat framing never intersect boss-backdrop.
-        let bossScreenOffsets: [CGPoint] = [
-            CGPoint(x: 0, y: 72),      // north of Player in Authority Court
-            CGPoint(x: 84, y: 12),     // level engagement
-            CGPoint(x: 168, y: -64),   // south-east flank (route-firstRun-boss-combat framing)
-            CGPoint(x: -168, y: -64)   // south-west flank
+        let session = GameSession()
+        let state = try Simulation.make(seed: 1).state
+        let playerWorld = CGPoint(x: 1920, y: 640)
+        cameraNode.position = WorldProjection.toScreen(playerWorld)
+
+        // World-space offsets from Player covering Authority Court north entry,
+        // level engagement, directly due-south in the lower combat band, and south flanks.
+        let bossWorldOffsets: [(label: String, dx: Double, dy: Double)] = [
+            ("north-court", 140, 140),
+            ("level-east", 120, -120),
+            ("due-south-lower-band", -120, -120),
+            ("south-east-flank", 20, -220),
+            ("south-west-flank", -220, 20)
         ]
-        for offset in bossScreenOffsets {
-            let bossRect = CGRect(x: offset.x - 48, y: offset.y - 48, width: 96, height: 96)
-            #expect(!backdrop.intersects(bossRect), "Boss bar overlaps boss sprite at screen offset \(offset)")
+
+        for offset in bossWorldOffsets {
+            var snapshot = PresentationSnapshot(state)
+            snapshot.player.x = Int(playerWorld.x)
+            snapshot.player.y = Int(playerWorld.y)
+            snapshot.player.exactX = Double(playerWorld.x)
+            snapshot.player.exactY = Double(playerWorld.y)
+            let bx = Double(playerWorld.x) + offset.dx
+            let by = Double(playerWorld.y) + offset.dy
+            let bossId = EntityID(999)
+            snapshot.enemies = [
+                PresentationSnapshot.CircleSprite(
+                    id: bossId,
+                    x: Int(bx.rounded()),
+                    y: Int(by.rounded()),
+                    exactX: bx,
+                    exactY: by,
+                    radius: 30,
+                    role: "algorithmicModerate",
+                    silhouette: .officialInsignia,
+                    clipId: "algorithmicModerate_idle",
+                    direction: "s"
+                )
+            ]
+            snapshot.boss = PresentationSnapshot.BossHUD(
+                id: bossId,
+                integrity: 480,
+                maxIntegrity: 600,
+                phase: .publicSafety,
+                inTransition: false
+            )
+            renderer.render(snapshot)
+            hud.render(snapshot, cameraHUD: session.cameraHUDProjection, paused: false)
+
+            let bossSprite = try #require(
+                renderer.nodes[.actors]?["sprite-enemy-\(bossId.raw)"] as? SKSpriteNode
+            )
+            let backdropNode = try #require(
+                hud.root.children.first { $0.userData?["hudElementKey"] as? String == "boss-backdrop" }
+            )
+
+            // Project both the real Boss sprite and boss-backdrop into the exact same cameraNode coordinate space.
+            let sx = -bossSprite.size.width * bossSprite.anchorPoint.x
+            let sy = -bossSprite.size.height * bossSprite.anchorPoint.y
+            let sw = bossSprite.size.width
+            let sh = bossSprite.size.height
+            let bossPts = [
+                CGPoint(x: sx, y: sy),
+                CGPoint(x: sx + sw, y: sy),
+                CGPoint(x: sx, y: sy + sh),
+                CGPoint(x: sx + sw, y: sy + sh)
+            ].map { cameraNode.convert($0, from: bossSprite) }
+            let bossRectInCamera = CGRect(
+                x: bossPts.map(\.x).min()!,
+                y: bossPts.map(\.y).min()!,
+                width: bossPts.map(\.x).max()! - bossPts.map(\.x).min()!,
+                height: bossPts.map(\.y).max()! - bossPts.map(\.y).min()!
+            )
+            let backdropInCamera = backdropNode.calculateAccumulatedFrame()
+            #expect(
+                !backdropInCamera.intersects(bossRectInCamera),
+                "Boss bar \(backdropInCamera) overlaps real projected boss \(bossRectInCamera) at \(offset.label)"
+            )
         }
     }
 
