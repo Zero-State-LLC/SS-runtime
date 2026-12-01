@@ -7,6 +7,151 @@ import XCTest
 @testable import SurveillanceCore
 
 #if DEBUG
+private enum PropMotionEvidenceError: Error, Sendable {
+    case invalid(String)
+}
+
+/// Serializes PNG encoding, downscaling, grayscale conversion, exact-restoration
+/// checks, and atomic writes off the live SpriteKit display-loop callback (#292).
+/// Reuses a single `CIContext` and encodes each full-resolution image once while
+/// preserving every fail-closed byte-equality assertion and output file verbatim.
+private final class PropMotionCaptureWriter: @unchecked Sendable {
+    private let output: URL
+    private let queue = DispatchQueue(label: "com.zer0state.ss.prop-motion-capture", qos: .userInitiated)
+    private let inflight = DispatchSemaphore(value: 16)
+    private let lock = NSLock()
+    private var recordedError: Error?
+    private lazy var ciContext = CIContext()
+
+    init(output: URL) {
+        self.output = output
+    }
+
+    private func hasError() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return recordedError != nil
+    }
+
+    private func record(_ error: Error) {
+        lock.lock()
+        if recordedError == nil { recordedError = error }
+        lock.unlock()
+    }
+
+    func enqueueDisplay(_ image: CGImage, filename: String) {
+        inflight.wait()
+        queue.async { [self] in
+            defer { inflight.signal() }
+            guard !hasError() else { return }
+            do {
+                let half = try halfScale(image)
+                guard let png = UIImage(cgImage: half).pngData() else {
+                    throw PropMotionEvidenceError.invalid("Could not encode displayed candidate PNG")
+                }
+                try png.write(to: output.appendingPathComponent(filename), options: .atomic)
+            } catch {
+                record(error)
+            }
+        }
+    }
+
+    func enqueueTriple(
+        control: CGImage,
+        candidate: CGImage,
+        restored: CGImage,
+        base: String,
+        expectClearMatch: Bool
+    ) -> [String: [String: String]] {
+        let names: [String: [String: String]] = [
+            "control": fileMap(base: base + "-control"),
+            "candidate": fileMap(base: base + "-candidate"),
+            "restored": fileMap(base: base + "-restored")
+        ]
+        inflight.wait()
+        queue.async { [self] in
+            defer { inflight.signal() }
+            guard !hasError() else { return }
+            do {
+                guard let controlPNG = UIImage(cgImage: control).pngData(),
+                      let candidatePNG = UIImage(cgImage: candidate).pngData(),
+                      let restoredPNG = UIImage(cgImage: restored).pngData() else {
+                    throw PropMotionEvidenceError.invalid("Could not encode native comparison PNG")
+                }
+                guard controlPNG == restoredPNG else {
+                    throw PropMotionEvidenceError.invalid("Control pixels did not restore exactly")
+                }
+                if expectClearMatch {
+                    guard controlPNG == candidatePNG else {
+                        throw PropMotionEvidenceError.invalid("Clear scene retained candidate opacity")
+                    }
+                }
+                try saveVariant(image: control, nativePNG: controlPNG, base: base + "-control")
+                try saveVariant(image: candidate, nativePNG: candidatePNG, base: base + "-candidate")
+                try saveVariant(image: restored, nativePNG: restoredPNG, base: base + "-restored")
+            } catch {
+                record(error)
+            }
+        }
+        return names
+    }
+
+    func finish() throws {
+        queue.sync {}
+        lock.lock()
+        let error = recordedError
+        lock.unlock()
+        if let error { throw error }
+    }
+
+    private func fileMap(base: String) -> [String: String] {
+        [
+            "native": "\(base)-native.png",
+            "half": "\(base)-half.png",
+            "grayscale": "\(base)-grayscale.png"
+        ]
+    }
+
+    private func halfScale(_ image: CGImage) throws -> CGImage {
+        let width = 352
+        let height = 163
+        guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(
+                  data: nil,
+                  width: width,
+                  height: height,
+                  bitsPerComponent: 8,
+                  bytesPerRow: 0,
+                  space: colorSpace,
+                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+              ) else {
+            throw PropMotionEvidenceError.invalid("Could not allocate half-scale CGContext")
+        }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        guard let scaled = context.makeImage() else {
+            throw PropMotionEvidenceError.invalid("Could not render half-scale CGImage")
+        }
+        return scaled
+    }
+
+    private func saveVariant(image: CGImage, nativePNG: Data, base: String) throws {
+        let half = try halfScale(image)
+        guard let halfPNG = UIImage(cgImage: half).pngData() else {
+            throw PropMotionEvidenceError.invalid("Could not encode half-scale PNG")
+        }
+        let input = CIImage(cgImage: image)
+        let filtered = input.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0])
+        guard let grayCG = ciContext.createCGImage(filtered, from: input.extent),
+              let grayPNG = UIImage(cgImage: grayCG).pngData() else {
+            throw PropMotionEvidenceError.invalid("Could not encode grayscale PNG")
+        }
+        for (variant, data) in [("native", nativePNG), ("half", halfPNG), ("grayscale", grayPNG)] {
+            try data.write(to: output.appendingPathComponent("\(base)-\(variant).png"), options: .atomic)
+        }
+    }
+}
+
 /// BP-009 live display-loop comparison, not production occlusion admission.
 /// Uses the real GameScene, touch controller, action playback, camera and HUD.
 /// Release has no benchmarkPlaybackObserver, so this evidence is explicitly Debug-only.
@@ -26,9 +171,7 @@ final class PropOcclusionMotionTests: XCTestCase {
 #endif
     }
 
-    private enum EvidenceError: Error {
-        case invalid(String)
-    }
+    private typealias EvidenceError = PropMotionEvidenceError
 
     private func require(_ condition: Bool, _ message: String) throws {
         guard condition else { throw EvidenceError.invalid(message) }
@@ -130,6 +273,7 @@ final class PropOcclusionMotionTests: XCTestCase {
         defer { for (_, pair) in originals { pair.0.alpha = pair.1 } }
         try require(originals["environment-upright-9-env_prop_parklet"] != nil, "Missing parklet")
         let completed = expectation(description: "\(id) live entry, reversal and clearance")
+        let writer = PropMotionCaptureWriter(output: output)
         var records: [[String: Any]] = []
         var phase = "retreat"
         var phaseStart = start.state.tick
@@ -191,7 +335,7 @@ final class PropOcclusionMotionTests: XCTestCase {
                 for name in names { originals[name]!.0.alpha = originals[name]!.1 }
                 let restoredAlphas = Dictionary(uniqueKeysWithValues: names.map { ($0, Double(originals[$0]!.0.alpha)) })
                 var capture: [String: Any]?
-                var control: UIImage?
+                var control: CGImage?
                 guard let camera = scene.camera else {
                     throw EvidenceError.invalid("Missing scene camera")
                 }
@@ -200,7 +344,7 @@ final class PropOcclusionMotionTests: XCTestCase {
                                   width: viewport.width * camera.xScale, height: viewport.height * camera.yScale)
                 if shouldCapture {
                     try require(captureCount < 50, "Capture budget exceeded, refusing incomplete success")
-                    control = try image(view: view, scene: scene, crop: crop)
+                    control = try cgImage(view: view, scene: scene, crop: crop)
                 }
                 // Keep the previous candidate state across callbacks, then recompute every sprite.
                 // A node leaving the selection must regain its original opacity on this callback.
@@ -215,23 +359,20 @@ final class PropOcclusionMotionTests: XCTestCase {
                                   "effectiveDepth": Double(depth(sprite)), "originalAlpha": Double(original),
                                   "candidateAlpha": Double(sprite.alpha), "restoredAlpha": restoredAlphas[name]!])
                 }
-                let candidate = try image(view: view, scene: scene, crop: crop)
+                let candidate = try cgImage(view: view, scene: scene, crop: crop)
                 let displayFile = "\(id)-display-\(String(format: "%04d", records.count)).png"
-                guard let displayPNG = halfScale(candidate).pngData() else {
-                    throw EvidenceError.invalid("Could not encode displayed candidate PNG")
-                }
-                try displayPNG.write(to: output.appendingPathComponent(displayFile), options: .atomic)
+                writer.enqueueDisplay(candidate, filename: displayFile)
                 if let control {
                     for name in names { originals[name]!.0.alpha = originals[name]!.1 }
-                    let restored = try image(view: view, scene: scene, crop: crop)
-                    try require(control.pngData() == restored.pngData(), "Control pixels did not restore exactly")
-                    if selected.isEmpty {
-                        try require(control.pngData() == candidate.pngData(), "Clear scene retained candidate opacity")
-                    }
+                    let restored = try cgImage(view: view, scene: scene, crop: crop)
                     let base = "\(id)-\(String(format: "%03d", captureCount))-tick-\(snapshot.tick)"
-                    capture = ["control": try save(control, base: base + "-control"),
-                               "candidate": try save(candidate, base: base + "-candidate"),
-                               "restored": try save(restored, base: base + "-restored")]
+                    capture = writer.enqueueTriple(
+                        control: control,
+                        candidate: candidate,
+                        restored: restored,
+                        base: base,
+                        expectClearMatch: selected.isEmpty
+                    )
                     captureCount += 1
                     lastCaptureTick = snapshot.tick
                     for name in names {
@@ -272,6 +413,11 @@ final class PropOcclusionMotionTests: XCTestCase {
         await fulfillment(of: [completed], timeout: 180)
         view.isPaused = true
         scene.benchmarkPlaybackObserver = nil
+        do {
+            try writer.finish()
+        } catch {
+            if captureError == nil { captureError = error }
+        }
         try writeJSON(["status": "UNVALIDATED_OBSERVATIONS", "id": id, "records": records],
                       to: output.appendingPathComponent(id + "-observations.json"))
         if let captureError {
@@ -351,31 +497,9 @@ final class PropOcclusionMotionTests: XCTestCase {
         ["x": Double(value.minX), "y": Double(value.minY), "width": Double(value.width), "height": Double(value.height)]
     }
 
-    private func image(view: SKView, scene: SKScene, crop: CGRect) throws -> UIImage {
+    private func cgImage(view: SKView, scene: SKScene, crop: CGRect) throws -> CGImage {
         let texture = try XCTUnwrap(view.texture(from: scene, crop: crop))
-        return UIImage(cgImage: texture.cgImage())
-    }
-
-    private func halfScale(_ image: UIImage) -> UIImage {
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        return UIGraphicsImageRenderer(size: CGSize(width: 352, height: 163), format: format).image { _ in
-            image.draw(in: CGRect(x: 0, y: 0, width: 352, height: 163))
-        }
-    }
-
-    private func save(_ image: UIImage, base: String) throws -> [String: String] {
-        let half = halfScale(image)
-        let input = CIImage(cgImage: try XCTUnwrap(image.cgImage))
-        let filtered = input.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0])
-        let gray = UIImage(cgImage: try XCTUnwrap(CIContext().createCGImage(filtered, from: input.extent)))
-        var files: [String: String] = [:]
-        for (variant, value) in [("native", image), ("half", half), ("grayscale", gray)] {
-            let filename = "\(base)-\(variant).png"
-            try XCTUnwrap(value.pngData()).write(to: output.appendingPathComponent(filename), options: .atomic)
-            files[variant] = filename
-        }
-        return files
+        return texture.cgImage()
     }
 
     private func writeJSON(_ value: [String: Any], to url: URL) throws {
