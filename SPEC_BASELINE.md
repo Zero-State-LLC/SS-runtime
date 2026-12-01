@@ -2,12 +2,12 @@
 
 Status: PINNED
 
-D-135 / OD-1..OD-6 candidate adoption: SS-specs D-135 at `bd171ede3198d81fbc0ccd7ad62793a18c0fc2e4` records owner-approved decisions OD-1..OD-6: shipping BP-009 foreground prop occlusion (`0.35` alpha, restoring to `1.0`), compact bottom-center control-corridor-clamped boss integrity bar, 36-asset weathered San Francisco environment visual cohesion pass (3D Cycles shadow-catcher grounding, 3D barricade, upgraded procedural props, coplanar parapet roof-corner fix, enriched encounter cover variants), and Linux x86_64 Blender 4.2.5 LTS (`27be13ad2d5a`) two-process byte-identical export qualification (`PINNED_CANDIDATE_REPRODUCES_APPROVED_OUTPUTS`). Ruleset, content, arena, replay identities, and golden gameplay digests are unchanged (`ss-rules-015`). Physical iPhone 12 (`D-020`/`D-021`) and human playtest gates remain open.
+D-135 / OD-1..OD-6 candidate adoption: SS-specs D-135 at `8cc4387a9cd5dcc2beb985e3433ebd2ddc927fcf` records owner-approved decisions OD-1..OD-6: shipping BP-009 foreground prop occlusion (`0.35` alpha, restoring to `1.0`), compact bottom-center control-corridor-clamped boss integrity bar, 36-asset weathered San Francisco environment visual cohesion pass (independent visual QA **96/100 PASS**, zero blocking defects: 3D Cycles shadow-catcher grounding, 45° chevron 3D barricade, fluted trolley pole, galvanized-flange bike rack, coplanar parapet roof-corner fix, enriched encounter cover variants), and Linux x86_64 Blender 4.2.5 LTS (`27be13ad2d5a`) two-process byte-identical export qualification (`PINNED_CANDIDATE_REPRODUCES_APPROVED_OUTPUTS`). Ruleset, content, arena, replay identities, and golden gameplay digests are unchanged (`ss-rules-015`). Physical iPhone 12 (`D-020`/`D-021`) and human playtest gates remain open.
 
 | Identity | Value |
 |---|---|
 | Specification repository | `Zero-State-LLC/SS-specs` |
-| Specification commit | `bd171ede3198d81fbc0ccd7ad62793a18c0fc2e4` |
+| Specification commit | `8cc4387a9cd5dcc2beb985e3433ebd2ddc927fcf` |
 | Ruleset | `ss-rules-015` |
 | Content | `civic-seam-content-010` |
 | Arena | `civic-seam-arena-005` |

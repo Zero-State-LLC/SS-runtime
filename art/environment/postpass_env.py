@@ -8,9 +8,9 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 
-def _despeckle_alpha(arr: np.ndarray, min_pixels: int = 18) -> np.ndarray:
-    """Remove tiny disconnected mesh dust (e.g. detached Meshy leaf fragments) deterministically."""
-    mask = arr[..., 3] >= 40
+def _despeckle_alpha(arr: np.ndarray, min_pixels: int = 180) -> np.ndarray:
+    """Remove tiny disconnected mesh dust (including faint alpha>=5 halos) deterministically."""
+    mask = arr[..., 3] >= 5
     h, w = mask.shape
     visited = np.zeros((h, w), dtype=np.bool_)
     out = arr.copy()
@@ -39,17 +39,22 @@ def process_one(raw_path: Path, out_path: Path, mode: str = "solid", shadow_path
     im = Image.open(raw_path).convert("RGBA")
     arr = np.asarray(im, dtype=np.float32)
     if mode == "prop":
-        arr = _despeckle_alpha(arr, min_pixels=18)
+        arr = _despeckle_alpha(arr, min_pixels=180)
     alpha = arr[..., 3]
-    solid = (alpha >= 180).astype(np.uint8) * 255
-    outline_mask = np.asarray(Image.fromarray(solid).filter(ImageFilter.MaxFilter(5)), dtype=np.float32)
-    ring = np.clip((outline_mask - alpha) / 255.0, 0.0, 1.0)
+    # Anti-aliased soft painterly ink ring: dilate continuous alpha (not binary threshold)
+    # so curved silhouettes and isometric edges stay crisp without stair-step jaggies.
+    alpha_u8 = np.clip(alpha, 0.0, 255.0).astype(np.uint8)
+    dilated = np.asarray(
+        Image.fromarray(alpha_u8).filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(0.6)),
+        dtype=np.float32,
+    )
+    ring = np.clip((dilated - alpha) / 255.0, 0.0, 1.0)
 
     out = arr.copy()
     ink = np.array([30.0, 28.0, 26.0], dtype=np.float32)
     for c in range(3):
         out[..., c] = out[..., c] * (1.0 - ring) + ink[c] * ring
-    out[..., 3] = np.clip(np.maximum(alpha, outline_mask * 0.92), 0.0, 255.0)
+    out[..., 3] = np.clip(np.maximum(alpha, dilated * 0.92), 0.0, 255.0)
     res = Image.fromarray(out.astype(np.uint8), "RGBA")
 
     if mode in ("captain_idle", "captain_active"):
@@ -70,22 +75,24 @@ def process_one(raw_path: Path, out_path: Path, mode: str = "solid", shadow_path
         # shadows under every leg, base edge, and isometric corner with zero ink bleed.
         s_im = Image.open(shadow_path).convert("RGBA")
         s_raw = np.asarray(s_im, dtype=np.float32)
-        s_alpha = np.clip(s_raw[..., 3] * 0.72, 0.0, 136.0)
+        s_alpha = np.clip(s_raw[..., 3] * 0.72, 0.0, 134.0)
         s_rgba = np.zeros_like(s_raw, dtype=np.uint8)
         s_rgba[..., 0] = 20
         s_rgba[..., 1] = 20
         s_rgba[..., 2] = 24
         s_rgba[..., 3] = s_alpha.astype(np.uint8)
-        shadow = Image.fromarray(s_rgba, "RGBA").filter(ImageFilter.GaussianBlur(1.5))
-        # Zero out outer 6px margin so canvas border alpha remains strictly 0
+        shadow = Image.fromarray(s_rgba, "RGBA").filter(ImageFilter.GaussianBlur(1.8))
+        # Zero outer 6px border strictly and apply a wide 16px smooth feather ramp
+        # so cast shadows decay invisibly with zero visible edge shelf.
         s_arr = np.asarray(shadow, dtype=np.uint8).copy()
         s_arr[:6, :, :] = 0
         s_arr[-6:, :, :] = 0
         s_arr[:, :6, :] = 0
         s_arr[:, -6:, :] = 0
-        # Soft feather ramp over pixels 6..12 from border so wide shadows never hard-clip
-        for i in range(6):
-            scale = (i + 1) / 7.0
+        feather = min(16, max(6, min(s_arr.shape[0], s_arr.shape[1]) // 10))
+        for i in range(feather):
+            t = (i + 1) / float(feather + 1)
+            scale = t * t * (3.0 - 2.0 * t)  # smoothstep
             s_arr[6 + i, :, 3] = (s_arr[6 + i, :, 3] * scale).astype(np.uint8)
             s_arr[-7 - i, :, 3] = (s_arr[-7 - i, :, 3] * scale).astype(np.uint8)
             s_arr[:, 6 + i, 3] = (s_arr[:, 6 + i, 3] * scale).astype(np.uint8)

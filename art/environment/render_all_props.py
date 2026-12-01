@@ -207,49 +207,56 @@ def make_weathered_sf_mat(
     return mat
 
 
+def smooth_shade(obj: bpy.types.Object) -> None:
+    if obj.type == "MESH" and obj.data and obj.data.polygons:
+        obj.data.polygons.foreach_set("use_smooth", [True] * len(obj.data.polygons))
+
+
 def make_hazard_stripe_mat(name: str) -> bpy.types.Material:
-    """3D procedural weathered ochre-and-charcoal diagonal SF barricade stripe shader."""
+    """3D world-space 45-degree weathered ochre-and-charcoal SF barricade diagonal chevrons."""
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree
     nodes, links = nt.nodes, nt.links
     bsdf = nodes["Principled BSDF"]
-    bsdf.inputs["Roughness"].default_value = 0.88
+    bsdf.inputs["Roughness"].default_value = 0.86
     bsdf.inputs["Metallic"].default_value = 0.04
     if "Specular IOR Level" in bsdf.inputs:
         bsdf.inputs["Specular IOR Level"].default_value = 0.08
 
-    tc = nodes.new("ShaderNodeTexCoord")
+    # Use World Position (NOT non-uniformly scaled Object coordinates!) so 45-degree
+    # diagonal stripes render at exact 45 degrees with uniform stripe width across X and Z.
+    geom = nodes.new("ShaderNodeNewGeometry")
     mapping = nodes.new("ShaderNodeMapping")
-    mapping.inputs["Rotation"].default_value = (0.0, math.radians(38.0), 0.0)
-    links.new(tc.outputs["Object"], mapping.inputs["Vector"])
+    mapping.inputs["Rotation"].default_value = (0.0, math.radians(45.0), 0.0)
+    links.new(geom.outputs["Position"], mapping.inputs["Vector"])
 
     wave = nodes.new("ShaderNodeTexWave")
     wave.wave_type = "BANDS"
     wave.bands_direction = "X"
     wave.wave_profile = "SAW"
     wave.inputs["Scale"].default_value = 2.6
-    wave.inputs["Distortion"].default_value = 0.35
-    wave.inputs["Detail"].default_value = 3.0
+    wave.inputs["Distortion"].default_value = 0.0
+    wave.inputs["Detail"].default_value = 0.0
     links.new(mapping.outputs["Vector"], wave.inputs["Vector"])
 
     stripe_ramp = nodes.new("ShaderNodeValToRGB")
     stripe_ramp.color_ramp.interpolation = "CONSTANT"
     stripe_ramp.color_ramp.elements[0].position = 0.0
     stripe_ramp.color_ramp.elements[0].color = (0.045, 0.048, 0.055, 1.0)  # weathered charcoal
-    stripe_ramp.color_ramp.elements[1].position = 0.48
-    stripe_ramp.color_ramp.elements[1].color = (0.52, 0.31, 0.055, 1.0)  # weathered SF ochre
+    stripe_ramp.color_ramp.elements[1].position = 0.46
+    stripe_ramp.color_ramp.elements[1].color = (0.64, 0.39, 0.06, 1.0)  # crisp weathered SF ochre
     links.new(wave.outputs["Fac"], stripe_ramp.inputs["Fac"])
 
     grime = nodes.new("ShaderNodeTexNoise")
-    grime.inputs["Scale"].default_value = 9.0
+    grime.inputs["Scale"].default_value = 7.5
     grime.inputs["Detail"].default_value = 6.0
-    links.new(tc.outputs["Object"], grime.inputs["Vector"])
+    links.new(geom.outputs["Position"], grime.inputs["Vector"])
     g_ramp = nodes.new("ShaderNodeValToRGB")
     g_ramp.color_ramp.elements[0].position = 0.25
-    g_ramp.color_ramp.elements[0].color = (0.72, 0.70, 0.68, 1.0)
+    g_ramp.color_ramp.elements[0].color = (0.76, 0.74, 0.72, 1.0)
     g_ramp.color_ramp.elements[1].position = 0.82
-    g_ramp.color_ramp.elements[1].color = (1.06, 1.04, 1.00, 1.0)
+    g_ramp.color_ramp.elements[1].color = (1.05, 1.03, 1.00, 1.0)
     links.new(grime.outputs["Fac"], g_ramp.inputs["Fac"])
 
     ao = nodes.new("ShaderNodeAmbientOcclusion")
@@ -257,7 +264,7 @@ def make_hazard_stripe_mat(name: str) -> bpy.types.Material:
     ao.inputs["Distance"].default_value = 0.35
     ao_ramp = nodes.new("ShaderNodeValToRGB")
     ao_ramp.color_ramp.elements[0].position = 0.14
-    ao_ramp.color_ramp.elements[0].color = (0.38, 0.37, 0.36, 1.0)
+    ao_ramp.color_ramp.elements[0].color = (0.42, 0.40, 0.38, 1.0)
     ao_ramp.color_ramp.elements[1].position = 0.86
     ao_ramp.color_ramp.elements[1].color = (1.0, 1.0, 1.0, 1.0)
     links.new(ao.outputs["AO"], ao_ramp.inputs["Fac"])
@@ -265,14 +272,14 @@ def make_hazard_stripe_mat(name: str) -> bpy.types.Material:
     m1 = nodes.new("ShaderNodeMix")
     m1.data_type = "RGBA"
     m1.blend_type = "MULTIPLY"
-    m1.inputs["Factor"].default_value = 0.75
+    m1.inputs["Factor"].default_value = 0.68
     links.new(stripe_ramp.outputs["Color"], m1.inputs["A"])
     links.new(g_ramp.outputs["Color"], m1.inputs["B"])
 
     m2 = nodes.new("ShaderNodeMix")
     m2.data_type = "RGBA"
     m2.blend_type = "MULTIPLY"
-    m2.inputs["Factor"].default_value = 0.82
+    m2.inputs["Factor"].default_value = 0.78
     links.new(m1.outputs["Result"], m2.inputs["A"])
     links.new(ao_ramp.outputs["Color"], m2.inputs["B"])
     links.new(m2.outputs["Result"], bsdf.inputs["Base Color"])
@@ -404,22 +411,36 @@ def fit_ortho_camera(
                     raise ValueError("Registered ground root clips at unchanged scale; needs explicit source review")
 
 
-def add_curved_u_loop(x_pos: float, radius_top: float, leg_h: float, tube_r: float, mat: bpy.types.Material, objs: list) -> None:
-    """Build a smooth inverted-U tubular SF SFMTA bike-rack staple loop with welded floor flanges."""
-    # Base circular mounting flanges + anchor bolts
+def add_curved_u_loop(
+    x_pos: float,
+    radius_top: float,
+    leg_h: float,
+    tube_r: float,
+    mat: bpy.types.Material,
+    flange_mat: bpy.types.Material,
+    objs: list,
+) -> None:
+    """Build a smooth 24-segment inverted-U tubular SF SFMTA bike-rack staple loop with bolted galvanized floor flanges."""
     for sy in (-radius_top, radius_top):
-        bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=tube_r * 2.2, depth=0.025, location=(x_pos, sy, 0.065))
+        bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=tube_r * 2.1, depth=0.028, location=(x_pos, sy, 0.068))
         flange = bpy.context.active_object
-        flange.data.materials.append(mat)
+        smooth_shade(flange)
+        flange.data.materials.append(flange_mat)
         objs.append(flange)
-        bpy.ops.mesh.primitive_cylinder_add(vertices=14, radius=tube_r, depth=leg_h, location=(x_pos, sy, 0.06 + leg_h * 0.5))
+        for bx in (-tube_r * 1.4, tube_r * 1.4):
+            bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=tube_r * 0.34, depth=0.022, location=(x_pos + bx, sy, 0.084))
+            bolt = bpy.context.active_object
+            bolt.data.materials.append(mat)
+            objs.append(bolt)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=tube_r, depth=leg_h, location=(x_pos, sy, 0.065 + leg_h * 0.5))
         leg = bpy.context.active_object
+        smooth_shade(leg)
         leg.data.materials.append(mat)
         objs.append(leg)
 
-    # Smooth 12-segment semicircular arch at top
-    n_seg = 12
-    z_arch = 0.06 + leg_h
+    # Smooth 24-segment semicircular arch at top (zero dotted inner-arch crease)
+    n_seg = 24
+    z_arch = 0.065 + leg_h
     for i in range(n_seg):
         a0 = math.pi * (i / n_seg)
         a1 = math.pi * ((i + 1) / n_seg)
@@ -427,16 +448,17 @@ def add_curved_u_loop(x_pos: float, radius_top: float, leg_h: float, tube_r: flo
         p1 = mathutils.Vector((x_pos, -radius_top * math.cos(a1), z_arch + radius_top * math.sin(a1)))
         mid = (p0 + p1) * 0.5
         seg_vec = p1 - p0
-        seg_len = seg_vec.length + tube_r * 0.55
-        bpy.ops.mesh.primitive_cylinder_add(vertices=14, radius=tube_r, depth=seg_len, location=mid)
+        seg_len = seg_vec.length + tube_r * 0.65
+        bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=tube_r, depth=seg_len, location=mid)
         seg = bpy.context.active_object
+        smooth_shade(seg)
         seg.rotation_euler = seg_vec.normalized().to_track_quat("Z", "Y").to_euler()
         seg.data.materials.append(mat)
         objs.append(seg)
 
 
 def render_prop_with_shadow(meshes: list[bpy.types.Object], out_path: Path) -> None:
-    """Render beauty pass + real Cycles 3D shadow-catcher ground pass, then ink-outline post-pass."""
+    """Render beauty pass + compact high-elevation Cycles 3D shadow-catcher pass, then ink-outline post-pass."""
     scene = bpy.context.scene
     out_path.parent.mkdir(parents=True, exist_ok=True)
     raw = out_path.parent / f"_raw_{out_path.stem}.png"
@@ -446,7 +468,8 @@ def render_prop_with_shadow(meshes: list[bpy.types.Object], out_path: Path) -> N
     scene.render.filepath = str(raw)
     bpy.ops.render.render(write_still=True)
 
-    # Pass 2: real Cycles shadow catcher at exact mesh ground contact Z
+    # Pass 2: compact steeper-elevation Cycles shadow catcher at exact mesh ground Z
+    # so directional shadows hug the footprint cleanly and decay to 0 well inside canvas borders.
     xs, ys, zs = [], [], []
     for obj in meshes:
         mw = obj.matrix_world
@@ -472,6 +495,13 @@ def render_prop_with_shadow(meshes: list[bpy.types.Object], out_path: Path) -> N
     for obj in meshes:
         obj.visible_camera = False
 
+    key_sun = bpy.data.objects.get("PropKeySun")
+    prev_rot = key_sun.rotation_euler.copy() if key_sun else None
+    prev_angle = key_sun.data.angle if key_sun else None
+    if key_sun:
+        key_sun.rotation_euler = (math.radians(20.0), math.radians(-5.0), math.radians(-22.0))
+        key_sun.data.angle = math.radians(32.0)
+
     prev_samples = scene.cycles.samples
     scene.cycles.samples = 16
     scene.render.filepath = str(shadow_raw)
@@ -479,6 +509,9 @@ def render_prop_with_shadow(meshes: list[bpy.types.Object], out_path: Path) -> N
 
     # Restore scene state cleanly
     scene.cycles.samples = prev_samples
+    if key_sun and prev_rot is not None and prev_angle is not None:
+        key_sun.rotation_euler = prev_rot
+        key_sun.data.angle = prev_angle
     for obj in meshes:
         obj.visible_camera = True
     bpy.data.objects.remove(ground, do_unlink=True)
@@ -514,48 +547,75 @@ def render_meshy_props() -> None:
 def render_blender_upright_props() -> None:
     # 1. env_prop_trolley_pole (128x640 @4x): SF historic fluted verdigris cast-iron Market St trolley pole
     reset_scene(128, 640)
-    m_iron = make_weathered_sf_mat("TrolleyVerdigrisIron", (0.21, 0.30, 0.29), rough=0.84, metal=0.18, noise_scale=3.8, noise_amp=0.22, rust_rgb=(0.38, 0.24, 0.15))
-    m_plinth = make_weathered_sf_mat("TrolleyCastBase", (0.20, 0.22, 0.24), rough=0.88, metal=0.16, noise_scale=5.0, noise_amp=0.20)
-    m_brass = make_weathered_sf_mat("TrolleyAgedBrass", (0.56, 0.44, 0.24), rough=0.72, metal=0.26, noise_scale=7.0, noise_amp=0.18)
-    m_ceramic = make_weathered_sf_mat("TrolleyInsulator", (0.72, 0.69, 0.62), rough=0.75, metal=0.02, noise_scale=10.0, noise_amp=0.10)
+    m_iron = make_weathered_sf_mat("TrolleyVerdigrisIron", (0.22, 0.31, 0.30), rough=0.82, metal=0.20, noise_scale=4.2, noise_amp=0.24, rust_rgb=(0.40, 0.25, 0.15))
+    m_plinth = make_weathered_sf_mat("TrolleyCastBase", (0.20, 0.22, 0.25), rough=0.86, metal=0.18, noise_scale=5.5, noise_amp=0.22, rust_rgb=(0.36, 0.22, 0.14))
+    m_brass = make_weathered_sf_mat("TrolleyAgedBrass", (0.58, 0.45, 0.25), rough=0.70, metal=0.28, noise_scale=7.5, noise_amp=0.20)
+    m_ceramic = make_weathered_sf_mat("TrolleyInsulator", (0.74, 0.70, 0.63), rough=0.72, metal=0.02, noise_scale=11.0, noise_amp=0.12)
     objs = []
-    # Octagonal cast-iron pedestal base + stepped collar moldings + fluted tapered shaft + finial
-    for z, r1, r2, h, segs, mat in [
-        (0.06, 0.20, 0.19, 0.12, 8, m_plinth),
-        (0.24, 0.17, 0.14, 0.26, 8, m_iron),
-        (0.42, 0.145, 0.12, 0.12, 16, m_brass),
-        (0.56, 0.12, 0.10, 0.18, 16, m_iron),
-        (2.42, 0.088, 0.062, 3.56, 16, m_iron),
-        (4.24, 0.105, 0.095, 0.10, 16, m_brass),
-        (4.36, 0.070, 0.025, 0.16, 16, m_iron),
+    # Cast-iron octagonal pedestal + fluted transitional bell + stepped brass collars + smooth tapered shaft + tiered finial
+    for z, r1, r2, h, segs, smooth, mat in [
+        (0.05, 0.21, 0.20, 0.10, 8, False, m_plinth),
+        (0.13, 0.195, 0.175, 0.06, 24, True, m_brass),
+        (0.27, 0.172, 0.138, 0.24, 32, True, m_iron),
+        (0.41, 0.148, 0.138, 0.06, 32, True, m_brass),
+        (0.54, 0.126, 0.102, 0.20, 32, True, m_iron),
+        (0.66, 0.112, 0.104, 0.05, 32, True, m_plinth),
+        (2.40, 0.092, 0.066, 3.44, 32, True, m_iron),
+        (3.60, 0.088, 0.088, 0.06, 32, True, m_brass),
+        (4.14, 0.084, 0.084, 0.06, 32, True, m_plinth),
+        (4.23, 0.106, 0.094, 0.09, 32, True, m_brass),
+        (4.32, 0.072, 0.052, 0.09, 32, True, m_iron),
+        (4.41, 0.036, 0.012, 0.10, 24, True, m_brass),
     ]:
         bpy.ops.mesh.primitive_cone_add(vertices=segs, radius1=r1, radius2=r2, depth=h, location=(0, 0, z))
         o = bpy.context.active_object
+        if smooth:
+            smooth_shade(o)
         o.data.materials.append(mat)
         objs.append(o)
-    # Crossarm bracket + scroll support strut + ceramic span-wire insulators
-    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.028, depth=0.72, location=(0, 0, 3.92), rotation=(0, math.radians(90), 0))
+    # 8 cast-iron architectural flute ribs around the pedestal bell (matches signal_mast detail register)
+    for k in range(8):
+        ang = k * (math.pi / 4.0)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=0.018, depth=0.22, location=(0.152 * math.cos(ang), 0.152 * math.sin(ang), 0.26))
+        rib = bpy.context.active_object
+        smooth_shade(rib)
+        rib.data.materials.append(m_plinth)
+        objs.append(rib)
+    # Cast-iron crossarm + twin bolted clamp collars + arched scroll braces + 3-ribbed porcelain petticoat insulators
+    bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.028, depth=0.74, location=(0, 0, 3.92), rotation=(0, math.radians(90), 0))
     arm = bpy.context.active_object
+    smooth_shade(arm)
     arm.data.materials.append(m_plinth)
     objs.append(arm)
     for sx in (-1, 1):
-        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(sx * 0.18, 0, 3.74), rotation=(0, math.radians(sx * -42), 0))
+        bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.022, depth=0.40, location=(sx * 0.18, 0, 3.74), rotation=(0, math.radians(sx * -42), 0))
         strut = bpy.context.active_object
-        strut.scale = (0.035, 0.035, 0.42)
+        smooth_shade(strut)
         strut.data.materials.append(m_brass)
         objs.append(strut)
-        bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.042, depth=0.09, location=(sx * 0.31, 0, 3.97))
-        ins = bpy.context.active_object
-        ins.data.materials.append(m_ceramic)
-        objs.append(ins)
+        # Small decorative cast scroll ring inside the bracket gusset
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.048, minor_radius=0.012, major_segments=20, minor_segments=10,
+                                         location=(sx * 0.15, 0, 3.84), rotation=(math.radians(90), 0, 0))
+        scroll = bpy.context.active_object
+        smooth_shade(scroll)
+        scroll.data.materials.append(m_brass)
+        objs.append(scroll)
+        # Ribbed 3-skirt ceramic span-wire insulator
+        for dz, rad in ((3.95, 0.044), (3.99, 0.038), (4.03, 0.030)):
+            bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=rad, depth=0.032, location=(sx * 0.31, 0, dz))
+            ins = bpy.context.active_object
+            smooth_shade(ins)
+            ins.data.materials.append(m_ceramic)
+            objs.append(ins)
     fit_ortho_camera(objs, 128, 640, CANONICAL_AZIM_DEG, CANONICAL_ELEV_DEG, pad=1.24, ground_root=(0.0, 0.0, 0.0))
     render_prop_with_shadow(objs, OUT_DIR / "env_prop_trolley_pole@4x.png")
 
     # 2. env_prop_bike_rack (384x192 @4x): weathered SF SFMTA dark-teal-iron curved 3-loop rack on curb pad
     reset_scene(384, 192)
-    m_pad = make_weathered_sf_mat("RackCurbPad", (0.44, 0.43, 0.40), rough=0.95, metal=0.02, noise_scale=5.0, noise_amp=0.18)
-    m_rail = make_weathered_sf_mat("RackBaseRail", (0.20, 0.24, 0.26), rough=0.84, metal=0.22, noise_scale=7.0, noise_amp=0.20, rust_rgb=(0.42, 0.24, 0.14))
-    m_loop = make_weathered_sf_mat("RackPaintedIron", (0.23, 0.32, 0.34), rough=0.82, metal=0.18, noise_scale=6.5, noise_amp=0.22, rust_rgb=(0.44, 0.26, 0.15))
+    m_pad = make_weathered_sf_mat("RackCurbPad", (0.46, 0.45, 0.42), rough=0.95, metal=0.02, noise_scale=5.0, noise_amp=0.18)
+    m_rail = make_weathered_sf_mat("RackBaseRail", (0.24, 0.28, 0.31), rough=0.84, metal=0.22, noise_scale=7.0, noise_amp=0.20, rust_rgb=(0.42, 0.24, 0.14))
+    m_flange = make_weathered_sf_mat("RackGalvFlange", (0.42, 0.45, 0.47), rough=0.78, metal=0.28, noise_scale=9.0, noise_amp=0.16, rust_rgb=(0.40, 0.26, 0.16))
+    m_loop = make_weathered_sf_mat("RackPaintedIron", (0.24, 0.34, 0.36), rough=0.80, metal=0.18, noise_scale=6.5, noise_amp=0.22, rust_rgb=(0.44, 0.26, 0.15))
     objs = []
     # Weathered concrete anchor pad + bolted steel mounting rail
     bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0, 0, 0.025))
@@ -569,7 +629,7 @@ def render_blender_upright_props() -> None:
     rail.data.materials.append(m_rail)
     objs.append(rail)
     for x in (-0.54, 0.0, 0.54):
-        add_curved_u_loop(x, radius_top=0.14, leg_h=0.44, tube_r=0.032, mat=m_loop, objs=objs)
+        add_curved_u_loop(x, radius_top=0.14, leg_h=0.44, tube_r=0.032, mat=m_loop, flange_mat=m_flange, objs=objs)
     fit_ortho_camera(objs, 384, 192, CANONICAL_AZIM_DEG, CANONICAL_ELEV_DEG, ground_root=(0.0, 0.0, 0.0), auto_fit_root=True)
     render_prop_with_shadow(objs, OUT_DIR / "env_prop_bike_rack@4x.png")
 
@@ -579,23 +639,28 @@ def render_blender_upright_props() -> None:
     m_primer = make_weathered_sf_mat("SeismicOchreGusset", (0.56, 0.40, 0.21), rough=0.80, metal=0.18, noise_scale=6.5, noise_amp=0.20, rust_rgb=(0.38, 0.21, 0.12))
     m_shoe = make_weathered_sf_mat("SeismicConcreteShoe", (0.45, 0.44, 0.41), rough=0.94, metal=0.02, noise_scale=5.0, noise_amp=0.18)
     objs = []
-    # Concrete base pedestals + bolted H-beam columns (flanges + web)
+    # Stepped concrete base pedestals + bolted steel shoe plates + H-beam columns (flanges + web)
     for sx in (-0.42, 0.42):
-        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(sx, 0, 0.08))
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(sx, 0, 0.07))
         shoe = bpy.context.active_object
-        shoe.scale = (0.24, 0.24, 0.16)
+        shoe.scale = (0.26, 0.26, 0.14)
         shoe.data.materials.append(m_shoe)
         objs.append(shoe)
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(sx, 0, 0.155))
+        cap = bpy.context.active_object
+        cap.scale = (0.21, 0.21, 0.03)
+        cap.data.materials.append(m_steel)
+        objs.append(cap)
         # H-beam web + front/back flanges
         bpy.ops.mesh.primitive_cube_add(size=1.0, location=(sx, 0, 1.42))
         web = bpy.context.active_object
-        web.scale = (0.06, 0.14, 2.58)
+        web.scale = (0.06, 0.14, 2.54)
         web.data.materials.append(m_steel)
         objs.append(web)
         for fy in (-0.075, 0.075):
             bpy.ops.mesh.primitive_cube_add(size=1.0, location=(sx, fy, 1.42))
             fl = bpy.context.active_object
-            fl.scale = (0.16, 0.032, 2.58)
+            fl.scale = (0.16, 0.032, 2.54)
             fl.data.materials.append(m_steel)
             objs.append(fl)
     # Top & bottom tie beams
@@ -627,12 +692,12 @@ def render_blender_upright_props() -> None:
     fit_ortho_camera(objs, 256, 512, CANONICAL_AZIM_DEG, CANONICAL_ELEV_DEG, pad=1.24, ground_root=(0.0, 0.0, 0.0))
     render_prop_with_shadow(objs, OUT_DIR / "env_prop_seismic_brace@4x.png")
 
-    # 4. env_prop_barricade (512x192 @4x): REAL 3D weathered SF civic sawhorse barricade (OD-3 replaces flat 2D drawing)
+    # 4. env_prop_barricade (512x192 @4x): REAL 3D weathered SF civic sawhorse barricade with crisp 45-deg chevrons & detailed beacon
     reset_scene(512, 192)
-    m_leg = make_weathered_sf_mat("BarricadeIronLeg", (0.21, 0.23, 0.26), rough=0.84, metal=0.20, noise_scale=6.0, noise_amp=0.20, rust_rgb=(0.45, 0.25, 0.14))
+    m_leg = make_weathered_sf_mat("BarricadeIronLeg", (0.20, 0.22, 0.25), rough=0.84, metal=0.22, noise_scale=6.0, noise_amp=0.20, rust_rgb=(0.45, 0.25, 0.14))
     m_lower = make_weathered_sf_mat("BarricadeLowerBoard", (0.58, 0.55, 0.50), rough=0.90, metal=0.04, noise_scale=7.0, noise_amp=0.18)
     m_hazard = make_hazard_stripe_mat("BarricadeHazardPlank")
-    m_amber = make_weathered_sf_mat("BarricadeBeaconAmber", (0.86, 0.58, 0.16), rough=0.45, metal=0.05, noise_scale=12.0, noise_amp=0.08)
+    m_amber = make_weathered_sf_mat("BarricadeBeaconAmber", (0.94, 0.62, 0.14), rough=0.30, metal=0.04, noise_scale=16.0, noise_amp=0.10)
     objs = []
     # Two angled A-frame steel legs with wide rubberized floor skids
     for lx in (-0.82, 0.82):
@@ -647,10 +712,15 @@ def render_blender_upright_props() -> None:
             leg.scale = (0.065, 0.045, 0.82)
             leg.data.materials.append(m_leg)
             objs.append(leg)
-    # Upper 3D diagonal ochre-black hazard plank
-    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, -0.05, 0.66))
+    # Upper steel backing/edge frame + crisp 45-deg diagonal ochre-black front hazard sign face
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, -0.04, 0.66))
+    frame = bpy.context.active_object
+    frame.scale = (2.14, 0.075, 0.28)
+    frame.data.materials.append(m_leg)
+    objs.append(frame)
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, -0.078, 0.66))
     plank = bpy.context.active_object
-    plank.scale = (2.10, 0.08, 0.26)
+    plank.scale = (2.06, 0.025, 0.23)
     plank.data.materials.append(m_hazard)
     objs.append(plank)
     # Lower horizontal weathered timber/metal stiffener plank
@@ -659,14 +729,20 @@ def render_blender_upright_props() -> None:
     lower.scale = (1.92, 0.06, 0.14)
     lower.data.materials.append(m_lower)
     objs.append(lower)
-    # Municipal amber warning flasher housing on top-center
-    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 0.0, 0.84))
+    # Detailed municipal amber warning flasher: battery box + dark bezel collar + hooded Fresnel amber lens
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, -0.02, 0.85))
     box = bpy.context.active_object
-    box.scale = (0.14, 0.10, 0.12)
+    box.scale = (0.15, 0.11, 0.12)
     box.data.materials.append(m_leg)
     objs.append(box)
-    bpy.ops.mesh.primitive_cylinder_add(vertices=14, radius=0.055, depth=0.09, location=(0.0, 0.0, 0.94), rotation=(math.radians(90), 0, 0))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.068, depth=0.075, location=(0.0, -0.02, 0.96), rotation=(math.radians(90), 0, 0))
+    bezel = bpy.context.active_object
+    smooth_shade(bezel)
+    bezel.data.materials.append(m_leg)
+    objs.append(bezel)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.052, depth=0.095, location=(0.0, -0.025, 0.96), rotation=(math.radians(90), 0, 0))
     lamp = bpy.context.active_object
+    smooth_shade(lamp)
     lamp.data.materials.append(m_amber)
     objs.append(lamp)
     fit_ortho_camera(objs, 512, 192, CANONICAL_AZIM_DEG, CANONICAL_ELEV_DEG, ground_root=(0.0, 0.0, 0.0), auto_fit_root=True)

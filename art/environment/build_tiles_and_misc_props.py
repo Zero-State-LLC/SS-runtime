@@ -154,36 +154,32 @@ def build_ground_plane_decals() -> None:
     """Weathered SF ground-plane ironwork decals (explicitly ground-plane, never upright)."""
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-    # 1. env_prop_utility_covers (256x256 @4x): weathered SF cast-iron manhole cover
-    # with recessed pavement collar, beveled rim, radial bolt lugs, and diamond tread.
-    im = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+    # 1. env_prop_utility_covers (256x256 @4x): 2x supersampled weathered SF cast-iron manhole cover
+    # with silky anti-aliased circular rim, beveled collar, radial ribs, and diamond tread.
+    im = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
     dr = ImageDraw.Draw(im)
-    # Recessed asphalt shadow collar
-    dr.ellipse([12, 12, 244, 244], fill=(32, 34, 38, 220))
-    # Outer cast-iron collar + top-left daylight rim highlight
-    dr.ellipse([18, 18, 238, 238], fill=(54, 56, 60, 255), outline=(22, 23, 25, 255), width=5)
-    dr.arc([22, 22, 234, 234], start=195, end=330, fill=(104, 106, 110, 255), width=3)
-    dr.arc([22, 22, 234, 234], start=15, end=155, fill=(28, 30, 34, 255), width=3)
-    # Recessed lid ring
-    dr.ellipse([34, 34, 222, 222], fill=(68, 70, 74, 255), outline=(30, 32, 36, 255), width=4)
-    dr.ellipse([48, 48, 208, 208], fill=(58, 60, 64, 255), outline=(88, 90, 94, 255), width=2)
-    # Radial ribs + diamond grip studs with directional shading
+    dr.ellipse([24, 24, 488, 488], fill=(32, 34, 38, 220))
+    dr.ellipse([36, 36, 476, 476], fill=(54, 56, 60, 255), outline=(22, 23, 25, 255), width=10)
+    dr.arc([44, 44, 468, 468], start=195, end=330, fill=(104, 106, 110, 255), width=6)
+    dr.arc([44, 44, 468, 468], start=15, end=155, fill=(28, 30, 34, 255), width=6)
+    dr.ellipse([68, 68, 444, 444], fill=(68, 70, 74, 255), outline=(30, 32, 36, 255), width=8)
+    dr.ellipse([96, 96, 416, 416], fill=(58, 60, 64, 255), outline=(88, 90, 94, 255), width=4)
     for ang_deg in range(0, 360, 30):
         ang = np.deg2rad(ang_deg)
-        x1, y1 = 128 + int(28 * np.cos(ang)), 128 + int(28 * np.sin(ang))
-        x2, y2 = 128 + int(78 * np.cos(ang)), 128 + int(78 * np.sin(ang))
-        dr.line([(x1, y1), (x2, y2)], fill=(42, 44, 48, 255), width=3)
-        dr.line([(x1 - 1, y1 - 1), (x2 - 1, y2 - 1)], fill=(86, 88, 92, 255), width=1)
-    for r in (64, 92, 120, 148, 176):
-        for c in (64, 92, 120, 148, 176):
-            if 28 ** 2 < (r - 128) ** 2 + (c - 128) ** 2 < 74 ** 2:
-                dr.polygon([(c, r - 6), (c + 6, r), (c, r + 6), (c - 6, r)], fill=(88, 90, 94, 255), outline=(34, 36, 40, 255))
-                dr.line([(c - 4, r), (c, r - 4)], fill=(116, 118, 122, 255), width=1)
-    # Center SF utility medallion & pry slots
-    dr.ellipse([104, 104, 152, 152], fill=(64, 62, 58, 255), outline=(30, 32, 35, 255), width=3)
-    dr.ellipse([112, 112, 144, 144], fill=(52, 54, 58, 255), outline=(96, 92, 84, 255), width=2)
-    dr.rectangle([124, 38, 132, 47], fill=(22, 24, 26, 255))
-    dr.rectangle([124, 209, 132, 218], fill=(22, 24, 26, 255))
+        x1, y1 = 256 + int(56 * np.cos(ang)), 256 + int(56 * np.sin(ang))
+        x2, y2 = 256 + int(156 * np.cos(ang)), 256 + int(156 * np.sin(ang))
+        dr.line([(x1, y1), (x2, y2)], fill=(42, 44, 48, 255), width=6)
+        dr.line([(x1 - 2, y1 - 2), (x2 - 2, y2 - 2)], fill=(86, 88, 92, 255), width=2)
+    for r in (128, 184, 240, 296, 352):
+        for c in (128, 184, 240, 296, 352):
+            if 56 ** 2 < (r - 256) ** 2 + (c - 256) ** 2 < 148 ** 2:
+                dr.polygon([(c, r - 12), (c + 12, r), (c, r + 12), (c - 12, r)], fill=(88, 90, 94, 255), outline=(34, 36, 40, 255))
+                dr.line([(c - 8, r), (c, r - 8)], fill=(116, 118, 122, 255), width=2)
+    dr.ellipse([208, 208, 304, 304], fill=(64, 62, 58, 255), outline=(30, 32, 35, 255), width=6)
+    dr.ellipse([224, 224, 288, 288], fill=(52, 54, 58, 255), outline=(96, 92, 84, 255), width=4)
+    dr.rectangle([248, 76, 264, 94], fill=(22, 24, 26, 255))
+    dr.rectangle([248, 418, 264, 436], fill=(22, 24, 26, 255))
+    im = im.resize((256, 256), Image.Resampling.LANCZOS)
     im = apply_weathering_rgba(im, seed=801, amp=22.0, rust_tint=0.22)
     im.save(OUT_DIR / "env_prop_utility_covers@4x.png", optimize=True)
 

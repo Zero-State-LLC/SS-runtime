@@ -70,7 +70,7 @@ def reset_scene(w: int, h: int) -> None:
     fill_obj.rotation_euler = (math.radians(52.0), math.radians(-18.0), math.radians(45.0))
 
 
-def make_mat(name: str, srgb: tuple[float, float, float], rough=0.92, metal=0.02, noise_scale=0.14, noise_amp=0.14, ao_dist=18.0) -> bpy.types.Material:
+def make_mat(name: str, srgb: tuple[float, float, float], rough=0.92, metal=0.02, noise_scale=0.055, noise_amp=0.20, ao_dist=22.0) -> bpy.types.Material:
     if name in bpy.data.materials:
         return bpy.data.materials[name]
     rgba = tuple(pow(max(0.0, min(1.0, c)), 2.2) for c in srgb)
@@ -84,12 +84,12 @@ def make_mat(name: str, srgb: tuple[float, float, float], rough=0.92, metal=0.02
     if "Specular IOR Level" in bsdf.inputs:
         bsdf.inputs["Specular IOR Level"].default_value = 0.08
 
-    tex_coord = nodes.new("ShaderNodeTexCoord")
+    geom = nodes.new("ShaderNodeNewGeometry")
     noise = nodes.new("ShaderNodeTexNoise")
     noise.inputs["Scale"].default_value = noise_scale
-    noise.inputs["Detail"].default_value = 6.0
-    noise.inputs["Roughness"].default_value = 0.65
-    links.new(tex_coord.outputs["Object"], noise.inputs["Vector"])
+    noise.inputs["Detail"].default_value = 7.0
+    noise.inputs["Roughness"].default_value = 0.70
+    links.new(geom.outputs["Position"], noise.inputs["Vector"])
 
     ramp = nodes.new("ShaderNodeValToRGB")
     ramp.color_ramp.elements[0].position = 0.25
@@ -363,23 +363,24 @@ def build_solid(style: str, hx: float, hy: float, wh_3d: float, asset_id: str = 
         for y in np.linspace(-hy + 14.0, hy - 14.0, 4):
             add_cyl(hx - 10.0, float(y), z_deck + 6.0, 2.4, 12.0, m_dark_metal, 10)
             add_cyl(hx - 10.0, float(y), z_deck + 13.5, 2.8, 2.2, m_brass, 10)
-        # Cedar & cast-iron transit waiting bench on deck
-        bench_y = -hy * 0.22 if not is_b else hy * 0.20
-        add_box(6.0, bench_y, z_deck + 5.0, 18.0, min(52.0, hy * 0.72), 4.0, m_cedar)
-        add_box(13.0, bench_y, z_deck + 10.0, 3.5, min(52.0, hy * 0.72), 8.5, m_cedar)
-        for by_off in (-16.0, 16.0):
-            add_box(6.0, bench_y + by_off, z_deck + 2.5, 16.0, 3.2, 5.0, m_dark_metal)
-        # Variant A vs Variant B storytelling focal piece (prevents clone repetition)
+        # Cedar & cast-iron transit waiting bench on deck (clean backrest-seat joint, wide clearance from kiosk)
+        bench_len = min(40.0, hy * 0.56)
+        bench_y = -hy * 0.30 if not is_b else hy * 0.32
+        add_box(6.0, bench_y, z_deck + 5.0, 18.0, bench_len, 4.4, m_cedar)
+        add_box(12.6, bench_y, z_deck + 9.4, 4.2, bench_len - 1.0, 9.6, m_cedar)
+        for by_off in (-bench_len * 0.34, bench_len * 0.34):
+            add_box(6.0, bench_y + by_off, z_deck + 2.5, 16.0, 3.4, 5.2, m_dark_metal)
+        # Variant A vs Variant B storytelling focal piece (wide walkway separation, zero clipping)
         if not is_b:
             # Classic SF Muni route sign pylon + illuminated schedule box
-            add_cyl(-4.0, hy * 0.36, z_deck + 16.0, 3.0, 32.0, m_verdigris, 12)
-            add_box(-4.0, hy * 0.36, z_deck + 27.0, 18.0, 6.0, 13.0, m_muni_blue)
-            add_box(-4.0, hy * 0.36 - 3.2, z_deck + 27.0, 14.0, 1.2, 8.0, m_warm_lamp)
+            add_cyl(-4.0, hy * 0.42, z_deck + 16.0, 3.0, 32.0, m_verdigris, 16)
+            add_box(-4.0, hy * 0.42, z_deck + 27.0, 18.0, 6.0, 13.0, m_muni_blue)
+            add_box(-4.0, hy * 0.42 - 3.2, z_deck + 27.0, 14.0, 1.2, 8.0, m_warm_lamp)
         else:
-            # Municipal Clipper fare validator & transit map pedestal
-            add_box(-4.0, -hy * 0.36, z_deck + 11.0, 14.0, 16.0, 22.0, m_verdigris)
-            add_box(-4.0, -hy * 0.36, z_deck + 23.0, 16.0, 18.0, 3.5, m_brass)
-            add_box(-11.2, -hy * 0.36, z_deck + 13.5, 1.5, 11.0, 11.0, m_muni_blue)
+            # Municipal Clipper fare validator & transit map pedestal (shifted clear of bench)
+            add_box(-4.0, -hy * 0.44, z_deck + 11.0, 13.0, 14.0, 22.0, m_verdigris)
+            add_box(-4.0, -hy * 0.44, z_deck + 23.0, 15.0, 16.0, 3.5, m_brass)
+            add_box(-10.8, -hy * 0.44, z_deck + 13.5, 1.5, 10.0, 11.0, m_muni_blue)
 
     elif style == "decoCourtPylon":
         # OD-3: Sculpted Art Deco SF Civic Center limestone & bronze monolith

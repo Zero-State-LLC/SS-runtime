@@ -35,8 +35,8 @@ class EnvironmentPipelineTests(unittest.TestCase):
         presentation = json.loads((REPO_ROOT / 'Sources/SurveillanceCore/Resources/contracts/arena-presentation-001.json').read_text())
         anchors = {p['assetId']: p['anchorNormalized'] for p in presentation['propPlacements'] if 'anchorNormalized' in p}
         catalog = {r['assetId']: r for r in self._target_records()}
-        baseline_scales = {'env_prop_trolley_pole': 4.814615249633789,
-                           'env_prop_seismic_brace': 3.355327606201172}
+        baseline_scales = {'env_prop_trolley_pole': 4.833795070648193,
+                           'env_prop_seismic_brace': 3.3626139163970947}
         with tempfile.TemporaryDirectory() as directory:
             run = subprocess.run([blender, '--background', '--factory-startup', '--python-exit-code', '1',
                                   '--python', str(ENV_DIR / 'check_prop_registration.py'), '--',

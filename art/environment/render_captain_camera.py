@@ -22,10 +22,33 @@ def add_captain_crest(active: bool) -> None:
     ring.name = "CaptainCrestRing"
     mat_brass = bpy.data.materials.new("CaptainBrassMat")
     mat_brass.use_nodes = True
-    bsdf = mat_brass.node_tree.nodes["Principled BSDF"]
-    bsdf.inputs["Base Color"].default_value = (0.48, 0.38, 0.22, 1.0)
-    bsdf.inputs["Roughness"].default_value = 0.72
-    bsdf.inputs["Metallic"].default_value = 0.35
+    nt = mat_brass.node_tree
+    nodes, links = nt.nodes, nt.links
+    bsdf = nodes["Principled BSDF"]
+    bsdf.inputs["Roughness"].default_value = 0.78
+    bsdf.inputs["Metallic"].default_value = 0.28
+    geom = nodes.new("ShaderNodeNewGeometry")
+    noise = nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 14.0
+    noise.inputs["Detail"].default_value = 6.0
+    noise.inputs["Roughness"].default_value = 0.65
+    links.new(geom.outputs["Position"], noise.inputs["Vector"])
+    ramp = nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.25
+    ramp.color_ramp.elements[0].color = (0.14, 0.11, 0.06, 1.0)
+    ramp.color_ramp.elements[1].position = 0.78
+    ramp.color_ramp.elements[1].color = (0.32, 0.24, 0.12, 1.0)
+    links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
+    ao = nodes.new("ShaderNodeAmbientOcclusion")
+    ao.samples = 16
+    ao.inputs["Distance"].default_value = 0.25
+    mix = nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.blend_type = "MULTIPLY"
+    mix.inputs["Factor"].default_value = 0.75
+    links.new(ramp.outputs["Color"], mix.inputs["A"])
+    links.new(ao.outputs["Color"], mix.inputs["B"])
+    links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
     ring.data.materials.append(mat_brass)
 
     # Central crimson/amber optics core (active glows warmly; idle is dark smoked glass)
