@@ -27,12 +27,19 @@ targets:
     platform: iOS
     sources:
       - path: App
+      # The T305 probe pilot (ADR-004 library source), compiled into the app so
+      # `-SSAutopilot run` uses the same routing the pacing probes use. Debug
+      # only: Release excludes it below, and `DebugAutopilot` (its only app
+      # user) is `#if DEBUG`. The SurveillanceAutopilot product is never linked
+      # into SSRuntime, so no autopilot code ships in a Release build.
+      - path: Sources/SurveillanceAutopilot/ProbePilot.swift
     dependencies:
       - package: SurveillanceCore
         product: SurveillanceCore
-      - package: SurveillanceCore
-        product: SurveillanceAutopilot
     settings:
+      configs:
+        Release:
+          EXCLUDED_SOURCE_FILE_NAMES: ProbePilot.swift
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.zer0state.surveillancesurvivor
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
@@ -68,5 +75,3 @@ targets:
       - path: AppTests
     dependencies:
       - target: SSRuntime
-      - package: SurveillanceCore
-        product: SurveillanceAutopilot

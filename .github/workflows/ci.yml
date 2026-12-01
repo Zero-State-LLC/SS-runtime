@@ -17,9 +17,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Verify pinned specification
+        # Literal pin, not read from SPEC_PIN.txt: a one-place pin move must fail here.
         run: |
-          PIN="$(awk '/^SS-specs commit/{print $3}' Sources/SurveillanceCore/Resources/SPEC_PIN.txt)"
-          test -n "$PIN" && grep -q "$PIN" SPEC_BASELINE.md
+          PIN="ff2e6def3217ec3d504cb2ee8f8d0fc3dea5363a"
+          grep -qx "SS-specs commit $PIN" Sources/SurveillanceCore/Resources/SPEC_PIN.txt
+          grep -q "$PIN" SPEC_BASELINE.md
       - name: Test deterministic core
         run: swift test --skip CameraPlacementTests --skip CameraFairnessTests --parallel --num-workers 1
       - name: Test camera placement
@@ -45,9 +47,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Verify pinned specification
+        # Literal pin, not read from SPEC_PIN.txt: a one-place pin move must fail here.
         run: |
-          PIN="$(awk '/^SS-specs commit/{print $3}' Sources/SurveillanceCore/Resources/SPEC_PIN.txt)"
-          test -n "$PIN" && grep -q "$PIN" SPEC_BASELINE.md
+          PIN="ff2e6def3217ec3d504cb2ee8f8d0fc3dea5363a"
+          grep -qx "SS-specs commit $PIN" Sources/SurveillanceCore/Resources/SPEC_PIN.txt
+          grep -q "$PIN" SPEC_BASELINE.md
       - name: Test runtime audit wiring guards
         run: python3 -B scripts/test_runtime_audit_guards.py
       - name: Test architectural governance invariants
@@ -95,6 +99,10 @@ jobs:
           m4a_count="$(find "$rt_dir" -name '*.m4a' | wc -l | tr -d ' ')"
           test "$png_count" -eq 0 || { echo "Expected 0 duplicate PNGs in shipping RuntimeAssets, got $png_count"; exit 1; }
           test "$m4a_count" -eq 38 || { echo "Expected 38 M4A cues in shipping RuntimeAssets, got $m4a_count"; exit 1; }
+          # ADR-004 / F3: no autopilot code in a shipping build.
+          test ! -e "$app_dir/Frameworks/SurveillanceAutopilot.framework" || { echo "SurveillanceAutopilot framework embedded in shipping Release"; exit 1; }
+          autopilot_syms="$(nm "$app_dir/SSRuntime" 2>/dev/null | grep -c -e ProbePilot -e SurveillanceAutopilot || true)"
+          test "$autopilot_syms" -eq 0 || { echo "Shipping Release binary contains $autopilot_syms autopilot symbols"; exit 1; }
       - name: Build and test SSRuntime for iOS Simulator
         run: |
           set -euo pipefail

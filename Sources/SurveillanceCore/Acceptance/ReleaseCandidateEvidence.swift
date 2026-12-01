@@ -89,14 +89,14 @@ public enum ReleaseCandidateEvidenceCollector {
         public var d013Settled: Bool
         public var d021DeviceProfiling: D021Ceilings?
 
-        /// Decision D-013 (legacy freeze at 3b20d88) was accepted 2026-09-01;
-        /// Visual Gate D-013 remains independently enforced in GateRegistry.visual.
+        /// Fail-closed: D-013 counts as settled only when a caller supplies it.
+        /// Visual Gate D-013 is also enforced independently in GateRegistry.visual.
         public init(
             playtestEvidence: [PlaytestEvidence] = [],
             deviceEvidence: [DeviceRunEvidence] = [],
             openSeverityOneDefects: Int? = nil,
             openSeverityTwoDefects: Int? = nil,
-            d013Settled: Bool = true,
+            d013Settled: Bool = false,
             d021DeviceProfiling: D021Ceilings? = nil
         ) {
             self.playtestEvidence = playtestEvidence

@@ -8,7 +8,7 @@ struct ExpansionGateReportTests {
         #expect(report.decision == .notComputable)
         #expect(report.openSeverityOneDefects == 0)
         #expect(report.openSeverityTwoDefects == 0)
-        #expect(report.d013Settled)
+        #expect(!report.d013Settled)
         #expect(!report.d021Settled)
         #expect(
             report.pendingGateCount
