@@ -70,8 +70,18 @@ def configure_state(clip: str, frame_1based: int) -> None:
     rig_root = bpy.data.objects["CameraRigRoot"]
     rig_root.rotation_euler = (0.0, 0.0, math.radians(-28.0))
     dome = bpy.data.objects["CameraDomeHead"]
+    if "_base_loc" not in dome:
+        dome["_base_loc"] = tuple(dome.location)
+    base_x, base_y, base_z = dome["_base_loc"]
+    dome.location = (base_x, base_y, base_z)
     dome.rotation_euler = (0.0, 0.0, 0.0)
     dome.scale = (1.0, 1.0, 1.0)
+    for wname in ("ExposedWire_1", "ExposedWire_2", "ExposedWire_3"):
+        wobj = bpy.data.objects.get(wname)
+        if wobj is not None:
+            if "_base_rot" not in wobj:
+                wobj["_base_rot"] = tuple(wobj.rotation_euler)
+            wobj.rotation_euler = tuple(wobj["_base_rot"])
 
     if clip == "operationalIdle":
         set_vis("CameraIntact", True)
@@ -90,30 +100,38 @@ def configure_state(clip: str, frame_1based: int) -> None:
     if clip == "hit":
         set_vis("CameraMastOnly", True)
         set_vis("CameraDomeHead", True)
+        set_vis("ExposedWire_1", True)
         if frame_1based == 1:
-            dome.rotation_euler = (math.radians(-10.0), math.radians(16.0), math.radians(-6.0))
-            set_led((1.0, 0.68, 0.20), 6.2, True)
+            dome.location = (base_x, base_y, base_z - 0.03)
+            dome.rotation_euler = (math.radians(-12.0), math.radians(20.0), math.radians(-8.0))
+            set_led((1.0, 0.72, 0.18), 6.5, True)
         else:
-            # Persistent settled DAMAGED(2): sculpted dome visibly tilted & scorched on upright mast
-            dome.rotation_euler = (math.radians(-6.0), math.radians(12.0), math.radians(-4.0))
-            set_led((0.92, 0.64, 0.22), 3.4, True)
+            # Persistent settled DAMAGED(2): distinctly canted dome + amber warning LED + 1 loose wire
+            dome.location = (base_x, base_y, base_z - 0.02)
+            dome.rotation_euler = (math.radians(-9.0), math.radians(17.0), math.radians(-6.0))
+            set_led((0.96, 0.68, 0.20), 4.0, True)
         return
 
     if clip == "criticalEnter":
         set_vis("CameraMastOnly", True)
         set_vis("CameraDomeHead", True)
+        set_vis("DeadCharCap", True)
         set_vis("ExposedWire_1", True)
         set_vis("ExposedWire_2", True)
+        set_vis("ExposedWire_3", True)
         if frame_1based == 1:
-            dome.rotation_euler = (math.radians(-14.0), math.radians(-14.0), math.radians(8.0))
-            set_led((1.0, 0.42, 0.10), 7.5, True)
+            dome.location = (base_x, base_y, base_z - 0.09)
+            dome.rotation_euler = (math.radians(-22.0), math.radians(-22.0), math.radians(12.0))
+            set_led((1.0, 0.28, 0.08), 8.2, True)
         elif frame_1based == 2:
-            dome.rotation_euler = (math.radians(-10.0), math.radians(20.0), math.radians(-8.0))
-            set_led((1.0, 0.34, 0.08), 4.5, True)
+            dome.location = (base_x, base_y, base_z - 0.11)
+            dome.rotation_euler = (math.radians(-20.0), math.radians(34.0), math.radians(-14.0))
+            set_led((1.0, 0.22, 0.06), 5.4, True)
         else:
-            # Persistent settled CRITICAL(1): heavily canted scorched dome + dangling copper conduits + warning amber
-            dome.rotation_euler = (math.radians(-9.0), math.radians(18.0), math.radians(-6.0))
-            set_led((1.0, 0.40, 0.10), 6.0, True)
+            # Persistent settled CRITICAL(1): unmistakable deeply sagging dome + exposed charred collar + 3 wires + crimson alarm
+            dome.location = (base_x, base_y, base_z - 0.10)
+            dome.rotation_euler = (math.radians(-18.0), math.radians(32.0), math.radians(-12.0))
+            set_led((1.0, 0.24, 0.06), 7.2, True)
         return
 
     if clip == "destroy":
@@ -124,13 +142,15 @@ def configure_state(clip: str, frame_1based: int) -> None:
         set_vis("ExposedWire_3", True)
         if frame_1based == 1:
             set_vis("CameraDomeHead", True)
-            dome.rotation_euler = (math.radians(-16.0), math.radians(22.0), math.radians(-10.0))
+            dome.location = (base_x, base_y, base_z - 0.12)
+            dome.rotation_euler = (math.radians(-24.0), math.radians(36.0), math.radians(-14.0))
             set_led((1.0, 0.85, 0.45), 9.0, True)
         # Frames 2..4: sculpted dome completely sheared off, leaving headless charred mast + 2D painterly burst/plume!
         return
 
     if clip == "destroyedIdle":
-        # Persistent DESTROYED(0): unmistakably headless charred mast + broken mount cap + hanging copper wires
+        # Persistent DESTROYED(0): unmistakably headless charred mast + broken mount cap + pinned copper wires
+        # (wires stay locked to their mast socket; frame 1 vs 2 animates via rising smoke & subtle wire-tip ember in postpass).
         set_vis("CameraMastOnly", True)
         set_vis("DeadCharCap", True)
         set_vis("ExposedWire_1", True)
@@ -145,6 +165,17 @@ def main() -> None:
     args = parse_args()
     bpy.ops.wm.open_mainfile(filepath=str(MASTER_BLEND))
     scene = bpy.context.scene
+    scene.render.threads_mode = "FIXED"
+    scene.render.threads = 1
+    scene.cycles.use_adaptive_sampling = False
+    scene.cycles.use_denoising = False
+    scene.cycles.seed = 42
+    scene.cycles.use_animated_seed = False
+    if hasattr(scene.cycles, "use_light_tree"):
+        scene.cycles.use_light_tree = False
+    for mat in bpy.data.materials:
+        if hasattr(mat, "cycles") and hasattr(mat.cycles, "emission_sampling"):
+            mat.cycles.emission_sampling = "NONE"
 
     if args.mode == "single":
         assert args.output is not None, "--output required for --mode single"

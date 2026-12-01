@@ -233,10 +233,11 @@ def build_ground_plane_decals() -> None:
         dr.rectangle([0, ry + 2, 1024, ry + 9], fill=(138, 142, 148, 255))  # steel rail head
         dr.line([(0, ry + 3), (1024, ry + 3)], fill=(182, 186, 190, 255), width=2)  # worn glint
     im = apply_weathering_rgba(im, seed=803, amp=22.0, rust_tint=0.20)
-    # Soft feathered alpha at left/right 36px ends so ends blend naturally into street paving
+    # Minimal 3px anti-aliased edge feather so consecutive streetcar rail segments join seamlessly
+    # end-to-end without leaving a wide smoky gap/smudge across the Transit Cut (P4).
     arr = np.asarray(im, dtype=np.float32)
-    fade = 36
-    ramp = np.linspace(0.0, 1.0, fade, dtype=np.float32)
+    fade = 3
+    ramp = np.linspace(0.35, 1.0, fade, dtype=np.float32)
     arr[:, :fade, 3] *= ramp[None, :]
     arr[:, -fade:, 3] *= ramp[::-1][None, :]
     Image.fromarray(arr.astype(np.uint8), "RGBA").save(OUT_DIR / "env_prop_rail_strip@2x.png", optimize=True)

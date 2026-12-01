@@ -352,11 +352,13 @@ def build_solid(style: str, hx: float, hy: float, wh_3d: float, asset_id: str = 
         # Recessed dark platform paver border + textured yellow tactile strip along boarding edge (-X)
         add_box(4.0, 0, z_deck + 0.8, 2 * hx - 22.0, 2 * hy - 16.0, 1.6, m_slate)
         add_box(-hx + 8.0, 0, z_deck + 1.4, 9.5, 2 * hy - 10.0, 2.8, m_yellow)
-        # Tactile ribs & dark drainage curb vents on -X and -Y side walls
-        for y in np.linspace(-hy + 14.0, hy - 14.0, 5):
-            add_box(-hx - 1.2, float(y), plinth_h + deck_h * 0.5, 2.6, 10.0, deck_h * 0.42, m_dark_metal)
-        for x in np.linspace(-hx + 16.0, hx - 16.0, 4):
-            add_box(float(x), -hy - 1.2, plinth_h + deck_h * 0.5, 10.0, 2.6, deck_h * 0.42, m_terracotta)
+        # Stepped SF granite curb coping & subtle concrete expansion pilasters on -X and -Y walls
+        # (replaces dark wall squares that previously read like miniature basement windows, B5).
+        add_box(0, 0, plinth_h + 1.2, 2 * hx + 1.0, 2 * hy + 1.0, 2.4, m_stone_trim)
+        for y in np.linspace(-hy + 18.0, hy - 18.0, 4):
+            add_box(-hx - 0.8, float(y), plinth_h + deck_h * 0.5, 2.0, 4.2, deck_h - 1.5, m_stone_trim)
+        for x in np.linspace(-hx + 18.0, hx - 18.0, 3):
+            add_box(float(x), -hy - 0.8, plinth_h + deck_h * 0.5, 4.2, 2.0, deck_h - 1.5, m_stone_trim)
         # Rear cast-iron Muni safety guardrail with brass caps
         add_box(hx - 10.0, 0, z_deck + 11.5, 3.6, 2 * hy - 20.0, 3.4, m_verdigris)
         add_box(hx - 10.0, 0, z_deck + 6.5, 2.4, 2 * hy - 20.0, 2.2, m_dark_metal)

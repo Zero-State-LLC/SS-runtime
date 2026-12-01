@@ -87,7 +87,11 @@ def reset_scene(w: int, h: int) -> None:
     rim_obj.rotation_euler = (math.radians(55.0), math.radians(20.0), math.radians(145.0))
 
 
-def apply_painterly_d124(obj: bpy.types.Object) -> None:
+def apply_painterly_d124(
+    obj: bpy.types.Object,
+    sat_scale: float = 1.05,
+    val_scale: float = 0.95,
+) -> None:
     for mat in obj.data.materials:
         if not mat or not mat.use_nodes:
             continue
@@ -106,8 +110,8 @@ def apply_painterly_d124(obj: bpy.types.Object) -> None:
             src = base.links[0].from_socket
             links.remove(base.links[0])
             hsv = nodes.new("ShaderNodeHueSaturation")
-            hsv.inputs["Saturation"].default_value = 1.05
-            hsv.inputs["Value"].default_value = 0.95
+            hsv.inputs["Saturation"].default_value = sat_scale
+            hsv.inputs["Value"].default_value = val_scale
             links.new(src, hsv.inputs["Color"])
             ao = nodes.new("ShaderNodeAmbientOcclusion")
             ao.samples = 16
@@ -532,8 +536,12 @@ def render_meshy_props() -> None:
         reset_scene(w, h)
         bpy.ops.import_scene.gltf(filepath=str(glb))
         meshes = [o for o in bpy.data.objects if o.type == "MESH"]
+        # Ground studio-white Meshy hydrant into weathered SF fog-stone iron
+        # so it never out-shouts Player/enemies in grayscale or 50% scale (B5).
+        sat_scale = 0.72 if name == "env_prop_hydrant_meters" else 1.05
+        val_scale = 0.58 if name == "env_prop_hydrant_meters" else 0.95
         for m in meshes:
-            apply_painterly_d124(m)
+            apply_painterly_d124(m, sat_scale=sat_scale, val_scale=val_scale)
         base_root = mesh_ground_root(meshes)
         fit_ortho_camera(
             meshes, w, h,

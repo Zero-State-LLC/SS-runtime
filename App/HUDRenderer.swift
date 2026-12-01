@@ -88,6 +88,16 @@ final class HUDRenderer {
         guard let projector else { return }
         seen.removeAll(keepingCapacity: true)
 
+        // When a run reaches a terminal outcome (RUN COMPLETE / PLAYER DOWN),
+        // suppress live gameplay HUD chrome cleanly behind the modal so
+        // captions, meters, boss bars, and touch controls never slice through
+        // the summary card.
+        if snap.outcome.isTerminal {
+            drawTerminal(snap, projector)
+            sweep()
+            return
+        }
+
         drawIntegrity(snap, projector)
         drawExposure(snap, projector)
         drawDetection(snap, projector)
@@ -95,17 +105,13 @@ final class HUDRenderer {
         drawBoss(snap, projector)
         drawExtraction(snap, projector)
         drawUpgradeBadge(snap, projector)
-        // A finished run has nothing left to teach, and the card would sit
-        // under the terminal panel. (#64's 300-tick cap retires a stale card
-        // during play; this covers a run that ends while one is still fresh.)
-        if !snap.outcome.isTerminal { drawTutorial(snap, projector) }
-        drawCameraNotches(cameraHUD, projector)
+        drawTutorial(snap, projector)
+        drawCameraNotches(snap, cameraHUD, projector)
         drawReinforcements(projector)
-        if !snap.outcome.isTerminal { drawQuietApproach(projector) }
-        if !snap.outcome.isTerminal { drawAwarenessHint(projector) }
+        drawQuietApproach(projector)
+        drawAwarenessHint(projector)
         drawCaptions(projector)
         drawControls(snap, projector, paused: paused)
-        drawTerminal(snap, projector)
 
         sweep()
     }
@@ -152,7 +158,7 @@ final class HUDRenderer {
             : projector.mapped(reference, hudScale: hudScale, informational: true)
     }
 
-    /// A framed meter with a proportional fill that drains from the right.
+    /// A framed meter with a recessed dark track and proportional fill that drains from the right.
     private func meter(
         key: String,
         element: HUDElement,
@@ -166,52 +172,63 @@ final class HUDRenderer {
         let width = projector.sceneLength(points: mapped.width)
         let height = projector.sceneLength(points: mapped.height)
 
+        let track = node("\(key)-track") { () -> SKSpriteNode in
+            let sprite = SKSpriteNode(color: HUDPalette.meterTrack, size: CGSize(width: width, height: height))
+            sprite.zPosition = -0.15
+            return sprite
+        }
+        track.size = CGSize(width: width, height: height)
+        track.position = centre
+
         let frame = node("\(key)-frame") { () -> SKShapeNode in
             let shape = SKShapeNode(rectOf: CGSize(width: width, height: height))
             shape.name = assetId
             shape.fillColor = .clear
             shape.strokeColor = HUDPalette.frame
-            shape.lineWidth = 1 * Self.framingScale
+            shape.lineWidth = 1.2 * Self.framingScale
+            shape.zPosition = 0.25
             return shape
         }
         frame.position = centre
 
         let clamped = max(0, min(1, ratio))
-        let fillWidth = width * clamped
+        let fillWidth = max(0, (width - 2 * Self.framingScale) * clamped)
         let fill = node("\(key)-fill") { () -> SKSpriteNode in
             let sprite = SKSpriteNode(color: fillColour, size: .zero)
             sprite.anchorPoint = CGPoint(x: 0, y: 0.5)
+            sprite.zPosition = 0.0
             return sprite
         }
         fill.color = fillColour
-        fill.size = CGSize(width: fillWidth, height: max(0, height - 2))
+        fill.size = CGSize(width: fillWidth, height: max(0, height - 2 * Self.framingScale))
         fill.isHidden = fillWidth <= 0
-        fill.position = CGPoint(x: centre.x - width / 2, y: centre.y)
+        fill.position = CGPoint(x: centre.x - width / 2 + Self.framingScale, y: centre.y)
         return mapped
     }
 
     private func drawIntegrity(_ snap: PresentationSnapshot, _ projector: HUDProjector) {
         let ratio = CGFloat(snap.playerIntegrity) / CGFloat(max(1, snap.playerMaxIntegrity))
         let isCritical = snap.playerIntegrity * 4 <= snap.playerMaxIntegrity
-        _ = meter(
+        let isCaution = !isCritical && snap.playerIntegrity * 2 <= snap.playerMaxIntegrity
+        let fillColour = isCritical
+            ? HUDPalette.critical
+            : (isCaution ? HUDPalette.caution : HUDPalette.integrity)
+        let mapped = meter(
             key: "integrity",
             element: .playerIntegrity,
             projector: projector,
             ratio: ratio,
-            // Critical at a quarter of full (25 of 100 before D-092).
-            fillColour: isCritical ? HUDPalette.critical : HUDPalette.integrity,
+            fillColour: fillColour,
             assetId: RuntimeAssetRegistry.HUD.integrityFrame
         )
         label(
             key: "integrity-value",
             text: "\(snap.playerIntegrity)",
-            at: CGPoint(
-                x: projector.sceneCentre(of: rect(.playerIntegrity, projector)).x,
-                y: projector.sceneCentre(of: rect(.playerIntegrity, projector)).y
-            ),
+            at: projector.sceneCentre(of: mapped),
             size: 9,
             colour: (!isCritical && ratio > 0.55) ? HUDPalette.darkText : HUDPalette.text
         )
+        nodes["integrity-value"]?.zPosition = 0.35
     }
 
     /// hud-tutorial-001: 0–1000 projection with notches at 200, 450, 700, 1000.
@@ -235,6 +252,7 @@ final class HUDRenderer {
                 let shape = SKShapeNode()
                 shape.strokeColor = HUDPalette.frame
                 shape.lineWidth = 1 * Self.framingScale
+                shape.zPosition = 0.20
                 return shape
             }
             if rebuildNotches || notch.path == nil {
@@ -257,12 +275,14 @@ final class HUDRenderer {
                 let shape = SKShapeNode()
                 shape.strokeColor = HUDPalette.text
                 shape.lineWidth = 3 * Self.framingScale
+                shape.zPosition = 0.30
                 return shape
             }
             let cap = node("exposure-floor-cap") { () -> SKShapeNode in
                 let shape = SKShapeNode()
                 shape.fillColor = HUDPalette.text
                 shape.strokeColor = .clear
+                shape.zPosition = 0.30
                 return shape
             }
             if lastTamperFloorHeight != height || marker.path == nil || cap.path == nil {
@@ -289,6 +309,7 @@ final class HUDRenderer {
         let marks = node("exposure-pattern") { () -> SKShapeNode in
             let shape = SKShapeNode()
             shape.fillColor = .clear
+            shape.zPosition = 0.15
             return shape
         }
         let patternKey = "\(carrier.barPattern)|\(Int((width * 100).rounded()))|\(Int((height * 100).rounded()))"
@@ -347,13 +368,24 @@ final class HUDRenderer {
         let mapped = rect(.detectionLabel, projector)
         let centre = projector.sceneCentre(of: mapped)
         let carrier = DetectionPresentation.carrier(for: snap.detection)
+        let isLockdown = snap.detection == .lockdown
         label(
             key: "detection",
             text: "\(detectionGlyph(carrier.iconShape)) \(snap.detection.rawValue.uppercased())",
             at: centre,
             size: 10,
-            colour: snap.detection == .lockdown ? HUDPalette.critical : HUDPalette.text
+            colour: isLockdown ? HUDPalette.critical : HUDPalette.text
         )
+        if let lbl = nodes["detection"] as? SKLabelNode {
+            lbl.zPosition = 0.35
+            drawTextPill(
+                key: "detection-pill",
+                around: lbl,
+                padX: 7 * Self.framingScale,
+                padY: 3 * Self.framingScale,
+                stroke: isLockdown ? HUDPalette.critical.withAlphaComponent(0.85) : HUDPalette.pillStroke
+            )
+        }
     }
 
     /// Distinct non-colour shape per state, per UI-008.
@@ -370,29 +402,54 @@ final class HUDRenderer {
 
     private func drawObjectives(_ snap: PresentationSnapshot, _ projector: HUDProjector) {
         // D-098: an encounter label appears when its encounter activates.
-        if let objectiveCopy { label(
-            key: "combat-objective",
-            text: objectiveCopy,
-            at: projector.sceneCentre(of: rect(.combatObjective, projector)),
-            size: 10,
-            colour: HUDPalette.text,
-            alignment: .left,
-            leftEdge: projector.sceneCentre(of: rect(.combatObjective, projector)).x
-                - projector.sceneLength(points: rect(.combatObjective, projector).width) / 2
-        ) }
+        if let objectiveCopy {
+            let mapped = rect(.combatObjective, projector)
+            let centre = projector.sceneCentre(of: mapped)
+            let leftX = centre.x - projector.sceneLength(points: mapped.width) / 2
+            label(
+                key: "combat-objective",
+                text: objectiveCopy,
+                at: centre,
+                size: 10,
+                colour: HUDPalette.text,
+                alignment: .left,
+                leftEdge: leftX
+            )
+            if let lbl = nodes["combat-objective"] as? SKLabelNode {
+                lbl.zPosition = 0.35
+                drawTextPill(
+                    key: "combat-objective-pill",
+                    around: lbl,
+                    padX: 6 * Self.framingScale,
+                    padY: 3 * Self.framingScale,
+                    stroke: HUDPalette.pillStroke
+                )
+            }
+        }
         // Camera counter stays hidden until first Camera damage.
         if snap.cameraObjectiveVisible || pinCameraCounter {
             let mapped = rect(.cameraObjective, projector)
+            let centre = projector.sceneCentre(of: mapped)
+            let leftX = centre.x - projector.sceneLength(points: mapped.width) / 2
             label(
                 key: "camera-objective",
                 text: snap.cameraObjectiveCopy,
-                at: projector.sceneCentre(of: mapped),
+                at: centre,
                 size: 9,
                 colour: snap.networkBlackout ? HUDPalette.accolade : HUDPalette.text,
                 alignment: .left,
-                leftEdge: projector.sceneCentre(of: mapped).x
-                    - projector.sceneLength(points: mapped.width) / 2
+                leftEdge: leftX
             )
+            if let lbl = nodes["camera-objective"] as? SKLabelNode {
+                lbl.zPosition = 0.35
+                drawTextPill(
+                    key: "camera-objective-pill",
+                    around: lbl,
+                    padX: 6 * Self.framingScale,
+                    padY: 2.5 * Self.framingScale,
+                    stroke: snap.networkBlackout ? HUDPalette.accolade.withAlphaComponent(0.75) : HUDPalette.pillStroke
+                )
+            }
         }
     }
 
@@ -407,10 +464,10 @@ final class HUDRenderer {
         let backdropSize = CGSize(width: width + padX * 2, height: height + labelRise + projector.sceneLength(points: 6))
         let backdrop = node("boss-backdrop") { () -> SKShapeNode in
             let shape = SKShapeNode(rectOf: backdropSize, cornerRadius: 4 * Self.framingScale)
-            shape.fillColor = SKColor(white: 0.08, alpha: 0.72)
-            shape.strokeColor = HUDPalette.frame.withAlphaComponent(0.45)
-            shape.lineWidth = 1 * Self.framingScale
-            shape.zPosition = -0.2
+            shape.fillColor = HUDPalette.pillFill
+            shape.strokeColor = HUDPalette.boss.withAlphaComponent(0.65)
+            shape.lineWidth = 1.2 * Self.framingScale
+            shape.zPosition = -0.25
             return shape
         }
         backdrop.position = CGPoint(x: centre.x, y: centre.y + labelRise * 0.42)
@@ -421,7 +478,7 @@ final class HUDRenderer {
             ratio: boss.maxIntegrity > 0
                 ? CGFloat(boss.integrity) / CGFloat(boss.maxIntegrity)
                 : 0,
-            fillColour: boss.inTransition ? HUDPalette.dim : HUDPalette.boss,
+            fillColour: boss.inTransition ? HUDPalette.caution : HUDPalette.boss,
             assetId: RuntimeAssetRegistry.HUD.bossBar
         )
         label(
@@ -431,6 +488,7 @@ final class HUDRenderer {
             size: 7,
             colour: HUDPalette.text
         )
+        nodes["boss-phase"]?.zPosition = 0.35
     }
 
     private func phaseCopy(_ phase: BossPhase) -> String {
@@ -449,12 +507,23 @@ final class HUDRenderer {
         guard snap.extractionArmed else { return }
 
         let radius = projector.sceneLength(points: mapped.height) / 2
+        let disc = node("extraction-disc") { () -> SKShapeNode in
+            let shape = SKShapeNode(circleOfRadius: radius + 4 * Self.framingScale)
+            shape.fillColor = HUDPalette.pillFill
+            shape.strokeColor = HUDPalette.accolade.withAlphaComponent(0.45)
+            shape.lineWidth = 1.2 * Self.framingScale
+            shape.zPosition = -0.2
+            return shape
+        }
+        disc.position = centre
+
         let ring = node("extraction-ring") { () -> SKShapeNode in
             let shape = SKShapeNode()
             shape.name = RuntimeAssetRegistry.HUD.extractionRing
             shape.fillColor = .clear
             shape.strokeColor = HUDPalette.accolade
-            shape.lineWidth = 3 * Self.framingScale
+            shape.lineWidth = 3.5 * Self.framingScale
+            shape.zPosition = 0.1
             return shape
         }
         // The ring uses exact tick progress; the number uses ceil(ticks / 60).
@@ -485,6 +554,7 @@ final class HUDRenderer {
             size: 18,
             colour: HUDPalette.text
         )
+        nodes["extraction-seconds"]?.zPosition = 0.35
     }
 
     private func drawUpgradeBadge(_ snap: PresentationSnapshot, _ projector: HUDProjector) {
@@ -497,8 +567,10 @@ final class HUDRenderer {
         let badge = node("upgrade-badge") { () -> SKShapeNode in
             let shape = SKShapeNode(rectOf: size, cornerRadius: size.height / 4)
             shape.name = RuntimeAssetRegistry.HUD.upgradeBadge(for: upgrade)
-            shape.fillColor = HUDPalette.panel
-            shape.strokeColor = HUDPalette.frame
+            shape.fillColor = HUDPalette.pillFill
+            shape.strokeColor = HUDPalette.accolade.withAlphaComponent(0.85)
+            shape.lineWidth = 1.4 * Self.framingScale
+            shape.zPosition = -0.1
             return shape
         }
         badge.position = centre
@@ -509,8 +581,9 @@ final class HUDRenderer {
             text: upgradeGlyph(upgrade),
             at: centre,
             size: 14,
-            colour: HUDPalette.text
+            colour: HUDPalette.accolade
         )
+        nodes["upgrade-badge-glyph"]?.zPosition = 0.35
     }
 
     /// Non-colour icon per upgrade.
@@ -539,21 +612,49 @@ final class HUDRenderer {
         guard let copy = shownTutorialCopy(snap) else { return }
         let mapped = rect(.tutorialCard, projector)
         let centre = projector.sceneCentre(of: mapped)
-        let width = projector.sceneLength(points: mapped.width)
-        let height = projector.sceneLength(points: mapped.height)
+        let maxBannerWidth: CGFloat
+        if let layout = controlLayout {
+            let stickRight = layout.stickCentre.x + layout.stickRadius
+            let stickLeft = layout.stickCentre.x - layout.stickRadius
+            let leftEdgePoints = min(layout.dodgeRect.minX, stickLeft)
+            let corridorLeft = (stickLeft < layout.dodgeRect.minX ? stickRight : layout.dodgeRect.maxX) + 12
+            let corridorRight = (stickLeft < layout.dodgeRect.minX ? layout.dodgeRect.minX : stickLeft) - 12
+            let corridorPoints = max(110, corridorRight - corridorLeft)
+            _ = leftEdgePoints
+            maxBannerWidth = min(projector.sceneLength(points: mapped.width), projector.sceneLength(points: Int(corridorPoints)))
+        } else {
+            maxBannerWidth = projector.sceneLength(points: mapped.width)
+        }
+        let height = projector.sceneLength(points: min(mapped.height, 34))
+
+        label(key: "tutorial", text: copy, at: centre, size: 11, colour: HUDPalette.text)
+        let textWidth = (nodes["tutorial"] as? SKLabelNode)?.calculateAccumulatedFrame().width ?? 0
+        let fittedWidth = max(min(textWidth + 24 * Self.framingScale, maxBannerWidth), 88 * Self.framingScale)
+        if let lbl = nodes["tutorial"] as? SKLabelNode {
+            lbl.zPosition = 0.35
+            if lbl.calculateAccumulatedFrame().width > fittedWidth - 14 * Self.framingScale, lbl.fontSize > 7 {
+                let scale = (fittedWidth - 14 * Self.framingScale) / max(1, lbl.calculateAccumulatedFrame().width)
+                lbl.fontSize = max(7 * Self.framingScale, lbl.fontSize * scale)
+            }
+        }
 
         let backdrop = node("tutorial-backdrop") { () -> SKShapeNode in
-            let shape = SKShapeNode(rectOf: CGSize(width: width, height: height), cornerRadius: 4)
-            shape.fillColor = HUDPalette.panel
-            shape.strokeColor = HUDPalette.frame
+            let shape = SKShapeNode()
+            shape.zPosition = -0.2
             return shape
         }
+        let pillRect = CGRect(x: -fittedWidth / 2, y: -height / 2, width: fittedWidth, height: height)
+        backdrop.path = CGPath(roundedRect: pillRect, cornerWidth: 5 * Self.framingScale, cornerHeight: 5 * Self.framingScale, transform: nil)
+        backdrop.fillColor = HUDPalette.pillFill
+        backdrop.strokeColor = snap.tutorialCopyIsSafetyMessage
+            ? HUDPalette.critical.withAlphaComponent(0.88)
+            : HUDPalette.caution.withAlphaComponent(0.75)
+        backdrop.lineWidth = 1.4 * Self.framingScale
         backdrop.position = centre
-        label(key: "tutorial", text: copy, at: centre, size: 11, colour: HUDPalette.text)
     }
 
-    /// Three notches adjacent to the current Camera target while damageable.
-    private func drawCameraNotches(_ cameraHUD: CameraHUDProjection, _ projector: HUDProjector) {
+    /// Three compact integrity notches for the current Camera target inside a labelled pill.
+    private func drawCameraNotches(_ snap: PresentationSnapshot, _ cameraHUD: CameraHUDProjection, _ projector: HUDProjector) {
         guard cameraHUD.notchesVisible else {
             if cameraHUD.tamperVisible {
                 drawTamper(cameraHUD, projector)
@@ -562,21 +663,57 @@ final class HUDRenderer {
         }
         let mapped = rect(.cameraObjective, projector)
         let origin = projector.sceneCentre(of: mapped)
-        let step = projector.sceneLength(points: 14)
+        let leftEdge = origin.x - projector.sceneLength(points: mapped.width) / 2
+        let rowY = (snap.cameraObjectiveVisible || pinCameraCounter)
+            ? origin.y - projector.sceneLength(points: 20)
+            : origin.y
+        let step = projector.sceneLength(points: 9)
+        let pillH = projector.sceneLength(points: 16)
+        let pillW = projector.sceneLength(points: 68)
+        let pillX = leftEdge + pillW / 2
 
+        let bg = node("camera-notches-bg") { () -> SKShapeNode in
+            let shape = SKShapeNode(
+                rectOf: CGSize(width: pillW, height: pillH),
+                cornerRadius: 3.5 * Self.framingScale
+            )
+            shape.fillColor = HUDPalette.pillFill
+            shape.strokeColor = HUDPalette.pillStroke
+            shape.lineWidth = 1 * Self.framingScale
+            shape.zPosition = -0.2
+            return shape
+        }
+        bg.position = CGPoint(x: pillX, y: rowY)
+
+        label(
+            key: "camera-notches-label",
+            text: "CAM",
+            at: CGPoint(x: leftEdge + projector.sceneLength(points: 6), y: rowY),
+            size: 8,
+            colour: HUDPalette.dim,
+            alignment: .left
+        )
+        nodes["camera-notches-label"]?.zPosition = 0.35
+
+        let notchesStartX = leftEdge + projector.sceneLength(points: 34)
         for index in 0..<HUDLayout.integrityNotchCount {
             let filled = cameraHUD.notchFilled[index]
             let notch = node("camera-notch-\(index)") { () -> SKShapeNode in
-                SKShapeNode(rectOf: CGSize(width: step * 0.6, height: step))
+                SKShapeNode(
+                    rectOf: CGSize(width: step * 0.62, height: step * 0.95),
+                    cornerRadius: 1.5 * Self.framingScale
+                )
             }
             notch.name = filled
                 ? RuntimeAssetRegistry.HUD.cameraNotchFull
                 : RuntimeAssetRegistry.HUD.cameraNotchEmpty
-            notch.fillColor = filled ? HUDPalette.text : .clear
-            notch.strokeColor = HUDPalette.frame
+            notch.fillColor = filled ? HUDPalette.caution : SKColor(white: 0.20, alpha: 0.8)
+            notch.strokeColor = filled ? HUDPalette.text : HUDPalette.frame.withAlphaComponent(0.6)
+            notch.lineWidth = 0.9 * Self.framingScale
+            notch.zPosition = 0.35
             notch.position = CGPoint(
-                x: origin.x + step * CGFloat(index),
-                y: origin.y - step * 1.6
+                x: notchesStartX + step * CGFloat(index),
+                y: rowY
             )
         }
         if cameraHUD.tamperVisible {
@@ -592,6 +729,10 @@ final class HUDRenderer {
             size: 11,
             colour: HUDPalette.accolade
         )
+        if let lbl = nodes["tamper"] as? SKLabelNode {
+            lbl.zPosition = 0.35
+            drawTextPill(key: "tamper-pill", around: lbl, padX: 6 * Self.framingScale, padY: 2.5 * Self.framingScale, stroke: HUDPalette.accolade.withAlphaComponent(0.75))
+        }
     }
 
     /// `REINFORCEMENTS +<n> • <STATE>` (hud-tutorial.md, D-083) in the slot
@@ -606,6 +747,10 @@ final class HUDRenderer {
             size: 11,
             colour: HUDPalette.critical
         )
+        if let lbl = nodes["reinforcements"] as? SKLabelNode {
+            lbl.zPosition = 0.35
+            drawTextPill(key: "reinforcements-pill", around: lbl, padX: 7 * Self.framingScale, padY: 3 * Self.framingScale, stroke: HUDPalette.critical.withAlphaComponent(0.8))
+        }
     }
 
     /// D-101 (hud-tutorial.md § Exposure presentation): the `QUIET` tag with
@@ -623,16 +768,25 @@ final class HUDRenderer {
             )
             nodes[Self.quietTagKey]?.isAccessibilityElement = true
             nodes[Self.quietTagKey]?.accessibilityLabel = QuietApproachProjector.tagAccessibilityLabel
+            if let lbl = nodes[Self.quietTagKey] as? SKLabelNode {
+                lbl.zPosition = 0.35
+                drawTextPill(key: "quiet-tag-pill", around: lbl, padX: 6 * Self.framingScale, padY: 2.5 * Self.framingScale, stroke: HUDPalette.accolade.withAlphaComponent(0.75))
+            }
         }
         if let caption = quietFrame.caption {
             let mapped = projector.mapped(QuietApproachProjector.captionRect, hudScale: hudScale, informational: true)
+            let isLost = caption == QuietApproachProjector.lostCopy
             label(
                 key: Self.quietCaptionKey,
                 text: caption,
                 at: projector.sceneCentre(of: mapped),
                 size: 11,
-                colour: caption == QuietApproachProjector.lostCopy ? HUDPalette.dim : HUDPalette.accolade
+                colour: isLost ? HUDPalette.dim : HUDPalette.accolade
             )
+            if let lbl = nodes[Self.quietCaptionKey] as? SKLabelNode {
+                lbl.zPosition = 0.35
+                drawTextPill(key: "quiet-caption-pill", around: lbl, padX: 6 * Self.framingScale, padY: 2.5 * Self.framingScale, stroke: isLost ? HUDPalette.pillStroke : HUDPalette.accolade.withAlphaComponent(0.75))
+            }
         }
     }
 
@@ -656,6 +810,10 @@ final class HUDRenderer {
             size: 11,
             colour: HUDPalette.text
         )
+        if let lbl = nodes["takedown-streak"] as? SKLabelNode {
+            lbl.zPosition = 0.35
+            drawTextPill(key: "takedown-streak-pill", around: lbl, padX: 6 * Self.framingScale, padY: 2.5 * Self.framingScale, stroke: HUDPalette.accolade.withAlphaComponent(0.7))
+        }
     }
 
     /// The D-094 caption stack in a right-hand column, newest at the bottom.
@@ -703,7 +861,42 @@ final class HUDRenderer {
                 colour: safety ? HUDPalette.text : HUDPalette.dim,
                 alignment: .right
             )
+            if let lbl = nodes["caption-\(index)"] as? SKLabelNode {
+                lbl.zPosition = 0.35
+                drawTextPill(
+                    key: "caption-bg-\(index)",
+                    around: lbl,
+                    padX: 5 * Self.framingScale,
+                    padY: 1.8 * Self.framingScale,
+                    stroke: safety ? HUDPalette.caution.withAlphaComponent(0.55) : HUDPalette.pillStroke
+                )
+            }
         }
+    }
+
+    private func drawTextPill(
+        key: String,
+        around labelNode: SKLabelNode,
+        padX: CGFloat,
+        padY: CGFloat,
+        stroke: SKColor
+    ) {
+        let frame = labelNode.calculateAccumulatedFrame()
+        guard frame.width > 0.5, frame.height > 0.5 else { return }
+        let width = frame.width + padX * 2
+        let height = frame.height + padY * 2
+        let pill = node(key) { () -> SKShapeNode in
+            let shape = SKShapeNode()
+            shape.zPosition = -0.25
+            return shape
+        }
+        let rect = CGRect(x: -width / 2, y: -height / 2, width: width, height: height)
+        let radius = min(4 * Self.framingScale, height / 2)
+        pill.path = CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
+        pill.fillColor = HUDPalette.pillFill
+        pill.strokeColor = stroke
+        pill.lineWidth = 0.9 * Self.framingScale
+        pill.position = CGPoint(x: frame.midX, y: frame.midY)
     }
 
     // MARK: - Controls
@@ -771,10 +964,11 @@ final class HUDRenderer {
 
         let pause = scene(layout.pauseRect)
         let pauseNode = node("control-pause") { () -> SKShapeNode in
-            let shape = SKShapeNode(rectOf: pause.size, cornerRadius: 4)
+            let shape = SKShapeNode(rectOf: pause.size, cornerRadius: 5 * Self.framingScale)
             shape.name = RuntimeAssetRegistry.HUD.pause
-            shape.fillColor = HUDPalette.controlFill
+            shape.fillColor = HUDPalette.pillFill
             shape.strokeColor = HUDPalette.controlStroke
+            shape.lineWidth = 1.4 * Self.framingScale
             return shape
         }
         pauseNode.position = pause.centre
@@ -796,6 +990,10 @@ final class HUDRenderer {
                 size: 20,
                 colour: HUDPalette.text
             )
+            if let lbl = nodes["paused-banner"] as? SKLabelNode {
+                lbl.zPosition = 0.35
+                drawTextPill(key: "paused-banner-pill", around: lbl, padX: 16 * Self.framingScale, padY: 8 * Self.framingScale, stroke: HUDPalette.frame)
+            }
         }
     }
 
@@ -879,15 +1077,24 @@ final class HUDRenderer {
         let panel = terminalPanelRect(projector: projector)
         let panelCentre = projector.scenePoint(fromPoints: CGPoint(x: panel.midX, y: panel.midY))
 
+        let panelWidth = projector.sceneLength(points: Int(panel.width))
+        let panelHeight = projector.sceneLength(points: Int(panel.height))
+        let accentColour: SKColor = switch snap.outcome {
+        case .success: HUDPalette.accolade
+        case .failure: HUDPalette.critical
+        default: HUDPalette.caution
+        }
+
         let scrim = node("terminal-scrim") { () -> SKShapeNode in
             let shape = SKShapeNode(
                 rectOf: CGSize(
-                    width: projector.sceneLength(points: projector.safeWidth),
-                    height: projector.sceneLength(points: projector.safeHeight)
+                    width: projector.sceneLength(points: projector.safeWidth) * 1.35,
+                    height: projector.sceneLength(points: projector.safeHeight) * 1.35
                 )
             )
             shape.fillColor = HUDPalette.scrim
             shape.strokeColor = .clear
+            shape.zPosition = 1.0
             return shape
         }
         scrim.position = projector.scenePoint(
@@ -896,32 +1103,48 @@ final class HUDRenderer {
 
         let backdrop = node("terminal-backdrop") { () -> SKShapeNode in
             let shape = SKShapeNode(
-                rectOf: CGSize(
-                    width: projector.sceneLength(points: Int(panel.width)),
-                    height: projector.sceneLength(points: Int(panel.height))
-                ),
-                cornerRadius: 4
+                rectOf: CGSize(width: panelWidth, height: panelHeight),
+                cornerRadius: 6 * Self.framingScale
             )
             shape.fillColor = HUDPalette.panel
-            shape.strokeColor = HUDPalette.frame
+            shape.strokeColor = accentColour.withAlphaComponent(0.75)
+            shape.lineWidth = 1.6 * Self.framingScale
+            shape.zPosition = 1.1
             return shape
         }
         backdrop.position = panelCentre
 
+        let accentBar = node("terminal-accent") { () -> SKSpriteNode in
+            let bar = SKSpriteNode(color: accentColour, size: CGSize(width: panelWidth - 8 * Self.framingScale, height: 3 * Self.framingScale))
+            bar.zPosition = 1.2
+            return bar
+        }
+        accentBar.color = accentColour
+        accentBar.position = CGPoint(x: panelCentre.x, y: panelCentre.y + panelHeight / 2 - 4 * Self.framingScale)
+
         let safeWidth = projector.safeWidth
         let safeHeight = projector.safeHeight
+        let titlePoint = projector.scenePoint(
+            fromPoints: CGPoint(
+                x: panel.midX,
+                y: CGFloat(HUDLayout.terminalTitleCentreY(safeWidth: safeWidth, safeHeight: safeHeight))
+            )
+        )
         label(
             key: "terminal-title",
             text: title,
-            at: projector.scenePoint(
-                fromPoints: CGPoint(
-                    x: panel.midX,
-                    y: CGFloat(HUDLayout.terminalTitleCentreY(safeWidth: safeWidth, safeHeight: safeHeight))
-                )
-            ),
+            at: titlePoint,
             size: 18,
-            colour: HUDPalette.text
+            colour: snap.outcome == .success ? HUDPalette.accolade : HUDPalette.text
         )
+        nodes["terminal-title"]?.zPosition = 1.3
+
+        let divider = node("terminal-divider") { () -> SKSpriteNode in
+            let line = SKSpriteNode(color: HUDPalette.pillStroke, size: CGSize(width: panelWidth - 28 * Self.framingScale, height: 1 * Self.framingScale))
+            line.zPosition = 1.2
+            return line
+        }
+        divider.position = CGPoint(x: panelCentre.x, y: titlePoint.y - 16 * Self.framingScale)
 
         // § 11 run card: label left, value right, one row per line.
         let rows = runCard?.rows ?? []
@@ -936,6 +1159,7 @@ final class HUDRenderer {
                 colour: HUDPalette.dim,
                 alignment: .left
             )
+            nodes["terminal-card-label-\(index)"]?.zPosition = 1.3
             label(
                 key: "terminal-card-value-\(index)",
                 text: row.value,
@@ -946,6 +1170,7 @@ final class HUDRenderer {
                     : HUDPalette.text,
                 alignment: .right
             )
+            nodes["terminal-card-value-\(index)"]?.zPosition = 1.3
             // § 12: five medals, each possibly `NEW`, can outgrow the row;
             // shrink that one value to fit beside its label.
             if row.label == RunCard.medalsLabel,
@@ -966,7 +1191,9 @@ final class HUDRenderer {
             key: "terminal-restart",
             text: HUDLayout.restartControlCopy,
             rect: terminalRestartRect(projector: projector),
-            projector: projector
+            projector: projector,
+            primary: true,
+            accentColour: accentColour
         )
         // § 14.3: a rehearsal cannot be shared.
         if !rehearsal {
@@ -993,7 +1220,9 @@ final class HUDRenderer {
         text: String,
         rect button: CGRect,
         projector: HUDProjector,
-        textSize: CGFloat = 13
+        textSize: CGFloat = 13,
+        primary: Bool = false,
+        accentColour: SKColor = HUDPalette.accolade
     ) {
         let buttonCentre = projector.scenePoint(fromPoints: CGPoint(x: button.midX, y: button.midY))
         let plate = node(key) { () -> SKShapeNode in
@@ -1002,14 +1231,23 @@ final class HUDRenderer {
                     width: projector.sceneLength(points: Int(button.width)),
                     height: projector.sceneLength(points: Int(button.height))
                 ),
-                cornerRadius: 3
+                cornerRadius: 4 * Self.framingScale
             )
-            shape.fillColor = HUDPalette.panel
-            shape.strokeColor = HUDPalette.frame
+            shape.zPosition = 1.25
             return shape
         }
+        plate.fillColor = primary ? accentColour : HUDPalette.secondaryButton
+        plate.strokeColor = primary ? HUDPalette.text.withAlphaComponent(0.9) : HUDPalette.frame.withAlphaComponent(0.75)
+        plate.lineWidth = (primary ? 1.5 : 1.1) * Self.framingScale
         plate.position = buttonCentre
-        label(key: "\(key)-label", text: text, at: buttonCentre, size: textSize, colour: HUDPalette.text)
+        label(
+            key: "\(key)-label",
+            text: text,
+            at: buttonCentre,
+            size: textSize,
+            colour: primary ? HUDPalette.darkText : HUDPalette.text
+        )
+        nodes["\(key)-label"]?.zPosition = 1.35
     }
 
     // MARK: - Text
@@ -1044,28 +1282,33 @@ final class HUDRenderer {
 }
 
 enum HUDPalette {
-    static let text = SKColor(white: 0.95, alpha: 1)
-    static let darkText = SKColor(white: 0.08, alpha: 1)
-    static let dim = SKColor(white: 0.68, alpha: 1)
-    static let frame = SKColor(white: 0.80, alpha: 0.75)
-    static let panel = SKColor(white: 0.16, alpha: 0.92)
-    static let scrim = SKColor(white: 0.04, alpha: 0.72)
-    static let integrity = SKColor(white: 0.88, alpha: 0.9)
-    static let critical = SKColor(red: 0.95, green: 0.42, blue: 0.32, alpha: 0.95)
-    static let boss = SKColor(white: 0.85, alpha: 0.9)
-    static let accolade = SKColor(red: 0.55, green: 0.85, blue: 0.70, alpha: 1)
-    static let controlFill = SKColor(white: 0.55, alpha: 0.20)
-    static let controlKnob = SKColor(white: 0.85, alpha: 0.55)
-    static let controlStroke = SKColor(white: 0.85, alpha: 0.55)
-    static let patternInk = SKColor(white: 0.92, alpha: 0.45)
+    static let text = SKColor(red: 0.96, green: 0.97, blue: 0.98, alpha: 1)
+    static let darkText = SKColor(red: 0.06, green: 0.08, blue: 0.10, alpha: 1)
+    static let dim = SKColor(red: 0.76, green: 0.80, blue: 0.84, alpha: 1)
+    static let frame = SKColor(red: 0.78, green: 0.82, blue: 0.86, alpha: 0.82)
+    static let panel = SKColor(red: 0.09, green: 0.11, blue: 0.14, alpha: 0.96)
+    static let pillFill = SKColor(red: 0.06, green: 0.08, blue: 0.11, alpha: 0.86)
+    static let pillStroke = SKColor(red: 0.56, green: 0.62, blue: 0.68, alpha: 0.48)
+    static let meterTrack = SKColor(red: 0.06, green: 0.08, blue: 0.11, alpha: 0.88)
+    static let secondaryButton = SKColor(red: 0.15, green: 0.18, blue: 0.22, alpha: 0.96)
+    static let scrim = SKColor(red: 0.03, green: 0.04, blue: 0.06, alpha: 0.84)
+    static let integrity = SKColor(red: 0.30, green: 0.80, blue: 0.62, alpha: 0.96)
+    static let caution = SKColor(red: 0.94, green: 0.72, blue: 0.26, alpha: 0.96)
+    static let critical = SKColor(red: 0.95, green: 0.36, blue: 0.28, alpha: 0.98)
+    static let boss = SKColor(red: 0.88, green: 0.32, blue: 0.24, alpha: 0.96)
+    static let accolade = SKColor(red: 0.42, green: 0.88, blue: 0.72, alpha: 1)
+    static let controlFill = SKColor(red: 0.08, green: 0.10, blue: 0.14, alpha: 0.36)
+    static let controlKnob = SKColor(red: 0.88, green: 0.91, blue: 0.94, alpha: 0.68)
+    static let controlStroke = SKColor(red: 0.86, green: 0.90, blue: 0.94, alpha: 0.72)
+    static let patternInk = SKColor(white: 0.96, alpha: 0.50)
 
     static func exposure(for state: DetectionState) -> SKColor {
         switch state {
-        case .hidden: SKColor(white: 0.55, alpha: 0.8)
-        case .observed: SKColor(white: 0.68, alpha: 0.85)
-        case .tracked: SKColor(red: 0.90, green: 0.78, blue: 0.35, alpha: 0.9)
-        case .hunted: SKColor(red: 0.93, green: 0.58, blue: 0.30, alpha: 0.92)
-        case .lockdown: SKColor(red: 0.95, green: 0.40, blue: 0.32, alpha: 0.95)
+        case .hidden: SKColor(red: 0.44, green: 0.54, blue: 0.60, alpha: 0.88)
+        case .observed: SKColor(red: 0.58, green: 0.68, blue: 0.74, alpha: 0.90)
+        case .tracked: SKColor(red: 0.92, green: 0.76, blue: 0.28, alpha: 0.94)
+        case .hunted: SKColor(red: 0.94, green: 0.54, blue: 0.24, alpha: 0.95)
+        case .lockdown: SKColor(red: 0.95, green: 0.34, blue: 0.26, alpha: 0.98)
         }
     }
 }

@@ -76,8 +76,16 @@ def reset_pose(arm_obj: bpy.types.Object, actor: str) -> None:
         pb.rotation_mode = "XYZ"
         pb.rotation_euler = (0.0, 0.0, 0.0)
     if actor == "victorianVendor":
-        arm_obj.pose.bones["upper_arm_R"].rotation_euler = (math.radians(5), math.radians(-6), math.radians(-14))
-        arm_obj.pose.bones["upper_arm_L"].rotation_euler = (math.radians(5), math.radians(6), math.radians(14))
+        # Tuck arms cleanly downward close to the coat flanks (right arm -X rotates toward +X via -ry, left +X via +ry).
+        add_world_rot(arm_obj, "upper_arm_R", rx=6.0, ry=-26.0, rz=-4.0)
+        add_world_rot(arm_obj, "forearm_R", rx=-16.0)
+        add_world_rot(arm_obj, "upper_arm_L", rx=6.0, ry=26.0, rz=4.0)
+        add_world_rot(arm_obj, "forearm_L", rx=-16.0)
+    elif actor == "sutroSignalWitch":
+        add_world_rot(arm_obj, "upper_arm_R", rx=-4.0, ry=-6.0)
+        add_world_rot(arm_obj, "forearm_R", rx=-14.0)
+        add_world_rot(arm_obj, "upper_arm_L", rx=4.0, ry=8.0)
+        add_world_rot(arm_obj, "forearm_L", rx=-14.0)
 
 
 def add_world_rot(arm_obj: bpy.types.Object, bname: str, rx=0.0, ry=0.0, rz=0.0) -> None:
@@ -132,27 +140,27 @@ def pose_biped_mech(arm_obj: bpy.types.Object, clip: str, idx: int, n: int) -> N
         add_world_rot(arm_obj, "chassis", rx=8.0 if clip == "pursuit" else 5.0, ry=3.5 * s, rz=6.0 * c)
     elif clip == "charge":
         p = (idx + 1) / float(n)
-        set_world_loc(arm_obj, "chassis", dy=0.05 * p, dz=-0.09 * p)
-        add_world_rot(arm_obj, "chassis", rx=-10.0 * p)
-        add_world_rot(arm_obj, "thigh_R", rx=-18.0 * p)
-        add_world_rot(arm_obj, "shin_R", rx=28.0 * p)
-        add_world_rot(arm_obj, "thigh_L", rx=-18.0 * p)
-        add_world_rot(arm_obj, "shin_L", rx=28.0 * p)
+        set_world_loc(arm_obj, "chassis", dy=0.08 * p, dz=-0.14 * p)
+        add_world_rot(arm_obj, "chassis", rx=-18.0 * p)
+        add_world_rot(arm_obj, "thigh_R", rx=-26.0 * p)
+        add_world_rot(arm_obj, "shin_R", rx=42.0 * p)
+        add_world_rot(arm_obj, "thigh_L", rx=-26.0 * p)
+        add_world_rot(arm_obj, "shin_L", rx=42.0 * p)
     elif clip in ("chargeCommit", "pursuitCommit"):
         p = 1.0 if idx == 0 else 0.75
-        set_world_loc(arm_obj, "chassis", dy=-0.06 * p, dz=-0.06 * p)
-        add_world_rot(arm_obj, "chassis", rx=18.0 * p)
-        add_world_rot(arm_obj, "thigh_R", rx=-18.0 * p)
-        add_world_rot(arm_obj, "thigh_L", rx=14.0 * p)
-        add_world_rot(arm_obj, "shin_L", rx=24.0 * p)
+        set_world_loc(arm_obj, "chassis", dy=-0.10 * p, dz=-0.08 * p)
+        add_world_rot(arm_obj, "chassis", rx=26.0 * p)
+        add_world_rot(arm_obj, "thigh_R", rx=-22.0 * p)
+        add_world_rot(arm_obj, "thigh_L", rx=20.0 * p)
+        add_world_rot(arm_obj, "shin_L", rx=32.0 * p)
     elif clip == "recover":
         p = 1.0 - idx / float(n)
-        set_world_loc(arm_obj, "chassis", dz=-0.05 * p)
-        add_world_rot(arm_obj, "chassis", rx=10.0 * p)
+        set_world_loc(arm_obj, "chassis", dz=-0.07 * p)
+        add_world_rot(arm_obj, "chassis", rx=14.0 * p)
     elif clip == "hurt":
         k = [1.0, 0.75, 0.3][idx]
-        set_world_loc(arm_obj, "chassis", dy=0.05 * k, dz=-0.04 * k)
-        add_world_rot(arm_obj, "chassis", rx=-16.0 * k, rz=10.0 * k)
+        set_world_loc(arm_obj, "chassis", dy=0.0, dz=0.02 * k)
+        add_world_rot(arm_obj, "chassis", rx=-16.0 * k, rz=14.0 * k)
     elif clip == "defeat":
         rrx = [0, 12, 24, 36, 44, 48][idx]
         rry = [0, 3, 6, 8, 10, 12][idx]
@@ -178,24 +186,30 @@ def pose_hover_rig(arm_obj: bpy.types.Object, clip: str, idx: int, n: int) -> No
         add_world_rot(arm_obj, "anemometer", rz=45.0 * idx)
         add_world_rot(arm_obj, "plumb_bob", rx=-10.0)
     elif clip == "pulse":
+        # Symmetric uniform omnidirectional atmospheric swell (keep buoy facing camera, gentle anemometer shudder only).
         p = (idx + 1) / float(n)
+        sc = 1.0 + 0.14 * p
         set_world_loc(arm_obj, "core", dz=0.07 * p)
-        arm_obj.pose.bones["core"].scale = (1.0 + 0.09 * p, 1.0 + 0.09 * p, 1.0 - 0.05 * p)
-        add_world_rot(arm_obj, "anemometer", rz=60.0 * idx)
+        arm_obj.pose.bones["core"].scale = (sc, sc, sc)
+        add_world_rot(arm_obj, "anemometer", rz=14.0 * p)
     elif clip == "pulseCommit":
-        sc = 1.14 if idx == 0 else 0.96
-        arm_obj.pose.bones["core"].scale = (sc, sc, 1.0 / sc)
-        set_world_loc(arm_obj, "core", dz=-0.04 if idx == 0 else 0.02)
-        add_world_rot(arm_obj, "anemometer", rz=120.0 * (idx + 1))
+        sc = 1.22 if idx == 0 else 0.94
+        arm_obj.pose.bones["core"].scale = (sc, sc, sc)
+        set_world_loc(arm_obj, "core", dz=0.05 if idx == 0 else -0.02)
+        add_world_rot(arm_obj, "anemometer", rz=-16.0 if idx == 0 else 8.0)
     elif clip == "hurt":
         k = [1.0, 0.7, 0.25][idx]
         set_world_loc(arm_obj, "core", dy=0.06 * k, dz=-0.05 * k)
         add_world_rot(arm_obj, "core", rx=-16.0 * k, ry=12.0 * k)
     elif clip == "defeat":
+        # Drop cloud pod cleanly onto the street shadow while retracting plumb bob so bottom never clips!
         p = idx / 5.0
-        set_world_loc(arm_obj, "root", dz=-0.16 * p)
-        add_world_rot(arm_obj, "core", rx=42.0 * p, ry=24.0 * p)
-        arm_obj.pose.bones["core"].scale = (1.0 - 0.14 * p, 1.0 - 0.14 * p, 1.0 - 0.22 * p)
+        set_world_loc(arm_obj, "core", dz=-0.52 * p)
+        add_world_rot(arm_obj, "core", rx=22.0 * p, ry=10.0 * p)
+        arm_obj.pose.bones["core"].scale = (1.0 + 0.08 * p, 1.0 - 0.26 * p, 1.0 + 0.08 * p)
+        set_world_loc(arm_obj, "plumb_bob", dz=0.42 * p)
+        s_pb = max(0.35, 1.0 - 0.55 * p)
+        arm_obj.pose.bones["plumb_bob"].scale = (s_pb, s_pb, s_pb)
 
 
 def pose_humanoid(arm_obj: bpy.types.Object, actor: str, clip: str, idx: int, n: int) -> None:
@@ -221,17 +235,50 @@ def pose_humanoid(arm_obj: bpy.types.Object, actor: str, clip: str, idx: int, n:
         add_world_rot(arm_obj, "upper_arm_L", rx=-20.0 * c)
         add_world_rot(arm_obj, "forearm_R", rx=-20.0)
         add_world_rot(arm_obj, "forearm_L", rx=-20.0)
-    elif clip in ("cast", "throw"):
+    elif clip == "cast":
+        # Sutro Signal Witch: clean forward-upward dish aim within poncho skinning bounds (no sleeve/poncho collapse).
         p = (idx + 1) / float(n)
-        add_world_rot(arm_obj, "spine", rx=-6.0 * p, rz=-12.0 * p)
-        add_world_rot(arm_obj, "upper_arm_R", rx=-52.0 * p if clip == "cast" else 34.0 * p, ry=-12.0 * p)
-        add_world_rot(arm_obj, "forearm_R", rx=-38.0 * p)
-        add_world_rot(arm_obj, "upper_arm_L", rx=-16.0 * p)
-    elif clip in ("castCommit", "throwCommit"):
+        set_world_loc(arm_obj, "pelvis", dz=-0.04 * p)
+        add_world_rot(arm_obj, "spine", rx=-10.0 * p, rz=-14.0 * p)
+        add_world_rot(arm_obj, "chest", rx=-6.0 * p, rz=-8.0 * p)
+        add_world_rot(arm_obj, "head", rx=6.0 * p, rz=12.0 * p)
+        add_world_rot(arm_obj, "upper_arm_R", rx=-46.0 * p, ry=-4.0 * p)
+        add_world_rot(arm_obj, "forearm_R", rx=-22.0 * p)
+        add_world_rot(arm_obj, "upper_arm_L", rx=-24.0 * p, ry=6.0 * p)
+        add_world_rot(arm_obj, "forearm_L", rx=-18.0 * p)
+    elif clip == "castCommit":
         p = 1.0 if idx == 0 else 0.65
-        add_world_rot(arm_obj, "spine", rx=12.0 * p, rz=14.0 * p)
-        add_world_rot(arm_obj, "upper_arm_R", rx=-68.0 * p, ry=-8.0 * p)
-        add_world_rot(arm_obj, "forearm_R", rx=-18.0 * p)
+        set_world_loc(arm_obj, "pelvis", dy=-0.04 * p, dz=-0.06 * p)
+        add_world_rot(arm_obj, "spine", rx=16.0 * p, rz=16.0 * p)
+        add_world_rot(arm_obj, "chest", rx=8.0 * p, rz=10.0 * p)
+        add_world_rot(arm_obj, "upper_arm_R", rx=-50.0 * p, ry=-4.0 * p)
+        add_world_rot(arm_obj, "forearm_R", rx=-12.0 * p)
+        add_world_rot(arm_obj, "upper_arm_L", rx=-20.0 * p, ry=6.0 * p)
+        add_world_rot(arm_obj, "forearm_L", rx=-14.0 * p)
+    elif clip == "throw":
+        # Victorian Vendor: clean athletic shoulder wind-up inside natural front/back pitch envelope.
+        p = (idx + 1) / float(n)
+        set_world_loc(arm_obj, "pelvis", dy=0.03 * p, dz=-0.05 * p)
+        add_world_rot(arm_obj, "spine", rx=-6.0 * p, rz=-20.0 * p)
+        add_world_rot(arm_obj, "chest", rx=-4.0 * p, rz=-12.0 * p)
+        add_world_rot(arm_obj, "head", rz=20.0 * p)
+        add_world_rot(arm_obj, "upper_arm_R", rx=32.0 * p, ry=-6.0 * p)
+        add_world_rot(arm_obj, "forearm_R", rx=-32.0 * p)
+        add_world_rot(arm_obj, "upper_arm_L", rx=-26.0 * p, ry=6.0 * p)
+        add_world_rot(arm_obj, "forearm_L", rx=-16.0 * p)
+        add_world_rot(arm_obj, "thigh_R", rx=-12.0 * p)
+        add_world_rot(arm_obj, "shin_R", rx=22.0 * p)
+    elif clip == "throwCommit":
+        # Victorian Vendor: crisp forward whip follow-through (zero airplane T-pose!).
+        p = 1.0 if idx == 0 else 0.65
+        set_world_loc(arm_obj, "pelvis", dy=-0.04 * p, dz=-0.05 * p)
+        add_world_rot(arm_obj, "spine", rx=16.0 * p, rz=22.0 * p)
+        add_world_rot(arm_obj, "chest", rx=6.0 * p, rz=14.0 * p)
+        add_world_rot(arm_obj, "head", rx=-10.0 * p, rz=-18.0 * p)
+        add_world_rot(arm_obj, "upper_arm_R", rx=-44.0 * p, ry=-6.0 * p)
+        add_world_rot(arm_obj, "forearm_R", rx=-12.0 * p)
+        add_world_rot(arm_obj, "upper_arm_L", rx=14.0 * p, ry=8.0 * p)
+        add_world_rot(arm_obj, "forearm_L", rx=-18.0 * p)
     elif clip == "hurt":
         k = [1.0, 0.7, 0.25][idx]
         set_world_loc(arm_obj, "pelvis", dy=0.04 * k, dz=-0.04 * k)
@@ -274,6 +321,17 @@ def main() -> None:
     bpy.ops.wm.open_mainfile(filepath=str(blend))
     set_camera_and_lighting(args.facing)
     scene = bpy.context.scene
+    scene.render.threads_mode = "FIXED"
+    scene.render.threads = 1
+    scene.cycles.use_adaptive_sampling = False
+    scene.cycles.use_denoising = False
+    scene.cycles.seed = 42
+    scene.cycles.use_animated_seed = False
+    if hasattr(scene.cycles, "use_light_tree"):
+        scene.cycles.use_light_tree = False
+    for mat in bpy.data.materials:
+        if hasattr(mat, "cycles") and hasattr(mat.cycles, "emission_sampling"):
+            mat.cycles.emission_sampling = "NONE"
     arm_obj = bpy.data.objects["EnemyRig"]
 
     if args.mode == "single":
