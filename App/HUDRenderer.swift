@@ -369,35 +369,91 @@ final class HUDRenderer {
         let centre = projector.sceneCentre(of: mapped)
         let carrier = DetectionPresentation.carrier(for: snap.detection)
         let isLockdown = snap.detection == .lockdown
+        let colour = isLockdown ? HUDPalette.critical : HUDPalette.text
+        let iconLead = 6.5 * Self.framingScale
         label(
             key: "detection",
-            text: "\(detectionGlyph(carrier.iconShape)) \(snap.detection.rawValue.uppercased())",
-            at: centre,
+            text: snap.detection.rawValue.uppercased(),
+            at: CGPoint(x: centre.x + iconLead, y: centre.y),
             size: 10,
-            colour: isLockdown ? HUDPalette.critical : HUDPalette.text
+            colour: colour
         )
         if let lbl = nodes["detection"] as? SKLabelNode {
             lbl.zPosition = 0.35
+            let frame = lbl.calculateAccumulatedFrame()
+            drawDetectionIcon(
+                key: "detection-icon",
+                iconShape: carrier.iconShape,
+                at: CGPoint(x: frame.minX - 7.5 * Self.framingScale, y: centre.y),
+                colour: colour
+            )
             drawTextPill(
                 key: "detection-pill",
                 around: lbl,
                 padX: 7 * Self.framingScale,
                 padY: 3 * Self.framingScale,
-                stroke: isLockdown ? HUDPalette.critical.withAlphaComponent(0.85) : HUDPalette.pillStroke
+                stroke: isLockdown ? HUDPalette.critical.withAlphaComponent(0.85) : HUDPalette.pillStroke,
+                extraLeft: 14 * Self.framingScale
             )
         }
     }
 
-    /// Distinct non-colour shape per state, per UI-008.
-    private func detectionGlyph(_ iconShape: String) -> String {
-        switch iconShape {
-        case "openEye": "( )"
-        case "halfEye": "(-)"
-        case "bracketEye": "[o]"
-        case "boxedEye": "[#]"
-        case "sealedEye": "[X]"
-        default: "( )"
+    /// Distinct non-colour vector silhouette per detection state (UI-008).
+    private func drawDetectionIcon(key: String, iconShape: String, at position: CGPoint, colour: SKColor) {
+        let s = Self.framingScale
+        let icon = node(key) { () -> SKShapeNode in
+            let shape = SKShapeNode()
+            shape.zPosition = 0.35
+            shape.lineCap = .round
+            shape.lineJoin = .round
+            return shape
         }
+        let path = CGMutablePath()
+        switch iconShape {
+        case "openEye":
+            path.move(to: CGPoint(x: -5.2 * s, y: 0))
+            path.addQuadCurve(to: CGPoint(x: 5.2 * s, y: 0), control: CGPoint(x: 0, y: 4.8 * s))
+            path.addQuadCurve(to: CGPoint(x: -5.2 * s, y: 0), control: CGPoint(x: 0, y: -4.8 * s))
+            path.addEllipse(in: CGRect(x: -1.8 * s, y: -1.8 * s, width: 3.6 * s, height: 3.6 * s))
+        case "halfEye":
+            path.move(to: CGPoint(x: -5.2 * s, y: 0))
+            path.addQuadCurve(to: CGPoint(x: 5.2 * s, y: 0), control: CGPoint(x: 0, y: 4.6 * s))
+            path.addQuadCurve(to: CGPoint(x: -5.2 * s, y: 0), control: CGPoint(x: 0, y: -4.6 * s))
+            path.move(to: CGPoint(x: -3.2 * s, y: 0))
+            path.addLine(to: CGPoint(x: 3.2 * s, y: 0))
+        case "bracketEye":
+            // Viewfinder brackets + center iris
+            path.move(to: CGPoint(x: -2.2 * s, y: 4.0 * s))
+            path.addLine(to: CGPoint(x: -4.8 * s, y: 4.0 * s))
+            path.addLine(to: CGPoint(x: -4.8 * s, y: -4.0 * s))
+            path.addLine(to: CGPoint(x: -2.2 * s, y: -4.0 * s))
+            path.move(to: CGPoint(x: 2.2 * s, y: 4.0 * s))
+            path.addLine(to: CGPoint(x: 4.8 * s, y: 4.0 * s))
+            path.addLine(to: CGPoint(x: 4.8 * s, y: -4.0 * s))
+            path.addLine(to: CGPoint(x: 2.2 * s, y: -4.0 * s))
+            path.addEllipse(in: CGRect(x: -1.8 * s, y: -1.8 * s, width: 3.6 * s, height: 3.6 * s))
+        case "boxedEye":
+            // Tactical target box + crosshair
+            path.addRect(CGRect(x: -4.6 * s, y: -4.0 * s, width: 9.2 * s, height: 8.0 * s))
+            path.move(to: CGPoint(x: -2.6 * s, y: 0))
+            path.addLine(to: CGPoint(x: 2.6 * s, y: 0))
+            path.move(to: CGPoint(x: 0, y: -2.4 * s))
+            path.addLine(to: CGPoint(x: 0, y: 2.4 * s))
+        case "sealedEye":
+            // Lockdown sealed frame + bold X
+            path.addRect(CGRect(x: -4.6 * s, y: -4.2 * s, width: 9.2 * s, height: 8.4 * s))
+            path.move(to: CGPoint(x: -3.0 * s, y: -2.8 * s))
+            path.addLine(to: CGPoint(x: 3.0 * s, y: 2.8 * s))
+            path.move(to: CGPoint(x: 3.0 * s, y: -2.8 * s))
+            path.addLine(to: CGPoint(x: -3.0 * s, y: 2.8 * s))
+        default:
+            path.addEllipse(in: CGRect(x: -3.5 * s, y: -3.5 * s, width: 7.0 * s, height: 7.0 * s))
+        }
+        icon.path = path
+        icon.fillColor = .clear
+        icon.strokeColor = colour
+        icon.lineWidth = 1.3 * s
+        icon.position = position
     }
 
     private func drawObjectives(_ snap: PresentationSnapshot, _ projector: HUDProjector) {
@@ -759,10 +815,12 @@ final class HUDRenderer {
     private func drawQuietApproach(_ projector: HUDProjector) {
         if quietFrame.tagVisible {
             let mapped = projector.mapped(QuietApproachProjector.tagRect, hudScale: hudScale, informational: true)
+            let centre = projector.sceneCentre(of: mapped)
+            let iconLead = 6.5 * Self.framingScale
             label(
                 key: Self.quietTagKey,
-                text: "( ) \(QuietApproachProjector.tagCopy)",
-                at: projector.sceneCentre(of: mapped),
+                text: QuietApproachProjector.tagCopy,
+                at: CGPoint(x: centre.x + iconLead, y: centre.y),
                 size: 10,
                 colour: HUDPalette.accolade
             )
@@ -770,7 +828,21 @@ final class HUDRenderer {
             nodes[Self.quietTagKey]?.accessibilityLabel = QuietApproachProjector.tagAccessibilityLabel
             if let lbl = nodes[Self.quietTagKey] as? SKLabelNode {
                 lbl.zPosition = 0.35
-                drawTextPill(key: "quiet-tag-pill", around: lbl, padX: 6 * Self.framingScale, padY: 2.5 * Self.framingScale, stroke: HUDPalette.accolade.withAlphaComponent(0.75))
+                let frame = lbl.calculateAccumulatedFrame()
+                drawDetectionIcon(
+                    key: "quiet-icon",
+                    iconShape: "openEye",
+                    at: CGPoint(x: frame.minX - 7.5 * Self.framingScale, y: centre.y),
+                    colour: HUDPalette.accolade
+                )
+                drawTextPill(
+                    key: "quiet-tag-pill",
+                    around: lbl,
+                    padX: 6 * Self.framingScale,
+                    padY: 2.5 * Self.framingScale,
+                    stroke: HUDPalette.accolade.withAlphaComponent(0.75),
+                    extraLeft: 14 * Self.framingScale
+                )
             }
         }
         if let caption = quietFrame.caption {
@@ -868,7 +940,8 @@ final class HUDRenderer {
                     around: lbl,
                     padX: 5 * Self.framingScale,
                     padY: 1.8 * Self.framingScale,
-                    stroke: safety ? HUDPalette.caution.withAlphaComponent(0.55) : HUDPalette.pillStroke
+                    stroke: safety ? HUDPalette.caution.withAlphaComponent(0.68) : HUDPalette.pillStroke,
+                    fill: HUDPalette.captionFill
                 )
             }
         }
@@ -879,11 +952,13 @@ final class HUDRenderer {
         around labelNode: SKLabelNode,
         padX: CGFloat,
         padY: CGFloat,
-        stroke: SKColor
+        stroke: SKColor,
+        extraLeft: CGFloat = 0,
+        fill: SKColor = HUDPalette.pillFill
     ) {
         let frame = labelNode.calculateAccumulatedFrame()
         guard frame.width > 0.5, frame.height > 0.5 else { return }
-        let width = frame.width + padX * 2
+        let width = frame.width + padX * 2 + extraLeft
         let height = frame.height + padY * 2
         let pill = node(key) { () -> SKShapeNode in
             let shape = SKShapeNode()
@@ -893,10 +968,10 @@ final class HUDRenderer {
         let rect = CGRect(x: -width / 2, y: -height / 2, width: width, height: height)
         let radius = min(4 * Self.framingScale, height / 2)
         pill.path = CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
-        pill.fillColor = HUDPalette.pillFill
+        pill.fillColor = fill
         pill.strokeColor = stroke
         pill.lineWidth = 0.9 * Self.framingScale
-        pill.position = CGPoint(x: frame.midX, y: frame.midY)
+        pill.position = CGPoint(x: frame.midX - extraLeft / 2, y: frame.midY)
     }
 
     // MARK: - Controls
@@ -960,7 +1035,8 @@ final class HUDRenderer {
         dodgeNode.fillColor = dodgePressed ? HUDPalette.controlKnob : HUDPalette.controlFill
         dodgeNode.isAccessibilityElement = true
         dodgeNode.accessibilityLabel = "Dodge"
-        label(key: "control-dodge-label", text: "DODGE", at: dodge.centre, size: 7, colour: HUDPalette.text)
+        label(key: "control-dodge-label", text: "DODGE", at: dodge.centre, size: 10, colour: HUDPalette.text)
+        nodes["control-dodge-label"]?.zPosition = 0.35
 
         let pause = scene(layout.pauseRect)
         let pauseNode = node("control-pause") { () -> SKShapeNode in
@@ -974,13 +1050,37 @@ final class HUDRenderer {
         pauseNode.position = pause.centre
         pauseNode.isAccessibilityElement = true
         pauseNode.accessibilityLabel = paused ? "Resume" : "Pause"
-        label(
-            key: "control-pause-label",
-            text: paused ? ">" : "||",
-            at: pause.centre,
-            size: 10,
-            colour: HUDPalette.text
-        )
+        let pauseIcon = node("control-pause-icon") { () -> SKShapeNode in
+            let shape = SKShapeNode()
+            shape.strokeColor = .clear
+            shape.zPosition = 0.35
+            return shape
+        }
+        let ps = Self.framingScale
+        let pausePath = CGMutablePath()
+        if paused {
+            pausePath.move(to: CGPoint(x: -3.2 * ps, y: 4.8 * ps))
+            pausePath.addLine(to: CGPoint(x: 4.6 * ps, y: 0))
+            pausePath.addLine(to: CGPoint(x: -3.2 * ps, y: -4.8 * ps))
+            pausePath.closeSubpath()
+        } else {
+            let barW = 2.6 * ps
+            let barH = 9.4 * ps
+            let barGap = 2.2 * ps
+            pausePath.addRoundedRect(
+                in: CGRect(x: -barGap / 2 - barW, y: -barH / 2, width: barW, height: barH),
+                cornerWidth: 0.9 * ps,
+                cornerHeight: 0.9 * ps
+            )
+            pausePath.addRoundedRect(
+                in: CGRect(x: barGap / 2, y: -barH / 2, width: barW, height: barH),
+                cornerWidth: 0.9 * ps,
+                cornerHeight: 0.9 * ps
+            )
+        }
+        pauseIcon.path = pausePath
+        pauseIcon.fillColor = HUDPalette.text
+        pauseIcon.position = pause.centre
 
         if paused {
             label(
@@ -1040,7 +1140,13 @@ final class HUDRenderer {
 
     /// The restart control. The only thing on screen that restarts a run.
     func terminalRestartRect(projector: HUDProjector) -> CGRect {
-        rect(HUDLayout.terminalRestart(safeWidth: projector.safeWidth, safeHeight: projector.safeHeight))
+        let base = rect(HUDLayout.terminalRestart(safeWidth: projector.safeWidth, safeHeight: projector.safeHeight))
+        guard !rehearsalAvailable && !(runCard?.isRehearsal ?? false) else { return base }
+        let panel = terminalPanelRect(projector: projector)
+        let share = rect(HUDLayout.terminalShare(safeWidth: projector.safeWidth, safeHeight: projector.safeHeight))
+        let gap = max(8, share.minX - base.maxX)
+        let startX = panel.midX - (base.width + gap + share.width) / 2
+        return CGRect(x: startX, y: base.minY, width: base.width, height: base.height)
     }
 
     func terminalRestartHit(atPoints point: CGPoint, projector: HUDProjector) -> Bool {
@@ -1049,7 +1155,13 @@ final class HUDRenderer {
 
     /// `run-shell.md` § 11: the Share control, beside Restart.
     func terminalShareRect(projector: HUDProjector) -> CGRect {
-        rect(HUDLayout.terminalShare(safeWidth: projector.safeWidth, safeHeight: projector.safeHeight))
+        let baseShare = rect(HUDLayout.terminalShare(safeWidth: projector.safeWidth, safeHeight: projector.safeHeight))
+        guard !rehearsalAvailable && !(runCard?.isRehearsal ?? false) else { return baseShare }
+        let panel = terminalPanelRect(projector: projector)
+        let baseRestart = rect(HUDLayout.terminalRestart(safeWidth: projector.safeWidth, safeHeight: projector.safeHeight))
+        let gap = max(8, baseShare.minX - baseRestart.maxX)
+        let startX = panel.midX - (baseRestart.width + gap + baseShare.width) / 2
+        return CGRect(x: startX + baseRestart.width + gap, y: baseShare.minY, width: baseShare.width, height: baseShare.height)
     }
 
     func terminalShareHit(atPoints point: CGPoint, projector: HUDProjector) -> Bool {
@@ -1288,6 +1400,7 @@ enum HUDPalette {
     static let frame = SKColor(red: 0.78, green: 0.82, blue: 0.86, alpha: 0.82)
     static let panel = SKColor(red: 0.09, green: 0.11, blue: 0.14, alpha: 0.96)
     static let pillFill = SKColor(red: 0.06, green: 0.08, blue: 0.11, alpha: 0.86)
+    static let captionFill = SKColor(red: 0.04, green: 0.06, blue: 0.09, alpha: 0.92)
     static let pillStroke = SKColor(red: 0.56, green: 0.62, blue: 0.68, alpha: 0.48)
     static let meterTrack = SKColor(red: 0.06, green: 0.08, blue: 0.11, alpha: 0.88)
     static let secondaryButton = SKColor(red: 0.15, green: 0.18, blue: 0.22, alpha: 0.96)
@@ -1297,7 +1410,7 @@ enum HUDPalette {
     static let critical = SKColor(red: 0.95, green: 0.36, blue: 0.28, alpha: 0.98)
     static let boss = SKColor(red: 0.88, green: 0.32, blue: 0.24, alpha: 0.96)
     static let accolade = SKColor(red: 0.42, green: 0.88, blue: 0.72, alpha: 1)
-    static let controlFill = SKColor(red: 0.08, green: 0.10, blue: 0.14, alpha: 0.36)
+    static let controlFill = SKColor(red: 0.07, green: 0.09, blue: 0.13, alpha: 0.48)
     static let controlKnob = SKColor(red: 0.88, green: 0.91, blue: 0.94, alpha: 0.68)
     static let controlStroke = SKColor(red: 0.86, green: 0.90, blue: 0.94, alpha: 0.72)
     static let patternInk = SKColor(white: 0.96, alpha: 0.50)

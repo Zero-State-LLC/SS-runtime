@@ -63,8 +63,8 @@ final class WorldRenderer {
     /// permanently in place with zero per-frame reparenting.
     var is25DProjected = false
     private let arenaPresentation = try? ArenaPresentation.bundled()
-    private let visualLanguage = try? VisualLanguage.bundled()
-    private var buildingSprites: [String: (sprite: SKSpriteNode, box: AABB, heightUnits: Int)] = [:]
+    let visualLanguage = try? VisualLanguage.bundled()
+    var buildingSprites: [String: (sprite: SKSpriteNode, box: AABB, heightUnits: Int)] = [:]
 #if DEBUG || SS_RENDERER_TEST_SUPPORT
     var reviewArt: BenchmarkReviewArt?
     var benchmarkCompleteCamera = false
@@ -87,7 +87,7 @@ final class WorldRenderer {
     /// The arena does not move, so the ground is tiled once.
     private var groundBuilt = false
     private var decorationsBuilt = false
-    private var uprightPropSprites: [SKSpriteNode] = []
+    var uprightPropSprites: [SKSpriteNode] = []
     var fogBuilt = false
     /// Clip currently playing per actor key, so an animation is not restarted
     /// on every frame.
@@ -102,7 +102,7 @@ final class WorldRenderer {
         var widthUnits: Int
     }
     private var telegraphPaths: [String: (TelegraphPathKey, CGPath)] = [:]
-    private var layers: [Layer: SKNode] = [:]
+    var layers: [Layer: SKNode] = [:]
     /// Live nodes by layer and stable key, so a key that disappears from the
     /// snapshot has its node removed rather than left on screen.
     var nodes: [Layer: [String: SKNode]] = [:]
@@ -232,7 +232,7 @@ final class WorldRenderer {
     // MARK: - Node reuse
 
     /// Returns the node for `key`, creating it with `make` on first use.
-    private func node(_ layer: Layer, _ key: String, make: () -> SKNode) -> SKNode {
+    func node(_ layer: Layer, _ key: String, make: () -> SKNode) -> SKNode {
         seen[layer, default: []].insert(key)
         if let existing = nodes[layer]?[key] { return existing }
         let created = make()
@@ -292,16 +292,17 @@ final class WorldRenderer {
 #endif
         if !suppressFog { renderFog(snap, reducedMotion: reducedMotion) }
         renderSolids(snap)
-        updateBuildingOcclusion(snap)
         renderExtraction(snap)
         renderCameras(snap, reducedMotion: reducedMotion)
         renderTelegraphs(snap)
         renderMines(snap)
         renderSpawnSockets(snap)
         renderActors(snap, reducedMotion: reducedMotion)
+        updateBuildingOcclusion(snap)
         updatePropOcclusion(snap)
         renderProjectiles(snap)
         renderMarkers(snap)
+        updateLockdownPerimeterCue(snap)
     }
 
     /// Tiles the street plane, once.
@@ -754,6 +755,7 @@ final class WorldRenderer {
                     if reg.occludesActorsBehind {
                         buildingSprites[id] = (node, solid, reg.wallHeightUnits)
                     }
+                    layer?.addChild(makeBuildingCastShadow(id: id, box: solid, wallHeightUnits: reg.wallHeightUnits))
                 } else {
                     node = SKSpriteNode(texture: texture, size: size)
                     if is25DProjected, let reg, reg.occludesActorsBehind {
@@ -764,52 +766,6 @@ final class WorldRenderer {
                 node.position = position
                 layer?.addChild(node)
             }
-        }
-    }
-
-    private func updateBuildingOcclusion(_ snap: PresentationSnapshot) {
-        guard is25DProjected, !buildingSprites.isEmpty else { return }
-        let fadeAlpha = CGFloat(visualLanguage?.readability?.buildingOcclusionAlpha ?? 0.35)
-        let ax = snap.player.exactX, ay = snap.player.exactY, sum = ax + ay
-        for (_, entry) in buildingSprites {
-            let box = entry.box
-            let roofReach = Double(entry.heightUnits * 2 + 8)
-            let spanX = Double(box.halfSize.x + box.halfSize.y + 4)
-            let occluded = sum > Double(box.minX + box.minY + 14)
-                && sum < Double(box.maxX + box.maxY) + roofReach
-                && abs((ax - ay) - Double(box.center.x - box.center.y)) < spanX
-            let targetAlpha: CGFloat = occluded ? fadeAlpha : 1.0
-            if abs(entry.sprite.alpha - targetAlpha) > 0.01 { entry.sprite.alpha = targetAlpha }
-        }
-    }
-
-    private func updatePropOcclusion(_ snap: PresentationSnapshot) {
-        guard is25DProjected, !uprightPropSprites.isEmpty else { return }
-        let fadeAlpha = CGFloat(visualLanguage?.readability?.buildingOcclusionAlpha ?? 0.35)
-        let actorBaseZ = layers[.actors]?.zPosition ?? CGFloat(Layer.actors.rawValue)
-        let decoBaseZ = layers[.decorations]?.zPosition ?? CGFloat(Layer.decorations.rawValue)
-        func spriteBoundsInRoot(_ sprite: SKSpriteNode, inset: CGFloat) -> CGRect {
-            let x = -sprite.size.width * sprite.anchorPoint.x + sprite.size.width * inset
-            let y = -sprite.size.height * sprite.anchorPoint.y + sprite.size.height * inset
-            let w = sprite.size.width * (1 - 2 * inset), h = sprite.size.height * (1 - 2 * inset)
-            let pts = [CGPoint(x: x, y: y), CGPoint(x: x + w, y: y), CGPoint(x: x, y: y + h), CGPoint(x: x + w, y: y + h)]
-                .map { root.convert($0, from: sprite) }
-            guard let minX = pts.map(\.x).min(), let maxX = pts.map(\.x).max(),
-                  let minY = pts.map(\.y).min(), let maxY = pts.map(\.y).max() else { return .zero }
-            return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
-        }
-        guard let playerSprite = nodes[.actors]?["sprite-player"] as? SKSpriteNode else {
-            for sprite in uprightPropSprites where abs(sprite.alpha - 1.0) > 0.01 { sprite.alpha = 1.0 }
-            return
-        }
-        let pb = spriteBoundsInRoot(playerSprite, inset: 0.14)
-        let pDepth = actorBaseZ + playerSprite.zPosition
-        for sprite in uprightPropSprites {
-            let b = spriteBoundsInRoot(sprite, inset: 0.08)
-            let occluded = (decoBaseZ + sprite.zPosition) > pDepth
-                && b.minX < pb.maxX && pb.minX < b.maxX && b.minY < pb.maxY && pb.minY < b.maxY
-            let targetAlpha: CGFloat = occluded ? fadeAlpha : 1.0
-            if abs(sprite.alpha - targetAlpha) > 0.01 { sprite.alpha = targetAlpha }
         }
     }
 
@@ -1050,7 +1006,7 @@ final class WorldRenderer {
                     }
                     return badge
                 }
-                marker.position = CGPoint(x: camera.x - 14, y: camera.y + 8)
+                marker.position = CGPoint(x: camera.x + 12, y: camera.y - 6)
                 marker.zRotation = is25DProjected ? -WorldProjection.groundRotationRadians : 0
                 marker.yScale = is25DProjected ? 2.0 : 1.0
                 let crit = camera.integrity == 1
@@ -1070,6 +1026,7 @@ final class WorldRenderer {
                     n1.isHidden = !crit
                 }
             }
+            renderCameraStateFX(camera, lockdown: snap.detection == .lockdown, reducedMotion: reducedMotion)
 
             guard camera.fieldVisible else { continue }
             let fieldKey = "field-\(camera.id.raw)"
@@ -1512,12 +1469,18 @@ final class WorldRenderer {
                         path.move(to: CGPoint(x: (r - 2.5) * cos(angle), y: (r - 2.5) * sin(angle)))
                         path.addLine(to: CGPoint(x: (r + 3.5) * cos(angle), y: (r + 3.5) * sin(angle)))
                     }
+                    let keyline = SKShapeNode(path: path)
+                    keyline.fillColor = .clear
+                    keyline.strokeColor = SKColor(white: 0.05, alpha: 0.88)
+                    keyline.lineWidth = 4.2
+                    keyline.zPosition = 0.18
                     let shape = SKShapeNode(path: path)
                     shape.fillColor = .clear
                     shape.strokeColor = Palette.playerGroundRing
-                    shape.lineWidth = 2.0
-                    shape.zPosition = 0.2
-                    return shape
+                    shape.lineWidth = 2.2
+                    shape.zPosition = 0.05
+                    keyline.addChild(shape)
+                    return keyline
                 }
                 ring.position = position
             } else if !unaware {
@@ -1725,6 +1688,10 @@ final class WorldRenderer {
             }
             ring.position = CGPoint(x: marker.x, y: marker.y)
         }
+        let playerPos = is25DProjected
+            ? CGPoint(x: snap.player.exactX, y: snap.player.exactY)
+            : CGPoint(x: snap.player.x, y: snap.player.y)
+        renderPlayerCombatStateCues(snap, at: playerPos)
         endLayer(.markers)
     }
 }
