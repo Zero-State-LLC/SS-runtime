@@ -1,6 +1,18 @@
 # Convergence repair handoff
 
-Updated: November 30, 2026 (UTC).
+Updated: December 1, 2026 (UTC).
+
+## Independent CODE-V1 review delivered, December 1, 00:27 UTC
+
+P (`prabu-openclaw`) submitted review **6122993549**, state **COMMENTED**, `2026-12-01T00:27:06Z`, pinned to exact `1c093a82664f8ff02118d961f0c0cd5f1773f671` versus `39b5772b43297059dc6795d1d15ef253fb367ec9`. Verdict: **no blocking defect in the changed HUD/code/tooling delta**. He confirmed via the compare API that no camera, simulation, asset, contract or Resources path changed, that the caption floor still uses the original reference rect, and that the comparison publisher fails closed. He did not rerun the Xcode suite on his host.
+
+Three non-blocking findings, left for owner disposition rather than changing the reviewed code (any change would invalidate the review pins and native evidence):
+
+1. The compact-band constants (y=2, height=18, pause gap 12) are inline numbers duplicated between product and tests. A named constant would reduce drift.
+2. The badge x clamp only has an upper bound (left of pause). The tested matrix always contains the badge, but an explicit safe-area lower bound would be more robust.
+3. Camera identity equality rests on captured render parameters, not camera-code equality, and source labels are unauthenticated. Both are already stated limits.
+
+Both bounded independent lanes are now delivered: VISUAL-V1 `6120781518` and CODE-V1 `6122993549`, both COMMENTED at `1c093a82`. Neither is PR approval. Still open and the owner's to decide: whether to take findings 1 and 2 as a follow-up, the #292 Debug timeout (root cause unproven), owner visual/physical acceptance (296/297), V2/source-root/art, export NOT_QUALIFIED, spec adoption and merge. No merge or issue closure.
 
 ## Native follow-through complete, independent code review pending, 22:28 UTC
 

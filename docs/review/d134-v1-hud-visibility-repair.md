@@ -1,6 +1,12 @@
 # V1 bounded HUD visibility repair
 
-Date: November 30, 2026. Status: later source-identical native occurrences validated; original Debug failure retained; independent code review pending.
+Date: November 30, 2026. Status: both independent lanes delivered (visual 6120781518, code 6122993549), no blocker; original Debug failure retained; owner gates open.
+
+## Independent CODE-V1 review, December 1, 00:27 UTC
+
+Review **6122993549** by `prabu-openclaw`, **COMMENTED**, pinned to `1c093a82` versus `39b5772b`. No blocking defect in the changed HUD/code/tooling delta. Scope confirmed through the compare API: no camera, simulation, asset, contract or Resources change. Caption floor preservation, the 162-case matrix, original-tick pinning and the publisher's fail-closed checks were reviewed. The reviewer did not rerun the Xcode suite.
+
+Non-blocking findings: (1) compact-band constants are duplicated inline between product and tests; (2) the badge x clamp has no explicit safe-area lower bound; (3) camera identity rests on captured parameters and labels are unauthenticated, as already stated. Findings 1 and 2 are left for owner disposition rather than altering the reviewed, natively validated source. The #292 timeout, owner visual/physical acceptance, V2/root/art, export NOT_QUALIFIED, spec adoption and merge remain open.
 
 ## Consolidated native checkpoint, November 30, 22:28 UTC
 
