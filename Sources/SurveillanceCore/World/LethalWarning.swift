@@ -59,7 +59,8 @@ public enum LethalWarning {
         let percent = state.content.player.damageTakenPercent
         for mine in state.mines where mine.lifeRemaining > 1 {
             if mine.armed {
-                let reach = Int64(mine.radius + PlayerBody.radiusUnits) * Q8.scale
+                // D-134: the mine tests the Player center, without body-radius expansion.
+                let reach = Int64(mine.radius) * Q8.scale
                 if state.player.position.distanceSquared(to: mine.position) <= reach * reach,
                    wouldExhaust(mine.damage, state: state, percent: percent)
                 {

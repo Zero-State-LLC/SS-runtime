@@ -2,10 +2,12 @@
 
 Status: PINNED
 
+D-135 / D-136 / D-137 candidate adoption: SS-specs D-135 / D-136 / D-137 at `b3b623b879a6c733cc1c1b0b3dd618439e8ef3ee` records owner verbatim sign-off (`2026-12-01 15:36–15:37 UTC`) for OD-1..OD-6, Pass 2.5 whole-game integrated visual cohesion (`docs/review/pass25-integrated-visual-review-2026-12-01.md`), and v1 stack reconciliations: shipping BP-009 foreground prop and permanent building screen-space occlusion (`0.35` alpha over Player and all living enemies, restoring to `1.0`), compact bottom-center control-corridor-clamped boss integrity bar, 36-asset weathered San Francisco environment cohesion pass (independent visual QA **96/100 PASS**), 1,124-frame Pass 2.5 actor polish (independent visual QA **92/100** Character, **90/100** Animation, `0/1,124` clipped frames), integrated HUD vector icons/lighting shadows/camera FX and `playerHit` dark arc backing stroke (independent 8-category native Release QA **90–92/100 PASS**, zero blocking defects), and Linux x86_64 Blender 4.2.5 LTS (`27be13ad2d5a`) two-process byte-identical export qualification (`PINNED_CANDIDATE_REPRODUCES_APPROVED_OUTPUTS`). Ruleset, content, arena, replay identities, `procedural-vfx-003` recipes, and golden gameplay digests are unchanged (`ss-rules-015`). Physical iPhone 12 (`D-020`/`D-021`) and human playtest gates remain open.
+
 | Identity | Value |
 |---|---|
 | Specification repository | `Zero-State-LLC/SS-specs` |
-| Specification commit | `1254d281967314151ffeaca8752e5925ad487940` |
+| Specification commit | `c5243d9b2ccd4709efbdf0d5ac48a61f1e8e1ad2` |
 | Ruleset | `ss-rules-015` |
 | Content | `civic-seam-content-010` |
 | Arena | `civic-seam-arena-005` |
@@ -105,4 +107,8 @@ D-129 Player family adoption (`SS-specs #118` at `bb391385a01c62e9800b7ceaee75c7
 
 D-130 Municipal Camera family adoption (`SS-specs #118` at `83e9be6d7d2bdfc58740b115677b27034f77453d`, owner sign-off 2026-11-29): replaces all 16 Municipal Camera frames (`6` clips × `4` persistent `BP-004` damage tiers) in `RuntimeAssets/` and `App/Assets.xcassets/surveillance_ui.spriteatlas/` with the sculpted Meshy 7 + Blender 4.2.5 LTS SF cast-iron surveillance mast master (`art/camera/camera_master.blend`) and updates `asset-catalog-001.json` hashes. Zero gameplay/ruleset/digest change (`ss-rules-015` unchanged). Physical iPhone `D-020`/`D-021` acceptance remains open.
 
-D-131 Standard Enemy squad adoption (`SS-specs #118` at `1254d281967314151ffeaca8752e5925ad487940`, owner sign-off 2026-11-29): replaces all 520 standard enemy frames (`autonomousInformant`, `cableCarCorrelator`, `fogAnalyticsCloud`, `sutroSignalWitch`, `victorianVendor`) in `RuntimeAssets/` and `App/Assets.xcassets/enemies_standard.spriteatlas/` with sculpted Meshy 7 + Blender 4.2.5 LTS masters (`art/enemies/*/`) and updates `asset-catalog-001.json` hashes. Zero gameplay/ruleset/digest change (`ss-rules-015` unchanged). Physical iPhone `D-020`/`D-021` acceptance remains open.
+D-133 / BP-007 registration correction (`SS-specs #118` at `5d559319fc54ff5d42b468c2f1ab40cf5a23e38c`): two procedural prop hashes change after scale-preserving source-camera registration to existing ground anchors. Geometry, placement, gameplay identities and all other catalog entries are unchanged. This is not fresh visual-owner acceptance. The bike rack and unreviewed Meshy roots remain unresolved under #280. See `docs/review/d133-prop-registration.md`.
+
+D-131 Standard Enemy squad adoption (`SS-specs #118` at `edeb2226c8ab9840eb4dcfaf3cd29980a0125e56`, owner sign-off 2026-11-29): replaces all 520 standard enemy frames (`autonomousInformant`, `cableCarCorrelator`, `fogAnalyticsCloud`, `sutroSignalWitch`, `victorianVendor`) in `RuntimeAssets/` and `App/Assets.xcassets/enemies_standard.spriteatlas/` with sculpted Meshy 7 + Blender 4.2.5 LTS masters (`art/enemies/*/`) and updates `asset-catalog-001.json` hashes. Zero gameplay/ruleset/digest change (`ss-rules-015` unchanged). Physical iPhone `D-020`/`D-021` acceptance remains open.
+
+Re-pin (2026-12-01): candidate pin `b3b623b879a6c733cc1c1b0b3dd618439e8ef3ee` (open SS-specs #122 head) moves to SS-specs `main` at `c5243d9b2ccd4709efbdf0d5ac48a61f1e8e1ad2` (#125, which landed #118 and #122). `contracts/` and `fixtures/` are byte-identical at both commits, so only the pin moves.

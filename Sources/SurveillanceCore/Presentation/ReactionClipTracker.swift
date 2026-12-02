@@ -128,7 +128,15 @@ public struct ReactionClipTracker: Sendable {
     /// `currentEnemies` the list after it. A defeated enemy may already be gone
     /// from the second, so its last position and facing are taken from
     /// whichever list still holds it, preferring the later.
-    public mutating func ingest(_ result: TickResult, previousEnemies: [EnemyBody], currentEnemies: [EnemyBody], playerDirection: String = "s") {
+    /// `enemyDirection` selects the presentation coordinate space once, at the
+    /// event tick. Stored occurrences keep that facing even if the actor turns.
+    public mutating func ingest(
+        _ result: TickResult,
+        previousEnemies: [EnemyBody],
+        currentEnemies: [EnemyBody],
+        playerDirection: String = "s",
+        enemyDirection: (VecQ8) -> String = ActorClipProjection.direction(for:)
+    ) {
         let tick = result.tick
         prune(at: tick)
         func enemy(_ id: EntityID) -> EnemyBody? {
@@ -139,14 +147,14 @@ public struct ReactionClipTracker: Sendable {
             guard let clip = transitionCommitByRole[body.archetype],
                   previousEnemies.first(where: { $0.id == body.id })?.state == .telegraph
             else { continue }
-            commits[body.id] = Self.reaction(clip, direction: ActorClipProjection.direction(for: body.velocity), tick: tick)
+            commits[body.id] = Self.reaction(clip, direction: enemyDirection(body.velocity), tick: tick)
         }
         for event in result.events {
             switch event.type {
             case .entityDied:
                 guard let id = event.primaryEntityId, let body = enemy(id),
                       let clip = defeatClipByRole[body.archetype.rawValue],
-                      let playback = Self.reaction(clip, direction: ActorClipProjection.direction(for: body.velocity), tick: tick) else { continue }
+                      let playback = Self.reaction(clip, direction: enemyDirection(body.velocity), tick: tick) else { continue }
                 reactions[id] = nil
                 commits[id] = nil
                 remains[id] = Remains(
@@ -170,12 +178,12 @@ public struct ReactionClipTracker: Sendable {
                 // skipped by the lookup. A killing blow shows defeat, not hurt.
                 guard let id = event.primaryEntityId, !died.contains(id), let body = enemy(id),
                       let clip = hurtClipByRole[body.archetype.rawValue] else { continue }
-                reactions[id] = Self.reaction(clip, direction: ActorClipProjection.direction(for: body.velocity), tick: tick)
+                reactions[id] = Self.reaction(clip, direction: enemyDirection(body.velocity), tick: tick)
             case .playerDamaged:
                 if let source = event.secondaryEntityId, !died.contains(source), let body = enemy(source),
                    let commit = contactCommitByRole[body.archetype.rawValue]
                 {
-                    commits[source] = Self.reaction(commit, direction: ActorClipProjection.direction(for: body.velocity), tick: tick)
+                    commits[source] = Self.reaction(commit, direction: enemyDirection(body.velocity), tick: tick)
                 }
                 guard let clip = playerHurtClip else { continue }
                 playerReaction = Self.reaction(clip, direction: playerDirection, tick: tick)

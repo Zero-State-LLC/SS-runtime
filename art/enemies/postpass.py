@@ -2,15 +2,54 @@
 """Scripted, deterministic D-124 painterly-inked post-pass for Standard Enemy frames (256x256 @4x)."""
 from __future__ import annotations
 
+from collections import deque
 import sys
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 
+def _despeckle_alpha(arr: np.ndarray, min_pixels: int = 360) -> np.ndarray:
+    """Keep the main body and any substantial connected structure, stripping floating Meshy blocks/feedhorns."""
+    mask = arr[..., 3] >= 12
+    h, w = mask.shape
+    visited = np.zeros((h, w), dtype=bool)
+    comps: list[list[tuple[int, int]]] = []
+    for y in range(h):
+        for x in range(w):
+            if not mask[y, x] or visited[y, x]:
+                continue
+            q = deque([(y, x)])
+            visited[y, x] = True
+            comp: list[tuple[int, int]] = []
+            while q:
+                cy, cx = q.popleft()
+                comp.append((cy, cx))
+                for dy in (-1, 0, 1):
+                    for dx in (-1, 0, 1):
+                        if dy == 0 and dx == 0:
+                            continue
+                        ny, nx = cy + dy, cx + dx
+                        if 0 <= ny < h and 0 <= nx < w and mask[ny, nx] and not visited[ny, nx]:
+                            visited[ny, nx] = True
+                            q.append((ny, nx))
+            comps.append(comp)
+    if not comps:
+        return arr
+    largest = max(len(c) for c in comps)
+    threshold = max(min_pixels, int(largest * 0.04))
+    out = arr.copy()
+    for comp in comps:
+        if len(comp) < threshold:
+            for cy, cx in comp:
+                out[cy, cx, :] = 0
+    return out
+
+
 def apply_postpass(raw_png: Path, final_png: Path, shadow_rx: int = 34, shadow_ry: int = 10) -> None:
     im = Image.open(raw_png).convert("RGBA")
     arr = np.asarray(im, dtype=np.float32)
+    arr = _despeckle_alpha(arr, min_pixels=360)
     rgb = arr[..., :3]
     alpha = arr[..., 3:4]
 
@@ -20,15 +59,15 @@ def apply_postpass(raw_png: Path, final_png: Path, shadow_rx: int = 34, shadow_r
         np.concatenate([rgb, alpha], axis=-1).astype(np.uint8), mode="RGBA"
     )
 
-    # Crisp 2px dark-inked outer silhouette linework (0.5 logical px at 4x Retina, D-124).
-    a_np = np.asarray(graded.split()[3], dtype=np.uint8)
-    solid_mask = Image.fromarray(np.where(a_np >= 180, 255, 0).astype(np.uint8), mode="L")
-    dilated = solid_mask.filter(ImageFilter.MaxFilter(5))
+    # Silky anti-aliased 2px dark-inked outer silhouette linework matching Player & Environment (D-124).
+    a_chan = graded.split()[3]
+    dilated = a_chan.filter(ImageFilter.MaxFilter(5))
     outline_alpha = np.clip(
-        np.asarray(dilated, dtype=np.int16) - np.asarray(solid_mask, dtype=np.int16), 0, 255
+        np.asarray(dilated, dtype=np.int16) - np.asarray(a_chan, dtype=np.int16), 0, 255
     ).astype(np.uint8)
+    outline_soft = Image.fromarray(outline_alpha, mode="L").filter(ImageFilter.GaussianBlur(radius=0.45))
     outline_img = Image.new("RGBA", im.size, (18, 22, 26, 0))
-    outline_img.putalpha(Image.fromarray(outline_alpha, mode="L"))
+    outline_img.putalpha(outline_soft)
 
     # Soft grounded ambient contact shadow centered at anchor (128, 224).
     shadow = Image.new("RGBA", im.size, (0, 0, 0, 0))

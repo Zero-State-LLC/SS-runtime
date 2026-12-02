@@ -19,7 +19,7 @@ jobs:
       - name: Verify pinned specification
         # Literal pin, not read from SPEC_PIN.txt: a one-place pin move must fail here.
         run: |
-          PIN="1254d281967314151ffeaca8752e5925ad487940"
+          PIN="c5243d9b2ccd4709efbdf0d5ac48a61f1e8e1ad2"
           grep -qx "SS-specs commit $PIN" Sources/SurveillanceCore/Resources/SPEC_PIN.txt
           grep -q "$PIN" SPEC_BASELINE.md
       - name: Test deterministic core
@@ -49,13 +49,43 @@ jobs:
       - name: Verify pinned specification
         # Literal pin, not read from SPEC_PIN.txt: a one-place pin move must fail here.
         run: |
-          PIN="1254d281967314151ffeaca8752e5925ad487940"
+          PIN="c5243d9b2ccd4709efbdf0d5ac48a61f1e8e1ad2"
           grep -qx "SS-specs commit $PIN" Sources/SurveillanceCore/Resources/SPEC_PIN.txt
           grep -q "$PIN" SPEC_BASELINE.md
       - name: Test runtime audit wiring guards
         run: python3 -B scripts/test_runtime_audit_guards.py
+      - name: Test motion evidence input boundaries
+        run: python3 -B scripts/test_prop_motion_qa.py
+      - name: Test synthetic prop-motion image validation
+        run: |
+          python3 -m venv "$RUNNER_TEMP/prop-motion-venv"
+          "$RUNNER_TEMP/prop-motion-venv/bin/python" -m pip install -r scripts/review-requirements.txt
+          SS_REQUIRE_PILLOW=1 "$RUNNER_TEMP/prop-motion-venv/bin/python" -B scripts/test_validate_prop_motion.py
+          SS_REQUIRE_PILLOW=1 "$RUNNER_TEMP/prop-motion-venv/bin/python" -B -O scripts/test_validate_prop_motion.py
+      - name: Test legal-route packet boundaries
+        run: |
+          python3 -B scripts/test_validate_legal_route.py
+          python3 -B -O scripts/test_validate_legal_route.py
+      - name: Test review packet publication boundaries
+        run: |
+          python3 -m venv "$RUNNER_TEMP/review-packet-venv"
+          "$RUNNER_TEMP/review-packet-venv/bin/python" -m pip install -r scripts/review-requirements.txt
+          "$RUNNER_TEMP/review-packet-venv/bin/python" -B scripts/test_package_legal_route.py
+          "$RUNNER_TEMP/review-packet-venv/bin/python" -B -O scripts/test_package_legal_route.py
+          "$RUNNER_TEMP/review-packet-venv/bin/python" -B scripts/test_package_v1_hud_comparison.py
+          "$RUNNER_TEMP/review-packet-venv/bin/python" -B -O scripts/test_package_v1_hud_comparison.py
+      - name: Test measured export qualification boundaries
+        run: |
+          python3 -m venv "$RUNNER_TEMP/export-qualification-venv"
+          "$RUNNER_TEMP/export-qualification-venv/bin/python" -m pip install -r scripts/export-qualification-requirements.txt
+          "$RUNNER_TEMP/export-qualification-venv/bin/python" -s -B scripts/test_qualify_environment_export.py
+          "$RUNNER_TEMP/export-qualification-venv/bin/python" -s -B -O scripts/test_qualify_environment_export.py
       - name: Test architectural governance invariants
         run: python3 -B scripts/test_architecture_governance.py
+      - name: Fetch exact historical source for registration regressions
+        run: git fetch --no-tags --depth=1 origin 56bf0224fabcf69bc16abf73f19312bf7838e81a
+      - name: Test historical building landmark source binding
+        run: python3 -B scripts/test_building_registration_source_binding.py
       - name: Test spec-parity checkout isolation
         run: python3 -B scripts/test_spec_parity_isolation.py
       - name: Byte-compare bundled contracts and fixtures against the pinned SS-specs

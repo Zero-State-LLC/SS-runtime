@@ -8,11 +8,11 @@ ROOT = Path(__file__).resolve().parents[1]
 CONTRACTS = ROOT / 'Sources/SurveillanceCore/Resources/contracts'
 VERSIONS = json.loads((CONTRACTS / 'versions.json').read_text())
 RUNTIME_ASSETS = ROOT / 'Sources/SurveillanceCore/Resources/RuntimeAssets'
-SOURCE = (
-    RUNTIME_ASSETS / 'env_solid_07_service_yard_b@4x.png'
-    if (RUNTIME_ASSETS / 'env_solid_07_service_yard_b@4x.png').exists()
-    else RUNTIME_ASSETS / 'env_solid_07_service_yard_b@1x.png'
-)
+SOURCE = RUNTIME_ASSETS / 'env_solid_07_service_yard_b@1x.png'
+# Retained measurement: docs/review/upright-environment/service-building-registration.json.
+# Dimensions verified from the same bytes at commit 56bf0224.
+MEASURED_SOURCE_SHA256 = 'ce95b12fc9f3b3bde1c15d50f3f224d58bc53dffba4dfdcc4f7a3e4c41056616'
+MEASURED_SOURCE_DIMENSIONS = (256, 192)
 ARENA = CONTRACTS / f"{VERSIONS['arenaVersion']}.json"
 
 
@@ -29,11 +29,36 @@ def fit(source, target):
             'rmsEndpointErrorLogical':math.sqrt(sum(e*e for e in residuals)/len(residuals))}
 
 
+def validate_source(source):
+    """Bind pixel observations to exact historical bytes, never a scale variant."""
+    import struct
+    try:
+        data = source.read_bytes()
+    except OSError as error:
+        raise ValueError(f'landmark source unavailable: {source}: {error}') from error
+    if len(data) < 24 or data[:16] != b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR':
+        raise ValueError(f'landmark source is not a PNG with an IHDR: {source}')
+    dimensions = struct.unpack('>II', data[16:24])
+    digest = hashlib.sha256(data).hexdigest()
+    if dimensions != MEASURED_SOURCE_DIMENSIONS or digest != MEASURED_SOURCE_SHA256:
+        raise ValueError(
+            f'landmark source mismatch: expected {MEASURED_SOURCE_DIMENSIONS} '
+            f'SHA256 {MEASURED_SOURCE_SHA256}, got {dimensions} SHA256 {digest}; '
+            'historical landmarks cannot be scaled or rebound to this image')
+    return {'sourceSHA256': digest, 'sourceDimensionsPixels': list(dimensions)}
+
+
 def main():
     import argparse
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output',type=Path,required=True)
+    parser.add_argument('--source', type=Path, default=SOURCE,
+                        help='Exact historical measurement PNG, not a replacement asset')
     args=parser.parse_args()
+    try:
+        binding = validate_source(args.source)
+    except ValueError as error:
+        parser.error(str(error))
     arena=json.loads(ARENA.read_text())
     # Locate the authoritative record without substituting image dimensions.
     def records(value):
@@ -67,7 +92,7 @@ def main():
     check=fit([(-3,2),(4,2)],[(-9,6),(12,6)])
     assert check['uniformScale']==3 and check['rmsEndpointErrorLogical']==0
     report={'status':'PROVISIONAL_LANDMARK_DIAGNOSTIC_NOT_ADMITTED',
-            'assetId':'env_solid_07_service_yard_b','sourceSHA256':hashlib.sha256(SOURCE.read_bytes()).hexdigest(),
+            'assetId':'env_solid_07_service_yard_b', **binding,
             'authoritativeSolid':solid,'sourcePixelConvention':'top-left origin, x right, y down',
             'provisionalVisibleSlabLandmarks':points,'landmarkUncertaintyPixels':2,
             'unverified':['rear ground corner hidden','right edge may be source-clipped','source yaw not documented'],

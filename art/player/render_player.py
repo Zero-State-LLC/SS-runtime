@@ -56,12 +56,12 @@ BASE_LIGHT_ROTATIONS: dict[str, tuple[float, float, float]] = {
     "CivicRimSun": (math.radians(55.0), math.radians(20.0), math.radians(145.0)),
 }
 
-# Approved Gate P relaxed arm base offsets (applied in bone local XYZ, identical to build_master.py).
+# Relaxed natural courier arm base offsets (tucked snugly downward toward coat flanks, zero A-pose wings).
 GATE_P_RELAXED_ARMS: dict[str, tuple[float, float, float]] = {
-    "upper_arm_R": (math.radians(6), math.radians(-8), math.radians(-16)),
-    "forearm_R": (math.radians(12), 0.0, math.radians(4)),
-    "upper_arm_L": (math.radians(6), math.radians(8), math.radians(16)),
-    "forearm_L": (math.radians(12), 0.0, math.radians(-4)),
+    "upper_arm_R": (math.radians(8), math.radians(-12), math.radians(-36)),
+    "forearm_R": (math.radians(22), 0.0, math.radians(10)),
+    "upper_arm_L": (math.radians(8), math.radians(12), math.radians(36)),
+    "forearm_L": (math.radians(22), 0.0, math.radians(-10)),
 }
 
 
@@ -270,26 +270,26 @@ def apply_clip_frame(arm_obj: bpy.types.Object, clip: str, frame_idx: int, frame
         return
 
     if clip == "hurt":
-        # 3-frame sharp impact recoil and rebalance.
+        # 3-frame tight asymmetric defensive flinch & stagger (replaces comical arms-up Y-pose).
         configs = [
-            # (dy, dz, spine_x, chest_x, chest_z, head_x, arm_x, arm_y, knee)
-            (0.05, -0.04, -15.0, -10.0, 6.0, -12.0, -14.0, 14.0, 14.0),
-            (0.07, -0.07, -11.0, -8.0, 11.0, -8.0, -10.0, 18.0, 20.0),
-            (0.02, -0.03, -4.0, -3.0, 4.0, -3.0, -4.0, 6.0, 8.0),
+            # (dy, dz, spine_x, chest_x, chest_z, head_x, arm_r_x, arm_r_y, fore_r_x, arm_l_x, arm_l_y, knee)
+            (0.06, -0.05, 8.0, 6.0, 14.0, -10.0, -34.0, 22.0, -64.0, 18.0, -10.0, 16.0),
+            (0.08, -0.08, 12.0, 8.0, 20.0, -12.0, -40.0, 26.0, -72.0, 24.0, -14.0, 24.0),
+            (0.03, -0.03, 4.0, 3.0, 7.0, -4.0, -14.0, 10.0, -28.0, 8.0, -5.0, 10.0),
         ]
-        dy, dz, spx, chx, chz, hdx, armx, army, knee = configs[frame_idx]
+        dy, dz, spx, chx, chz, hdx, arx, ary, frx, alx, aly, knee = configs[frame_idx]
         set_world_loc(arm_obj, "pelvis", dy=dy, dz=dz)
         add_world_rot(arm_obj, "spine", rx_deg=spx)
         add_world_rot(arm_obj, "chest", rx_deg=chx, rz_deg=chz)
-        add_world_rot(arm_obj, "head", rx_deg=hdx)
-        add_world_rot(arm_obj, "upper_arm_R", rx_deg=armx, ry_deg=army)
-        add_world_rot(arm_obj, "upper_arm_L", rx_deg=armx, ry_deg=-army)
-        add_world_rot(arm_obj, "forearm_R", rx_deg=-26.0)
-        add_world_rot(arm_obj, "forearm_L", rx_deg=-26.0)
-        add_world_rot(arm_obj, "thigh_R", rx_deg=-knee * 0.6)
+        add_world_rot(arm_obj, "head", rx_deg=hdx, rz_deg=-chz * 0.5)
+        add_world_rot(arm_obj, "upper_arm_R", rx_deg=arx, ry_deg=ary)
+        add_world_rot(arm_obj, "forearm_R", rx_deg=frx)
+        add_world_rot(arm_obj, "upper_arm_L", rx_deg=alx, ry_deg=aly)
+        add_world_rot(arm_obj, "forearm_L", rx_deg=-24.0)
+        add_world_rot(arm_obj, "thigh_R", rx_deg=-knee * 0.65)
         add_world_rot(arm_obj, "shin_R", rx_deg=knee)
-        add_world_rot(arm_obj, "thigh_L", rx_deg=-knee * 0.4)
-        add_world_rot(arm_obj, "shin_L", rx_deg=knee * 0.8)
+        add_world_rot(arm_obj, "thigh_L", rx_deg=-knee * 0.45)
+        add_world_rot(arm_obj, "shin_L", rx_deg=knee * 0.85)
         return
 
     if clip == "defeat":
@@ -327,9 +327,9 @@ def apply_clip_frame(arm_obj: bpy.types.Object, clip: str, frame_idx: int, frame
         add_world_rot(arm_obj, "spine", rx_deg=4.0 + 2.0 * pulse, rz_deg=-4.0 * pulse)
         add_world_rot(arm_obj, "chest", rx_deg=3.0 * pulse, rz_deg=-6.0 * pulse)
         add_world_rot(arm_obj, "head", rx_deg=6.0 + 3.0 * pulse, rz_deg=-8.0 * pulse)
-        # Raise right upper arm forward & inward, bending forearm up to chest/eye height.
-        add_world_rot(arm_obj, "upper_arm_R", rx_deg=-62.0 - 14.0 * pulse, ry_deg=-18.0 - 8.0 * pulse, rz_deg=14.0 * pulse)
-        add_world_rot(arm_obj, "forearm_R", rx_deg=-68.0 - 12.0 * pulse + 4.0 * osc, ry_deg=-18.0)
+        # Raise right upper arm cleanly forward & slightly inward without twisting the elbow.
+        add_world_rot(arm_obj, "upper_arm_R", rx_deg=-48.0 - 12.0 * pulse, ry_deg=-8.0 - 4.0 * pulse, rz_deg=6.0 * pulse)
+        add_world_rot(arm_obj, "forearm_R", rx_deg=-52.0 - 10.0 * pulse + 3.0 * osc, ry_deg=-4.0)
         # Left arm braces alertly near hip/satchel.
         add_world_rot(arm_obj, "upper_arm_L", rx_deg=8.0 + 4.0 * pulse, ry_deg=-6.0)
         add_world_rot(arm_obj, "forearm_L", rx_deg=-22.0)
@@ -401,9 +401,36 @@ def main() -> None:
     bpy.ops.wm.open_mainfile(filepath=str(MASTER_BLEND))
     set_camera_and_lighting_for_facing(args.facing)
     scene = bpy.context.scene
+    scene.render.threads_mode = "FIXED"
+    scene.render.threads = 1
+    scene.cycles.use_adaptive_sampling = False
+    scene.cycles.use_denoising = False
+    scene.cycles.seed = 42
+    scene.cycles.use_animated_seed = False
+    if hasattr(scene.cycles, "use_light_tree"):
+        scene.cycles.use_light_tree = False
+    for mat in bpy.data.materials:
+        if hasattr(mat, "cycles") and hasattr(mat.cycles, "emission_sampling"):
+            mat.cycles.emission_sampling = "NONE"
 
+    # Tighten CivicPulseHousing fit on the right wrist so zero grey corner pokes out above the sleeve cuff.
+    housing = bpy.data.objects.get("CivicPulseHousing")
+    if housing is not None:
+        housing.scale = (housing.scale.x * 0.76, housing.scale.y * 0.76, housing.scale.z * 0.84)
+    # Enhance rim separation so Player shoulders & ochre gear read cleanly in grayscale and 50% scale (P2).
+    rim = bpy.data.objects.get("CivicRimSun")
+    if rim is not None and rim.type == "LIGHT":
+        rim.data.energy = 1.25
+        rim.data.color = (0.98, 0.94, 0.84)
+    key = bpy.data.objects.get("CivicKeySun")
+    if key is not None and key.type == "LIGHT":
+        key.data.energy = 2.85
+
+    arm_obj = bpy.data.objects["PlayerRig"]
     if args.mode == "gate-p":
         assert args.output is not None, "--output is required for --mode gate-p"
+        reset_pose(arm_obj)
+        bpy.context.view_layer.update()
         with tempfile.TemporaryDirectory() as tmp:
             raw_path = Path(tmp) / "raw.png"
             scene.render.filepath = str(raw_path)
@@ -413,7 +440,6 @@ def main() -> None:
 
     assert args.out_dir is not None, "--out-dir is required for --mode family"
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    arm_obj = bpy.data.objects["PlayerRig"]
     selected = {c.strip() for c in args.clips.split(",") if c.strip()} if args.clips else None
 
     with tempfile.TemporaryDirectory() as tmp:

@@ -161,6 +161,21 @@ struct LethalWarningTests {
         #expect(!LethalWarning.isOn(armingMine.state), "unarmed mine does not warn until 1 tick before arming")
     }
 
+    @Test(arguments: [0, 1]) func mineWarningUsesTheDamageCenterBoundary(armRemaining: Int) throws {
+        for (distance, warns) in [(41, true), (42, true), (43, false), (55, false), (56, false), (57, false)] {
+            var sim = try Simulation.make(seed: 1)
+            let origin = playerPoint(sim)
+            sim.testing_insertMine(at: VecI(x: origin.x + distance, y: origin.y), armRemaining: armRemaining, radius: 42)
+            sim.testing_setPlayerIntegrity(7)
+            #expect(LethalWarning.isOn(sim.state) == warns,
+                    "D-134: distance \(distance), armRemaining \(armRemaining), center containment only")
+            let result = sim.step(command: nil)
+            #expect(sim.state.player.integrity == (warns ? 0 : 7),
+                    "The warning must match unchanged mine damage on the next tick")
+            #expect(result.events.contains { $0.type == .playerDamaged } == warns)
+        }
+    }
+
     @Test func theWitchTelegraphWarnsAndTheFireTickDoesNot() throws {
         var sim = try Simulation.make(seed: 1)
         sim.testing_setCollisionSolids([])

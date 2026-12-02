@@ -47,5 +47,24 @@ class RuntimeAuditGuards(unittest.TestCase):
         self.assertIn('return unavailable', registry)
         self.assertIn('diagnose(', registry)
 
+    def test_registration_regressions_run_with_exact_historical_source(self):
+        workflow = source('.github/workflows/ci.yml')
+        job = workflow.split('  spec-parity:', 1)[1].split('\n  app:', 1)[0]
+        fetch = 'git fetch --no-tags --depth=1 origin 56bf0224fabcf69bc16abf73f19312bf7838e81a'
+        check = 'python3 -B scripts/test_building_registration_source_binding.py'
+        self.assertIn(fetch, job)
+        self.assertIn(check, job)
+        self.assertLess(job.index(fetch), job.index(check))
+        self.assertNotIn('continue-on-error:', job)
+        self.assertNotIn('|| true', job)
+
+    def test_prop_motion_image_validation_is_wired_with_pillow_required(self):
+        workflow = source('.github/workflows/ci.yml')
+        job = workflow.split('  spec-parity:', 1)[1].split('\n  app:', 1)[0]
+        self.assertIn('scripts/test_validate_prop_motion.py', job)
+        self.assertIn('SS_REQUIRE_PILLOW=1', job)
+        self.assertIn('scripts/review-requirements.txt', job)
+        self.assertNotIn('continue-on-error:', job)
+
 if __name__ == '__main__':
     unittest.main()

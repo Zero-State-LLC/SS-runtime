@@ -429,18 +429,31 @@ final class VFXRenderer {
             path.addArc(center: .zero, radius: 24, startAngle: facing - 0.7, endAngle: facing + 0.7, clockwise: false)
         }
         root.name = from == nil ? "damage-impact-ring" : "damage-impact-direction"
+        // Keep the primary directional/ring arc as child[0] (VFXRendererTests contract).
         let arc = SKShapeNode(path: path)
         arc.strokeColor = VFXPalette.damage
-        arc.lineWidth = 4
+        arc.lineWidth = 4.5
         arc.lineCap = .round
+        arc.zPosition = 0.2
         arc.run(fadeOut(after: seconds, over: seconds * 0.5))
         root.addChild(arc)
+
+        // High-contrast dark ink backing behind the crimson arc so damage reads on bright plaza stone & grayscale.
+        let backing = SKShapeNode(path: path)
+        backing.strokeColor = SKColor(white: 0.05, alpha: 0.85)
+        backing.lineWidth = 7.5
+        backing.lineCap = .round
+        backing.zPosition = 0.1
+        backing.run(fadeOut(after: seconds, over: seconds * 0.5))
+        root.addChild(backing)
+
         if !reduced {
             // One to two frames of impact: a ring around the Player, not a
-            // full-screen flash.
+            // full-screen or perimeter flash (`procedural-vfx-003` `playerHit`).
             let ring = SKShapeNode(circleOfRadius: 18)
             ring.strokeColor = VFXPalette.impact
             ring.lineWidth = 3
+            ring.zPosition = 0.3
             ring.run(.sequence([.wait(forDuration: 2.0 / 60), .removeFromParent()]))
             root.addChild(ring)
             for index in 0..<particles {
@@ -465,15 +478,21 @@ final class VFXRenderer {
         if reduced {
             let outline = SKShapeNode(circleOfRadius: 20)
             outline.strokeColor = VFXPalette.impact
-            outline.lineWidth = 2
+            outline.lineWidth = 2.5
             root.addChild(outline)
             return root
         }
+        let flash = SKShapeNode(circleOfRadius: 11)
+        flash.fillColor = VFXPalette.impact.withAlphaComponent(0.55)
+        flash.strokeColor = SKColor(white: 0.08, alpha: 0.85)
+        flash.lineWidth = 1.5
+        flash.run(.group([.scale(to: 1.45, duration: seconds * 0.65), .fadeOut(withDuration: seconds * 0.65)]))
+        root.addChild(flash)
         for index in 0..<particles {
             let direction = Self.direction(index, offset: point.x * 0.01)
-            let bit = dot(3, VFXPalette.impact)
+            let bit = dot(3.6, index % 2 == 0 ? VFXPalette.impact : VFXPalette.spark)
             bit.run(.group([
-                .moveBy(x: direction.dx * 16, y: direction.dy * 16, duration: seconds),
+                .moveBy(x: direction.dx * 20, y: direction.dy * 20, duration: seconds),
                 .fadeOut(withDuration: seconds)
             ]))
             root.addChild(bit)

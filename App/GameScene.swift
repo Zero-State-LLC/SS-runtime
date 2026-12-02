@@ -66,6 +66,9 @@ final class GameScene: SKScene {
         enterLegacyBenchmarkUnprojectedMode()
         renderer.benchmarkFieldContrast = style
     }
+    func setBenchmarkDisableShippingPropOcclusion(_ disabled: Bool) {
+        renderer.benchmarkDisableShippingPropOcclusion = disabled
+    }
 
     /// Refresh the shipping presentation without advancing authoritative gameplay.
     func redrawBenchmarkPresentation() { redraw() }
@@ -327,6 +330,9 @@ final class GameScene: SKScene {
             sceneSize: cameraVisibleSize
         )
         self.projector = projector
+        // HUDProjector emits world-scaled units, but camera children are already
+        // view-relative. Cancel that scale once for drawing and touch conversion.
+        hud.root.setScale(projector.pointsPerSceneUnit)
         idleDrawKey = nil
         renderer.outlineWidthUnits = 1 / projector.pointsPerSceneUnit
         hud.configure(
@@ -917,7 +923,7 @@ final class GameScene: SKScene {
     /// Touch position in safe-rectangle point space.
     private func points(_ touch: UITouch) -> CGPoint? {
         guard let projector else { return nil }
-        return projector.points(fromScenePoint: touch.location(in: cameraNode))
+        return projector.points(fromScenePoint: touch.location(in: hud.root))
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
