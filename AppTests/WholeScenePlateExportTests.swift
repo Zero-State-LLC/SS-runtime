@@ -167,7 +167,8 @@ struct WholeScenePlateExportTests {
                     ("success", snap.outcome == .success),
                     ("failure", snap.outcome == .failure)
                 ]
-                for (name, ready) in predicates where ready && !captured.contains(name) {
+                for (name, ready) in predicates {
+                    guard ready, !captured.contains(name) else { continue }
                     try requireSetup(ready && !session.scenarioSeeded, name: name, session: session)
                     let requiresBossInViewport = name == "boss-combat" || name == "authority-court"
                     if requiresBossInViewport && snap.tick % 15 != 0 { continue }
