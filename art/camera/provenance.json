@@ -1,0 +1,46 @@
+{
+  "schemaVersion": "asset-provenance-001",
+  "decisionId": "D-130",
+  "creator": "Zero State LLC (owner-directed Blender 4.2.5 LTS + Meshy 7 candidate pipeline)",
+  "creationDate": "2026-11-29",
+  "tool": "Blender",
+  "toolVersion": "4.2.5 LTS (27be13ad2d5a)",
+  "license": "Owned original work product, Zero State LLC (Meshy commercial license + Blender GPL-free output)",
+  "commercialUseBasis": "Commercial-use licensed paid Meshy generation cleaned, split, shaded, and rendered in Blender 4.2.5 LTS",
+  "prohibitedReferenceConfirmed": true,
+  "logicalCanvas": {
+    "width": 64,
+    "height": 96
+  },
+  "texturePixels": {
+    "width": 256,
+    "height": 384
+  },
+  "groundAnchorLogical": {
+    "x": 32,
+    "y": 88
+  },
+  "groundAnchorPixels": {
+    "x": 128,
+    "y": 352
+  },
+  "sourceMasterFile": "art/camera/camera_master.blend",
+  "sourceMasterSha256": "a64beb19000102731afccc115b7160fa39b7265607791e80d0196904dbe972e4",
+  "familyCandidateDir": "art/camera/candidates/family",
+  "familyFrameCount": 16,
+  "familyClips": [
+    "camera_operational_idle",
+    "camera_hit",
+    "camera_critical_enter",
+    "camera_destroy",
+    "camera_field_off",
+    "camera_destroyed_idle"
+  ],
+  "familyStatus": "ADOPTED_SHIPPING_2026-11-29",
+  "meshyTaskId": "01a2259e-6f3a-76b6-8bae-63f4661a8a85",
+  "meshyModel": "meshy-7 (multi_image_to_3d, quad, textured, 30 credits)",
+  "turnaroundReferenceFile": "art/camera/sources/camera_turnaround_v1.jpg",
+  "turnaroundReferenceSha256": "f47756adfcfdf6d428ffa5d2a5054d393c92f4482227c7f5476e7d43c4f4a606",
+  "meshyCandidateGlbFile": "art/camera/sources/meshy_camera_candidate.glb",
+  "meshyCandidateGlbSha256": "2afc2e1a0d100964c51c4a75dbca9157066f43e7c68112cada37a9e490ed7416"
+}
