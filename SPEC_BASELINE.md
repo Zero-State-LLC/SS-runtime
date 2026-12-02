@@ -5,7 +5,7 @@ Status: PINNED
 | Identity | Value |
 |---|---|
 | Specification repository | `Zero-State-LLC/SS-specs` |
-| Specification commit | `ff2e6def3217ec3d504cb2ee8f8d0fc3dea5363a` |
+| Specification commit | `bb391385a01c62e9800b7ceaee75c78291f3149e` |
 | Ruleset | `ss-rules-015` |
 | Content | `civic-seam-content-010` |
 | Arena | `civic-seam-arena-005` |
@@ -101,4 +101,4 @@ D-122 / D-124 / D-125 / D-126 Stage-1 candidate adoption (`SS-specs #116` at `0e
 
 D-127 Stage-2 candidate adoption (`SS-specs #117` at `91631e59e9afa1d053c5a62775ca4adb35286a22`, reconciled at `fdbfa65a90cb02c7ffe0945898589c851b93856a` for `PD-001`/`PD-002`, `T1061`, Gate `C-003` p95, `D-128` Stage A emulated qualification gate, and `ss-rules-015` `T305` pacing report): ruleset `ss-rules-015`, content `civic-seam-content-010` (`combat-content-010`), and arena `civic-seam-arena-005`. Blackout-gated Extraction pursuit (`xp-01..04`, up to 4 aware `autonomousInformant` pursuers when `< 8/8` Cameras destroyed, silent at `8/8` Network Blackout), `improperSearchDaemon` `CaptainPath` corner Dijkstra routing, Authority Court rear barrier lock-in (`gate-mc-forward` + `gate-elite-forward`), armed/1-tick-from-arming Vendor mine `LETHAL THREAT` warning, and calibrated `SURGICAL` (`damageTaken <= 75`) and `SWIFT` (`elapsedTicks < 17100`) medals. `ss-rules-014` replays fail closed; all four golden fixtures and complete-run vectors are refreshed for `ss-rules-015`.
 
-Re-pin (2026-12-01): candidate pin `fdbfa65a90cb02c7ffe0945898589c851b93856a` (SS-specs `feat/stage2-rules-015-specs`) moves to SS-specs `main` at `ff2e6def3217ec3d504cb2ee8f8d0fc3dea5363a` (#117 squash). `contracts/` and `fixtures/` are byte-identical at both commits, so only the pin moves.
+D-129 Player family adoption (`SS-specs #118` at `bb391385a01c62e9800b7ceaee75c78291f3149e`, owner family sign-off 2026-11-29): replaces all 204 Player frames (`9` clips × `4` non-mirrored elevated facings `n/e/s/w`) in `RuntimeAssets/` and `App/Assets.xcassets/player.spriteatlas/` with the deterministic Blender 4.2.5 LTS + scripted painterly-inked post-pass master (`art/player/player_master.blend`) and updates `asset-catalog-001.json` hashes. Zero gameplay/ruleset/digest change (`ss-rules-015` unchanged). Physical iPhone `D-020`/`D-021` 60 FPS live-motion acceptance remains open.
