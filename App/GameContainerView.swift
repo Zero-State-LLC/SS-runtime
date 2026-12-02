@@ -111,7 +111,7 @@ struct GameContainerView: View {
     }
 }
 
-private struct UpgradeOverlayHost: View {
+struct UpgradeOverlayHost: View {
     let scene: GameScene
     @ObservedObject var model: UpgradeSelectionModel
     init(scene: GameScene) {
