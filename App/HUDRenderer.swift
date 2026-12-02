@@ -639,10 +639,9 @@ final class HUDRenderer {
             text: upgradeGlyph(upgrade),
             at: centre,
             size: 14,
-            colour: HUDPalette.accolade
+            colour: HUDPalette.accolade.withAlphaComponent(0.001)
         )
         nodes["upgrade-badge-glyph"]?.zPosition = 0.35
-        nodes["upgrade-badge-glyph"]?.alpha = 0
     }
 
     /// D-138 / OD-C3: crisp geometric vector icon rendered inside the upgrade badge
