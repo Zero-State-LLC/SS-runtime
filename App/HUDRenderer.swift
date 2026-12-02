@@ -632,6 +632,8 @@ final class HUDRenderer {
         badge.position = centre
         let card = UpgradePresentation.card(for: upgrade)
         badge.accessibilityLabel = card.voiceOverLabel
+        badge.childNode(withName: "upgrade-badge-vector-icon")?.removeFromParent()
+        badge.addChild(makeUpgradeVectorIcon(upgrade, badgeSize: size))
         label(
             key: "upgrade-badge-glyph",
             text: upgradeGlyph(upgrade),
@@ -640,6 +642,54 @@ final class HUDRenderer {
             colour: HUDPalette.accolade
         )
         nodes["upgrade-badge-glyph"]?.zPosition = 0.35
+        nodes["upgrade-badge-glyph"]?.alpha = 0
+    }
+
+    /// D-138 / OD-C3: crisp geometric vector icon rendered inside the upgrade badge
+    /// strictly within the pill bounds so accessibility & placement contracts stay intact.
+    private func makeUpgradeVectorIcon(_ upgrade: UpgradeID, badgeSize: CGSize) -> SKNode {
+        let iconRoot = SKNode()
+        iconRoot.name = "upgrade-badge-vector-icon"
+        iconRoot.zPosition = 0.25
+        let r = min(badgeSize.width, badgeSize.height) * 0.28
+        let strokeW = max(1.2, 1.5 * Self.framingScale)
+        let primary = CGMutablePath()
+        switch upgrade {
+        case .ricochetPulse:
+            // Angled bounce trajectory + arrowhead + top impact diamond.
+            primary.move(to: CGPoint(x: -r, y: -r * 0.52))
+            primary.addLine(to: CGPoint(x: 0, y: r * 0.62))
+            primary.addLine(to: CGPoint(x: r, y: -r * 0.52))
+            primary.move(to: CGPoint(x: r * 0.42, y: -r * 0.46))
+            primary.addLine(to: CGPoint(x: r, y: -r * 0.52))
+            primary.addLine(to: CGPoint(x: r * 0.88, y: r * 0.06))
+        case .signalJammer:
+            // Two broadcast arcs crossed by a diagonal jammer bar.
+            let outerStart: CGFloat = .pi * 0.20
+            primary.addArc(center: CGPoint(x: 0, y: -r * 0.35), radius: r * 0.52,
+                           startAngle: .pi * 0.22, endAngle: .pi * 0.78, clockwise: false)
+            primary.move(to: CGPoint(x: cos(outerStart) * r * 0.92, y: -r * 0.35 + sin(outerStart) * r * 0.92))
+            primary.addArc(center: CGPoint(x: 0, y: -r * 0.35), radius: r * 0.92,
+                           startAngle: outerStart, endAngle: .pi * 0.80, clockwise: false)
+            primary.move(to: CGPoint(x: -r * 0.75, y: -r * 0.62))
+            primary.addLine(to: CGPoint(x: r * 0.75, y: r * 0.62))
+        case .ghostStep:
+            // Twin offset forward phase chevrons.
+            primary.move(to: CGPoint(x: -r * 0.72, y: -r * 0.58))
+            primary.addLine(to: CGPoint(x: -r * 0.08, y: 0))
+            primary.addLine(to: CGPoint(x: -r * 0.72, y: r * 0.58))
+            primary.move(to: CGPoint(x: r * 0.06, y: -r * 0.58))
+            primary.addLine(to: CGPoint(x: r * 0.74, y: 0))
+            primary.addLine(to: CGPoint(x: r * 0.06, y: r * 0.58))
+        }
+        let shape = SKShapeNode(path: primary)
+        shape.strokeColor = HUDPalette.accolade
+        shape.fillColor = .clear
+        shape.lineWidth = strokeW
+        shape.lineCap = .round
+        shape.lineJoin = .round
+        iconRoot.addChild(shape)
+        return iconRoot
     }
 
     /// Non-colour icon per upgrade.

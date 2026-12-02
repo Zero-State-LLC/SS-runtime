@@ -1,0 +1,34 @@
+{
+  "schemaVersion": "asset-provenance-001",
+  "decisionId": "D-138",
+  "creator": "Zero State LLC (deterministic Python/NumPy procedural DSP synthesis)",
+  "creationDate": "2026-12-01",
+  "tool": "Python + NumPy procedural DSP",
+  "generatorScript": "art/audio/generate_d138_cues.py",
+  "license": "Owned original work product, Zero State LLC (zero third-party audio dependency)",
+  "commercialUseBasis": "100% project-original mathematical waveform synthesis",
+  "prohibitedReferenceConfirmed": true,
+  "familyStatus": "CANDIDATE_AWAITING_OWNER_LISTENING_APPROVAL",
+  "candidates": {
+    "player_dodge": {
+      "candidateWav": "art/audio/candidates/player_dodge_candidate.wav",
+      "wavSha256": "36b01e3d6efea70ac0ad7c22fabfc9b7ffc9bf79a8563a11ca37cc9dd2cfcab0",
+      "sampleRateHz": 44100,
+      "channels": 1,
+      "bitDepth": 16,
+      "durationMs": 180,
+      "peakDbfs": -3.0,
+      "replacesApproximateCue": "sfx_san_francisco_hidden_sensor_fog.m4a"
+    },
+    "extraction_tick": {
+      "candidateWav": "art/audio/candidates/extraction_tick_candidate.wav",
+      "wavSha256": "aeb1dd873ef85de8a63651cec5fd1fc611889e7213801c8300d3fcc3ab3607c4",
+      "sampleRateHz": 44100,
+      "channels": 1,
+      "bitDepth": 16,
+      "durationMs": 90,
+      "peakDbfs": -5.61,
+      "replacesApproximateCue": "sfx_interactable_activate.m4a"
+    }
+  }
+}

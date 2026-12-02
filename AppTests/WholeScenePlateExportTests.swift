@@ -523,11 +523,11 @@ struct WholeScenePlateExportTests {
         try? FileManager.default.createDirectory(at: Self.hostOutDir, withIntermediateDirectories: true)
 
         let bundle = Bundle(for: BenchmarkCaptureTests.self)
-        let cases: [(resource: String, filename: String)] = [
-            ("candidate-camera-operational@4x", "camera-tier-01-operational-704x326.png"),
-            ("candidate-camera-damaged@4x", "camera-tier-02-damaged-704x326.png"),
-            ("candidate-camera-critical@4x", "camera-tier-03-critical-704x326.png"),
-            ("candidate-camera-destroyed@4x", "camera-tier-04-destroyed-704x326.png"),
+        let cases: [(resource: String, filename: String, integrity: Int)] = [
+            ("candidate-camera-operational@4x", "camera-tier-01-operational-704x326.png", 3),
+            ("candidate-camera-damaged@4x", "camera-tier-02-damaged-704x326.png", 2),
+            ("candidate-camera-critical@4x", "camera-tier-03-critical-704x326.png", 1),
+            ("candidate-camera-destroyed@4x", "camera-tier-04-destroyed-704x326.png", 0),
         ]
 
         let session = GameSession(simulation: try Simulation.make(seed: 1))
@@ -564,6 +564,16 @@ struct WholeScenePlateExportTests {
 
         var files: [String] = []
         for entry in cases {
+            var stagedSnap = session.snapshot
+            stagedSnap.cameras = stagedSnap.cameras.map { cam in
+                var updated = cam
+                updated.integrity = entry.integrity
+                updated.fieldVisible = entry.integrity > 0
+                updated.presentationState = CameraPresentation.persistentState(integrity: entry.integrity)
+                return updated
+            }
+            scene.renderBenchmarkSnapshot(stagedSnap, reducedMotion: false)
+
             let url = try #require(
                 bundle.url(forResource: entry.resource, withExtension: "png", subdirectory: "BenchmarkAssets")
                     ?? bundle.url(forResource: entry.resource, withExtension: "png"),
@@ -573,9 +583,11 @@ struct WholeScenePlateExportTests {
             let tex = SKTexture(image: img)
             tex.filteringMode = .linear
             tex.usesMipmaps = true
-            for sp in camSprites {
-                sp.removeAllActions()
-                sp.texture = tex
+            scene.enumerateChildNodes(withName: "//sprite-camera-*") { node, _ in
+                if let sp = node as? SKSpriteNode {
+                    sp.removeAllActions()
+                    sp.texture = tex
+                }
             }
             let plateTex = try #require(view.texture(from: scene, crop: crop))
             try writePNG(UIImage(cgImage: plateTex.cgImage()), filename: entry.filename, into: &files)
