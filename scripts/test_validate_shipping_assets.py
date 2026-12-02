@@ -85,6 +85,17 @@ class ShippingAssetTests(unittest.TestCase):
         self.assertNotIn("-name '*.png' -delete", project)
         self.assertNotIn("Strip Duplicate RuntimeAssets PNGs", project)
 
+    def test_ci_shipping_build_validates_delivered_graphics_and_keeps_evidence(self):
+        workflow = (Path(__file__).resolve().parent.parent / ".github/workflows/ci.yml").read_text()
+        shipping = workflow.split("- name: Verify shipping Release build without test hooks", 1)[1].split(
+            "- name: Build and test SSRuntime for iOS Simulator", 1)[0]
+        self.assertIn('python3 -B scripts/validate_shipping_assets.py "$app_dir"', shipping)
+        self.assertNotIn('test "$png_count" -eq 0', shipping)
+        self.assertIn('test "$m4a_count" -eq 38', shipping)
+        self.assertIn('test "$autopilot_syms" -eq 0', shipping)
+        self.assertIn('/tmp/xcodebuild-shipping.log', workflow.split('path: |', 1)[1])
+        self.assertIn('/tmp/ss-upgrade-ui-probe', workflow.split('path: |', 1)[1])
+
 
 if __name__ == "__main__":
     unittest.main()

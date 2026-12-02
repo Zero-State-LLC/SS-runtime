@@ -129,9 +129,10 @@ jobs:
           app_dir="/tmp/DerivedData-Shipping/Build/Products/Release-iphonesimulator/SSRuntime.app"
           rt_dir="$(find "$app_dir" -type d -name RuntimeAssets | head -n 1)"
           test -n "$rt_dir" && test -d "$rt_dir" || { echo "Missing RuntimeAssets bundle directory in $app_dir"; ls -la "$app_dir"; exit 1; }
-          png_count="$(find "$rt_dir" -name '*.png' | wc -l | tr -d ' ')"
+          # Shipping textures are delivered PNGs, not compiled gameplay atlases.
+          # Validate actual admitted bytes, never require the broken empty bundle.
+          python3 -B scripts/validate_shipping_assets.py "$app_dir"
           m4a_count="$(find "$rt_dir" -name '*.m4a' | wc -l | tr -d ' ')"
-          test "$png_count" -eq 0 || { echo "Expected 0 duplicate PNGs in shipping RuntimeAssets, got $png_count"; exit 1; }
           test "$m4a_count" -eq 38 || { echo "Expected 38 M4A cues in shipping RuntimeAssets, got $m4a_count"; exit 1; }
           # ADR-004 / F3: no autopilot code in a shipping build.
           test ! -e "$app_dir/Frameworks/SurveillanceAutopilot.framework" || { echo "SurveillanceAutopilot framework embedded in shipping Release"; exit 1; }
@@ -156,7 +157,7 @@ jobs:
           set -e
           container="$(xcrun simctl get_app_container "$sim" com.zer0state.surveillancesurvivor data 2>/dev/null || true)"
           if [ -n "$container" ] && [ -d "$container/tmp" ]; then
-            for sub in ss-whole-scene-plates ss-simulator-matrix; do
+            for sub in ss-whole-scene-plates ss-simulator-matrix ss-upgrade-ui-probe; do
               if [ -d "$container/tmp/$sub" ]; then
                 mkdir -p "/tmp/$sub"
                 cp -R "$container/tmp/$sub/." "/tmp/$sub/" || true
@@ -176,7 +177,9 @@ jobs:
           name: app-tests-${{ matrix.configuration }}
           path: |
             /tmp/xcodebuild.log
+            /tmp/xcodebuild-shipping.log
             /tmp/SSRuntime.xcresult
+            /tmp/ss-upgrade-ui-probe
             /tmp/ss-whole-scene-plates
             /tmp/ss-simulator-matrix
           retention-days: 7

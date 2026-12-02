@@ -2,6 +2,12 @@
 
 Updated: December 2, 2026 (UTC).
 
+## Continued full-composition and CI follow-through, December 2, 18:22 UTC
+
+PR303 now has real hosted run46938578382 at5fe099b5; previous statements of no scheduled checks are historical. Monitor its actual outcome, do not infer green from scheduling. Further inspection found the existing shipping Release workflow still required0 RuntimeAssets PNGs, the broken packaging state now rejected by the product validator. A new regression fails against that stale workflow, then passes after replacing the0-PNG assertion with actual-product catalog/hash/dimension validation. Existing38-M4A and zero-autopilot assertions remain unchanged. The existing artifact step now retains the shipping build log and native upgrade raster/OCR folder, including copying the simulator app-container folder. No new workflow or timeout/assertion weakening.
+
+The isolated upgrade-host6/0 proof is not full-container layering proof. A separate bounded native regression is being implemented for actual `GameContainerView` composition and pause/title boundaries using minimal default-preserving scene injection. No product behavior defect or new physical acceptance is inferred while this work is pending.
+
 ## Passive physical evidence follow-through, December 2, 18:11 UTC
 
 Copied current phone Documents non-destructively, without relaunch, reinstall or gameplay input, to `../delivery/device-repair-20261202/post-repair-Documents-1811/`. The sole `SS-damage-QA-latest.json` is byte-identical to the pre-repair backup:1,057,104bytes, SHA-256 `3b9965d6a0128afe268992df7f315aff959467732f35bb410b2afd1b71e89c6b`. It contains18,326 commands and an upgrade index1 command at tick3114, but no timestamp/build identity that binds this unchanged export to the post-repair run. This does **not** prove a new physical selection, visual appearance, successful current run or absence of gameplay since install. No new post-repair diagnostic export was available. Raw replay/container data stays outside git.
