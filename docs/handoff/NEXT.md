@@ -6,7 +6,7 @@ Updated: December 2, 2026 (UTC).
 
 Fresh full `swift test`: **901 tests/133 suites passed**,568.657s, exit0, retained in `../delivery/device-repair-20261202/core-continued-20261202.log`. Shipping mutation/wiring10/10 normal and optimized, runtime audit7/7 and architecture6/6 also pass. Restored committed-source signed iPhoneOS Release succeeds with1192 valid graphics, strict signature,38M4A cues and zero autopilot framework/symbols. This local rebuilt executable is8e56a331… and was **not installed**; phone remains on the17:43 installed8f30f47b… replacement, whose source hashes match. No physical reset or new gameplay result.
 
-Hosted old-head run46938578382 currently has spec-parity,swift and device-sitting successful, Release failed the exact stale0-PNG guard already corrected in4e257b37, and Debug still running. No current-head hosted green or full-container native pass is claimed. Unvalidated container extension is preserved separately and excluded from branch source, as detailed below.
+Hosted old-head run46938578382 at5fe099b5 completed at19:17UTC: spec-parity,swift,device-sitting and app(Debug) succeeded. Debug reports **154 tests passed in896.396s**, `TEST SUCCEEDED`; its raw job log is retained as `../delivery/device-repair-20261202/ci-46938578382-debug.log`. Overall run failed solely because Release hit the exact stale0-PNG guard already corrected in4e257b37, before its native suite. This is not current-head hosted green. No full-container native pass is claimed. Unvalidated container extension is preserved separately and excluded from branch source, as detailed below.
 
 ## Continued full-composition and CI follow-through, December 2, 18:22 UTC
 
