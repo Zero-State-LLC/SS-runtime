@@ -52,6 +52,26 @@ class EnvironmentPipelineTests(unittest.TestCase):
                     self.assertAlmostEqual(measured[aid]['rootXY'][1], anchors[aid]['y'], places=5)
                     self.assertEqual(measured[aid]['orthoScale'], scale, 'Registration must not change displayed object scale')
                     self.assertEqual(sha256_file(Path(directory) / catalog[aid]['runtimePath']), catalog[aid]['sha256'])
+            meshy_lines = [line.removeprefix('MESHY_PROP_REGISTRATION=') for line in run.stdout.splitlines()
+                           if line.startswith('MESHY_PROP_REGISTRATION=')]
+            self.assertEqual(len(meshy_lines), 1)
+            meshy_measured = {r['assetId']: r for r in json.loads(meshy_lines[0])}
+            self.assertEqual(len(meshy_measured), 6)
+            expected_meshy_roots = {
+                'env_prop_street_tree': (0.50112, 0.20919, False),
+                'env_prop_hydrant_meters': (0.23160, 0.09769, False),
+                'env_prop_newsbox': (0.50886, 0.14794, True),
+                'env_prop_bus_shelter': (0.48246, 0.23147, False),
+                'env_prop_parklet': (0.52998, 0.34724, False),
+                'env_prop_signal_mast': (0.68978, 0.13718, False),
+            }
+            for aid, (ex, ey, safe) in expected_meshy_roots.items():
+                with self.subTest(meshy_asset=aid):
+                    rec = meshy_measured[aid]
+                    self.assertAlmostEqual(rec['rootXY'][0], ex, places=4)
+                    self.assertAlmostEqual(rec['rootXY'][1], ey, places=4)
+                    self.assertEqual(rec['pureTranslationTo0125Safe'], safe)
+                    self.assertGreaterEqual(min(rec['marginsPx'].values()), 4.0)
 
     def _target_records(self) -> list[dict]:
         cat = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))

@@ -86,5 +86,119 @@
       "numpy": "2.5.5",
       "Pillow": "13.0.0"
     }
+  },
+  "cameraAndLighting": {
+    "projection": "ORTHOGRAPHIC",
+    "azimuthDeg": -35.0,
+    "elevationDeg": 32.0,
+    "keySun": {
+      "energy": 2.6,
+      "angleDeg": 18.0,
+      "color": [1.0, 0.97, 0.92],
+      "rotationDeg": [42.0, -15.0, -32.0]
+    },
+    "rimSun": {
+      "energy": 0.65,
+      "angleDeg": 24.0,
+      "color": [0.78, 0.86, 0.94],
+      "rotationDeg": [55.0, 20.0, 145.0]
+    },
+    "worldBackground": {
+      "color": [0.56, 0.58, 0.60, 1.0],
+      "strength": 0.85
+    },
+    "postPassScript": "art/environment/postpass_env.py"
+  },
+  "uprightPropContactRoots": {
+    "measuredDate": "2026-12-01",
+    "probeScript": "art/environment/check_prop_registration.py",
+    "measurementBasis": "Direct 3D Blender 4.2.5 LTS mesh geometry (mesh_ground_root 6% bottom-band centroid for Meshy GLBs; authored world origin (0,0,0) for Blender procedural props), never inferred from sprite alpha bounds",
+    "issueReferences": [
+      "SS-runtime#280",
+      "SS-runtime#282"
+    ],
+    "buildingRegistrationAuditStatus": "RESOLVED_SOURCE_BOUND (scripts/audit_building_registration.py + scripts/test_building_registration_source_binding.py 6/6 CI-wired)",
+    "props": {
+      "env_prop_trolley_pole": {
+        "sourceKind": "blender-procedural",
+        "authoredRoot3D": [0.0, 0.0, 0.0],
+        "projectedRootXY": [0.5, 0.125],
+        "orthoScale": 4.833795,
+        "pureTranslationTo0125Safe": true,
+        "registrationStatus": "CONTRACT_REGISTERED_0_5_0_125"
+      },
+      "env_prop_seismic_brace": {
+        "sourceKind": "blender-procedural",
+        "authoredRoot3D": [0.0, 0.0, 0.0],
+        "projectedRootXY": [0.5, 0.125],
+        "orthoScale": 3.362614,
+        "pureTranslationTo0125Safe": true,
+        "registrationStatus": "CONTRACT_REGISTERED_0_5_0_125"
+      },
+      "env_prop_bike_rack": {
+        "sourceKind": "blender-procedural",
+        "authoredRoot3D": [0.0, 0.0, 0.0],
+        "projectedRootXY": [0.5, 0.357692],
+        "orthoScale": 2.570393,
+        "pureTranslationTo0125Safe": false,
+        "registrationStatus": "SCALE_PRESERVED_AUTO_FIT (pure translation clips -34.12px bottom; D-134 prohibits silent scale shrink)"
+      },
+      "env_prop_barricade": {
+        "sourceKind": "blender-procedural",
+        "authoredRoot3D": [0.0, 0.0, 0.0],
+        "projectedRootXY": [0.494445, 0.300575],
+        "orthoScale": 4.130034,
+        "pureTranslationTo0125Safe": false,
+        "registrationStatus": "SCALE_PRESERVED_AUTO_FIT (pure translation clips -23.15px bottom; omitted from upright decorations via omittedDecorationIds, tiled on gate barriers)"
+      },
+      "env_prop_street_tree": {
+        "sourceKind": "meshy-7-glb",
+        "authoredRoot3D": [0.01163, 0.03037, -0.95282],
+        "projectedRootXY": [0.50112, 0.20919],
+        "orthoScale": 2.203244,
+        "pureTranslationTo0125Safe": false,
+        "registrationStatus": "MEASURED_3D_SCALE_PRESERVED (pure translation clips -14.95px bottom due to wide iron grate footprint)"
+      },
+      "env_prop_hydrant_meters": {
+        "sourceKind": "meshy-7-glb",
+        "authoredRoot3D": [-0.45945, 0.32648, -0.95199],
+        "projectedRootXY": [0.2316, 0.09769],
+        "orthoScale": 1.951836,
+        "pureTranslationTo0125Safe": false,
+        "registrationStatus": "MEASURED_3D_SCALE_PRESERVED (pure translation clips -51.15px right; asymmetric hydrant + meter pair)"
+      },
+      "env_prop_newsbox": {
+        "sourceKind": "meshy-7-glb",
+        "authoredRoot3D": [-0.00083, -0.01308, -0.95192],
+        "projectedRootXY": [0.50886, 0.14794],
+        "orthoScale": 2.078566,
+        "pureTranslationTo0125Safe": true,
+        "registrationStatus": "MEASURED_3D_SCALE_PRESERVED (+0.42pt, +1.47pt from contract 0.5/0.125; bytes frozen per D-134/D-135)"
+      },
+      "env_prop_bus_shelter": {
+        "sourceKind": "meshy-7-glb",
+        "authoredRoot3D": [0.00991, 0.15649, -0.7742],
+        "projectedRootXY": [0.48246, 0.23147],
+        "orthoScale": 3.657366,
+        "pureTranslationTo0125Safe": false,
+        "registrationStatus": "MEASURED_3D_SCALE_PRESERVED (pure translation clips -19.77px bottom due to wide canopy/base footprint)"
+      },
+      "env_prop_parklet": {
+        "sourceKind": "meshy-7-glb",
+        "authoredRoot3D": [0.06272, -0.12333, -0.3504],
+        "projectedRootXY": [0.52998, 0.34724],
+        "orthoScale": 3.632666,
+        "pureTranslationTo0125Safe": false,
+        "registrationStatus": "MEASURED_3D_SCALE_PRESERVED (pure translation clips -64.22px bottom due to wide deck footprint)"
+      },
+      "env_prop_signal_mast": {
+        "sourceKind": "meshy-7-glb",
+        "authoredRoot3D": [0.20895, 0.06134, -0.95199],
+        "projectedRootXY": [0.68978, 0.13718],
+        "orthoScale": 2.222848,
+        "pureTranslationTo0125Safe": false,
+        "registrationStatus": "MEASURED_3D_SCALE_PRESERVED (pure translation clips -26.44px left due to cantilevered signal arm)"
+      }
+    }
   }
 }

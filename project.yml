@@ -69,9 +69,17 @@ targets:
     type: bundle.unit-test
     platform: iOS
     settings:
+      configs:
+        Debug:
+          EXCLUDED_SOURCE_FILE_NAMES: ProbePilot.swift
       base:
         GENERATE_INFOPLIST_FILE: YES
     sources:
       - path: AppTests
+      # SSRuntime excludes ProbePilot.swift in Release so no autopilot code ships in
+      # the app binary (ADR-004 / #265 F3). Compile it directly into the unit-test
+      # bundle for Release tests (excluded in Debug to avoid duplicate symbols with
+      # SSRuntime's Debug copy).
+      - path: Sources/SurveillanceAutopilot/ProbePilot.swift
     dependencies:
       - target: SSRuntime
