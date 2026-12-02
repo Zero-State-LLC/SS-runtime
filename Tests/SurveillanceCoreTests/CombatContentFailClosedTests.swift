@@ -180,6 +180,77 @@ struct CombatContentFailClosedTests {
         #expect(phases { $0.removeLast() } == .wrongType("boss.phases"))
     }
 
+    @Test func standardEnemyRequiredAbilitiesFailClosed() {
+        #expect(Self.mutated { root in
+            var enemies = root["standardEnemies"] as! [String: Any]
+            enemies.removeValue(forKey: "fogAnalyticsCloud")
+            root["standardEnemies"] = enemies
+        } == .missingField("standardEnemies.fogAnalyticsCloud"))
+
+        #expect(Self.mutated { root in
+            var enemies = root["standardEnemies"] as! [String: Any]
+            var cloud = enemies["fogAnalyticsCloud"] as! [String: Any]
+            cloud.removeValue(forKey: "pulse")
+            enemies["fogAnalyticsCloud"] = cloud
+            root["standardEnemies"] = enemies
+        } == .missingField("standardEnemies.fogAnalyticsCloud.pulse"))
+
+        #expect(Self.mutated { root in
+            var enemies = root["standardEnemies"] as! [String: Any]
+            var witch = enemies["sutroSignalWitch"] as! [String: Any]
+            witch["range"] = [140]
+            enemies["sutroSignalWitch"] = witch
+            root["standardEnemies"] = enemies
+        } == .wrongType("standardEnemies.sutroSignalWitch.range"))
+
+        #expect(Self.mutated { root in
+            var enemies = root["standardEnemies"] as! [String: Any]
+            var vendor = enemies["victorianVendor"] as! [String: Any]
+            vendor.removeValue(forKey: "mine")
+            enemies["victorianVendor"] = vendor
+            root["standardEnemies"] = enemies
+        } == .missingField("standardEnemies.victorianVendor.mine"))
+    }
+
+    @Test func eliteCycleAndBossAttackSpecsDecodeAndFailClosed() {
+        let bundled = CombatContent.bundled()
+        #expect(bundled.eliteCycle == EliteCycleSpec(
+            pursuitTicks: 120,
+            queryTelegraphTicks: 45,
+            queryResolveTicks: 0,
+            dashTelegraphTicks: 36,
+            dashTicks: 30,
+            recoverTicks: 60
+        ))
+        #expect(bundled.bossSpec.transitionRecovery == 45)
+        #expect(bundled.bossSpec.attacks.safetyRationale.halfAngleMilli == 35_000)
+        #expect(bundled.bossSpec.attacks.narrowTailoring.angles == [-12_000, 0, 12_000])
+        #expect(bundled.bossSpec.attacks.temporaryOrder.active == 180)
+        #expect(bundled.bossSpec.attacks.independentReview.lanes == 6)
+
+        #expect(Self.mutated { root in
+            var elite = root["elite"] as! [String: Any]
+            elite["cycle"] = [["pursuit", 120]]
+            root["elite"] = elite
+        } == .wrongType("elite.cycle"))
+
+        #expect(Self.mutated { root in
+            var boss = root["boss"] as! [String: Any]
+            boss.removeValue(forKey: "transitionRecovery")
+            root["boss"] = boss
+        } == .missingField("boss.transitionRecovery"))
+
+        #expect(Self.mutated { root in
+            var boss = root["boss"] as! [String: Any]
+            var attacks = boss["attacks"] as! [String: Any]
+            var ir = attacks["independentReview"] as! [String: Any]
+            ir["projectiles"] = 6
+            attacks["independentReview"] = ir
+            boss["attacks"] = attacks
+            root["boss"] = boss
+        } == .wrongType("boss.attacks.independentReview.projectiles"))
+    }
+
     /// Decodes `json` and returns the `CombatContentError` it threw, or nil
     /// when decoding unexpectedly succeeds or throws a non-typed error.
     private static func decodingError(json: String) -> CombatContentError? {

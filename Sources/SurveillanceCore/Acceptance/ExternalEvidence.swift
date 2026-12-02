@@ -5,19 +5,28 @@ public struct PlaytestSessionRecord: Equatable, Sendable {
     public var describedExposureCorrectly: Bool
     public var beganVoluntaryReplay: Bool
     public var competentRunDurationMinutes: Double?
+    public var noUnresolvedConfusion: Bool?
+    public var identifiedSurveillanceAsDefining: Bool?
+    public var distinguishedRolesWithoutLegend: Bool?
 
     public init(
         participantId: String,
         completedOnboardingWithoutInstruction: Bool,
         describedExposureCorrectly: Bool,
         beganVoluntaryReplay: Bool = false,
-        competentRunDurationMinutes: Double? = nil
+        competentRunDurationMinutes: Double? = nil,
+        noUnresolvedConfusion: Bool? = nil,
+        identifiedSurveillanceAsDefining: Bool? = nil,
+        distinguishedRolesWithoutLegend: Bool? = nil
     ) {
         self.participantId = participantId
         self.completedOnboardingWithoutInstruction = completedOnboardingWithoutInstruction
         self.describedExposureCorrectly = describedExposureCorrectly
         self.beganVoluntaryReplay = beganVoluntaryReplay
         self.competentRunDurationMinutes = competentRunDurationMinutes
+        self.noUnresolvedConfusion = noUnresolvedConfusion
+        self.identifiedSurveillanceAsDefining = identifiedSurveillanceAsDefining
+        self.distinguishedRolesWithoutLegend = distinguishedRolesWithoutLegend
     }
 }
 
@@ -33,34 +42,85 @@ public struct PlaytestEvidence: Equatable, Sendable {
     }
 
     public func gateResults() -> [GatePassRecord] {
+        var results: [GatePassRecord] = []
         switch taskId {
         case "T903":
             let onboardingPass = sessions.filter(\.completedOnboardingWithoutInstruction).count
             let exposurePass = sessions.filter(\.describedExposureCorrectly).count
-            return [
+            results.append(
                 GatePassRecord(
                     gateId: "G-001",
                     passed: sessions.count >= 5 && onboardingPass >= 4,
                     source: .playtest
-                ),
+                )
+            )
+            results.append(
                 GatePassRecord(
                     gateId: "G-002",
                     passed: sessions.count >= 5 && exposurePass >= 4,
                     source: .playtest
                 )
-            ]
+            )
         case "T904":
             let replayPass = sessions.filter(\.beganVoluntaryReplay).count
-            return [
+            results.append(
                 GatePassRecord(
                     gateId: "G-004",
                     passed: sessions.count >= 5 && replayPass >= 3,
                     source: .playtest
                 )
-            ]
+            )
         default:
             return []
         }
+
+        if sessions.count >= 5 {
+            let confusions = sessions.compactMap(\.noUnresolvedConfusion)
+            if confusions.count == sessions.count {
+                results.append(
+                    GatePassRecord(
+                        gateId: "G-003",
+                        passed: confusions.allSatisfy { $0 },
+                        source: .playtest
+                    )
+                )
+            }
+            let durations = sessions.compactMap(\.competentRunDurationMinutes).sorted()
+            if durations.count >= 3 {
+                let mid = durations.count / 2
+                let median = durations.count % 2 == 1
+                    ? durations[mid]
+                    : (durations[mid - 1] + durations[mid]) / 2.0
+                results.append(
+                    GatePassRecord(
+                        gateId: "G-005",
+                        passed: (5.0...8.0).contains(median),
+                        source: .playtest
+                    )
+                )
+            }
+            let surveillance = sessions.compactMap(\.identifiedSurveillanceAsDefining)
+            if surveillance.count == sessions.count {
+                results.append(
+                    GatePassRecord(
+                        gateId: "G-006",
+                        passed: surveillance.filter { $0 }.count >= 4,
+                        source: .playtest
+                    )
+                )
+            }
+            let roles = sessions.compactMap(\.distinguishedRolesWithoutLegend)
+            if roles.count == sessions.count {
+                results.append(
+                    GatePassRecord(
+                        gateId: "G-007",
+                        passed: roles.filter { $0 }.count >= 4,
+                        source: .playtest
+                    )
+                )
+            }
+        }
+        return results
     }
 
     public func canonical() -> CanonicalJSON {

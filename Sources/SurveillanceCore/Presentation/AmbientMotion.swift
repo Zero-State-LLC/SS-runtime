@@ -220,8 +220,8 @@ enum AmbientMotionLoader {
         guard root["animationVersion"] as? String == "animation-civic-seam-001" else {
             throw AmbientMotionError.schemaVersion
         }
-        guard let maxAmbient = intValue(root["maxConcurrentAmbient"]),
-              let maxRare = intValue(root["maxConcurrentRare"]),
+        guard let maxAmbient = JSONScalar.int(root["maxConcurrentAmbient"]),
+              let maxRare = JSONScalar.int(root["maxConcurrentRare"]),
               let rawRecipes = root["recipes"] as? [[String: Any]],
               !rawRecipes.isEmpty
         else {
@@ -266,21 +266,21 @@ enum AmbientMotionLoader {
               let tier = raw["tier"] as? String, tier == "p0" || tier == "p1" || tier == "p2",
               let language = raw["language"] as? String, !language.isEmpty,
               let reduced = raw["reducedLanguage"] as? String, !reduced.isEmpty,
-              let period = uintValue(raw["periodTicks"]), period > 0,
-              let duration = uintValue(raw["durationTicks"]), duration > 0, duration <= period,
-              let chance = intValue(raw["chancePercent"]), chance >= 0, chance <= 100,
-              let housingLocked = raw["housingTransformLocked"] as? Bool,
-              let translate = raw["translateHousing"] as? Bool,
-              let rotate = raw["rotateHousing"] as? Bool,
-              let impliesGameplay = raw["impliesGameplay"] as? Bool,
-              let impliesCollision = raw["impliesCollision"] as? Bool,
-              let impliesReward = raw["impliesReward"] as? Bool,
-              let impliesEnemy = raw["impliesEnemy"] as? Bool,
-              let impliesObjective = raw["impliesObjective"] as? Bool,
+              let period = JSONScalar.uint64(raw["periodTicks"]), period > 0,
+              let duration = JSONScalar.uint64(raw["durationTicks"]), duration > 0, duration <= period,
+              let chance = JSONScalar.int(raw["chancePercent"]), chance >= 0, chance <= 100,
+              let housingLocked = JSONScalar.bool(raw["housingTransformLocked"]),
+              let translate = JSONScalar.bool(raw["translateHousing"]),
+              let rotate = JSONScalar.bool(raw["rotateHousing"]),
+              let impliesGameplay = JSONScalar.bool(raw["impliesGameplay"]),
+              let impliesCollision = JSONScalar.bool(raw["impliesCollision"]),
+              let impliesReward = JSONScalar.bool(raw["impliesReward"]),
+              let impliesEnemy = JSONScalar.bool(raw["impliesEnemy"]),
+              let impliesObjective = JSONScalar.bool(raw["impliesObjective"]),
               let salience = raw["salience"] as? String,
-              let combat = raw["requiresCombatNearby"] as? Bool,
-              let beam = raw["requiresBeamCrossing"] as? Bool,
-              let pauses = raw["pausesWhenCaptainTelegraph"] as? Bool
+              let combat = JSONScalar.bool(raw["requiresCombatNearby"]),
+              let beam = JSONScalar.bool(raw["requiresBeamCrossing"]),
+              let pauses = JSONScalar.bool(raw["pausesWhenCaptainTelegraph"])
         else {
             throw AmbientMotionError.invalidJSON
         }
@@ -314,18 +314,5 @@ enum AmbientMotionLoader {
             requiresBeamCrossing: beam,
             pausesWhenCaptainTelegraph: pauses
         )
-    }
-
-    private static func intValue(_ value: Any?) -> Int? {
-        if let value = value as? Int { return value }
-        if let value = value as? NSNumber { return value.intValue }
-        return nil
-    }
-
-    private static func uintValue(_ value: Any?) -> UInt64? {
-        if let value = value as? UInt64 { return value }
-        if let value = value as? Int, value >= 0 { return UInt64(value) }
-        if let value = value as? NSNumber, value.intValue >= 0 { return value.uint64Value }
-        return nil
     }
 }

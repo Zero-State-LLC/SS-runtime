@@ -1,5 +1,4 @@
 import AVFoundation
-import CoreHaptics
 import SurveillanceCore
 import UIKit
 
@@ -34,7 +33,7 @@ final class AudioEngine {
         }
     }
 
-    private var engine: AVAudioEngine?
+    nonisolated(unsafe) private var engine: AVAudioEngine?
     private var voices: [PitchedVoice] = []
     private var pcmBuffers: [String: AVAudioPCMBuffer] = [:]
     private let effectPool = EffectVoicePool()
@@ -51,7 +50,6 @@ final class AudioEngine {
     private(set) var musicDropped = false
     private var dropGeneration = 0
 
-    private var haptics: CHHapticEngine?
     private let impactLight = UIImpactFeedbackGenerator(style: .light)
     private let impactRigid = UIImpactFeedbackGenerator(style: .rigid)
     private let impactHeavy = UIImpactFeedbackGenerator(style: .heavy)
@@ -61,7 +59,6 @@ final class AudioEngine {
     private let deliveredGainDb: [String: Double]
 
     private(set) var missingCueIds: Set<String> = []
-    private(set) var pitchedCuesPlayed: [(audioId: String, cents: Int)] = []
     private(set) var interrupted = false
     private var suspended = false
     private var cueTasks: [UUID: Task<Void, Never>] = [:]
@@ -82,16 +79,23 @@ final class AudioEngine {
         if let observer = interruptionObserver {
             NotificationCenter.default.removeObserver(observer)
         }
+        engine?.stop()
     }
 
     /// Pre-decodes delivered short SFX into RAM once before play begins so the
-    /// first hit of each cue never touches disk on a 60 Hz frame.
+    /// first hit of each cue never touches disk on a 60 Hz frame. The hardware
+    /// `AVAudioEngine` graph starts lazily on the first audible cue (`play(_:)`),
+    /// avoiding unnecessary CoreAudio IO graph spin-up in muted or headless runs.
     func preloadEffects() {
         for (assetId, path) in deliveredPaths {
             if assetId.hasPrefix("music_") || assetId.hasPrefix("ambience_") { continue }
             _ = pcmBuffer(for: assetId, path: path)
         }
-        startEngineIfNeeded()
+    }
+
+    func tearDown() {
+        reset()
+        engine?.stop()
     }
 
     private func configureSession() {
@@ -122,9 +126,6 @@ final class AudioEngine {
     }
 
     private func prepareHaptics() {
-        guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else { return }
-        haptics = try? CHHapticEngine()
-        try? haptics?.start()
         impactLight.prepare()
         impactRigid.prepare()
         impactHeavy.prepare()
@@ -189,7 +190,6 @@ final class AudioEngine {
         ambience?.stop()
         ambience = nil
         musicStarted = false
-        haptics?.stop(completionHandler: nil)
     }
 
     // MARK: - Frame
@@ -293,24 +293,17 @@ final class AudioEngine {
         startEngineIfNeeded()
         // Pick an idle voice channel, or let `effectPool` steal the lowest-priority
         // oldest voice first so its `stop()` frees a channel deterministically.
-        var chosen = voices.first { !$0.isPlaying }
-        if chosen == nil {
-            // Admitting with a placeholder steals one voice if allowed, freeing a slot.
-            var freed: PitchedVoice?
-            guard effectPool.admit(
-                priority: cue.priority,
-                isPlaying: { freed?.isPlaying ?? false },
-                stop: { freed?.stop() }
-            ) else { return }
-            chosen = voices.first { !$0.isPlaying } ?? voices[0]
-            freed = chosen
-        } else {
-            let voice = chosen!
-            guard effectPool.admit(priority: cue.priority, isPlaying: { voice.isPlaying }, stop: { voice.stop() }) else {
-                return
-            }
+        final class VoiceSlot { weak var voice: PitchedVoice? }
+        let slot = VoiceSlot()
+        slot.voice = voices.first { !$0.isPlaying }
+        guard effectPool.admit(priority: cue.priority,
+            isPlaying: { slot.voice?.isPlaying ?? false },
+            stop: { slot.voice?.stop() }
+        ) else { return }
+        if slot.voice == nil {
+            slot.voice = voices.first { !$0.isPlaying }
         }
-        guard let voice = chosen else { return }
+        guard let voice = slot.voice else { return }
         let rate: Float
         if let variant = cue.variant, variant > 0 {
             rate = min(2.0, 1.0 + Float(variant) * 0.06)
@@ -319,9 +312,6 @@ final class AudioEngine {
         }
         let volume = mix.master * mix.effects * linearGain(for: cue.audioId)
         voice.play(buffer: buffer, cents: cue.pitchCents, rate: rate, volume: volume)
-        if cue.pitchCents != 0 {
-            pitchedCuesPlayed.append((cue.audioId, cue.pitchCents))
-        }
     }
 
     private func pcmBuffer(for assetId: String, path: String) -> AVAudioPCMBuffer? {

@@ -1,14 +1,3 @@
-public enum Handedness: String, Equatable, Sendable, Codable, CaseIterable {
-    case right
-    case left
-}
-
-public enum HUDScaleSetting: Int, Equatable, Sendable, CaseIterable, Codable {
-    case standard = 1000
-    case large = 1150
-    case extraLarge = 1300
-}
-
 public struct HUDLayoutValidation: Equatable, Sendable {
     public var clippedElements: [String]
     public var controlsMeetTouchTarget: Bool
@@ -187,7 +176,7 @@ public enum HUDLayout {
     }
     public static let integrityNotchCount = 3
     public static let integrityNotchPersistTicks: UInt64 = 90
-    public static let firstEncounterCameraCopy = "MOVE TOWARD A CAMERA TO SHOOT IT • 3 HITS • DESTRUCTION ADDS EXPOSURE"
+    public static let firstEncounterCameraCopy = TutorialCopy.firstEncounterCamera
 
     public static func integrityNotchFilled(integrity: Int, index: Int) -> Bool {
         index >= 0 && index < integrityNotchCount && index < max(0, integrity)
@@ -197,8 +186,8 @@ public enum HUDLayout {
         remainingTicks <= 0 ? 0 : (remainingTicks + 59) / 60
     }
 
-    public static let cameraObjectiveTotal = 8
-    public static let networkBlackoutAccolade = "NETWORK BLACKOUT 8/8"
+    public static let cameraObjectiveTotal = CameraObjectiveRules.total
+    public static let networkBlackoutAccolade = CameraObjectiveRules.networkBlackoutAccolade
 
     public static func cameraObjectiveVisible(destroyed: Int, damaged: Bool, pinned: Bool = false) -> Bool {
         pinned || damaged || destroyed > 0
@@ -329,8 +318,8 @@ public enum HUDLayout {
         }
     }
 
-    public static let lockedExtractionCopy = "DEFEAT THE CURRENT AUTHORITY"
-    public static let phoenixStepsOpenCopy = "PHOENIX STEPS OPEN"
+    public static let lockedExtractionCopy = TutorialCopy.lockedExtraction
+    public static let phoenixStepsOpenCopy = TutorialCopy.phoenixStepsOpen
 
     /// hud-tutorial-001 §Exact copy: current graph node, locked Extraction contact, or armed Extraction.
     public static func combatObjectiveCopy(
@@ -352,221 +341,5 @@ public enum HUDLayout {
 
     private static func reflect(_ rect: HUDRect, _ handedness: Handedness) -> HUDRect {
         handedness == .left ? rect.reflected() : rect
-    }
-}
-
-public enum TutorialPhase: Equatable, Sendable {
-    case move
-    case field
-    case contact
-    case cameraDamage
-    case upgrade
-    case complete
-}
-
-public struct TutorialState: Equatable, Sendable {
-    /// hud-tutorial-001: a card's visual duration is measured per card, so the
-    /// counter restarts whenever the phase does.
-    public var phase: TutorialPhase {
-        didSet { if phase != oldValue { phaseVisibleTicks = 0 } }
-    }
-    public var displacementUnits: Int
-    public var fieldTicks: Int
-    public var noContactTicks: Int
-    public var cameraEligibleTicks: Int
-    public var lockdownPreempts: Bool
-    /// D-119. Outranks Lockdown and Extraction. Presentation only: it is not
-    /// in the gameplay digest, and setting it does not advance `phase`.
-    public var lethalWarningPreempts: Bool
-    /// hud-tutorial-001: "Higher safety messages (lethal warning, Lockdown,
-    /// Extraction) temporarily replace it without changing tutorial progress."
-    /// Lockdown and the lethal warning have their own flags; this carries the
-    /// Extraction pair.
-    public var extractionPreempts: ExtractionPrompt?
-    /// Ticks the current card has been presented, capped so the counter cannot
-    /// run away on a long phase.
-    public private(set) var phaseVisibleTicks: Int
-
-    /// The two Extraction messages the copy table defines.
-    public enum ExtractionPrompt: Equatable, Sendable {
-        /// Player is in contact with a locked Extraction: show the prerequisite.
-        case lockedContact
-        /// Extraction is armed and open.
-        case armed
-    }
-
-    /// hud-tutorial-001: "Each card has a maximum visual duration of 300 ticks,
-    /// but its completion condition remains authoritative where specified."
-    public static let maxCardTicks = 300
-
-    public init() {
-        phase = .move
-        displacementUnits = 0
-        fieldTicks = 0
-        noContactTicks = 0
-        cameraEligibleTicks = 0
-        lockdownPreempts = false
-        lethalWarningPreempts = false
-        extractionPreempts = nil
-        phaseVisibleTicks = 0
-    }
-
-    /// True when `copy` is a safety message rather than a tutorial card.
-    ///
-    /// The tutorial setting hides tutorial cards. It must never hide the
-    /// lethal warning, Lockdown, or Extraction.
-    public var copyIsSafetyMessage: Bool {
-        lethalWarningPreempts || lockdownPreempts || extractionPreempts != nil
-    }
-
-    /// Advance the current card's visual duration by one presented tick.
-    public mutating func notePresentedTick() {
-        if phaseVisibleTicks < Self.maxCardTicks { phaseVisibleTicks += 1 }
-    }
-
-    public var copy: String {
-        // Safety messages are read before the cap: the maximum visual duration
-        // governs tutorial cards, and a Lockdown that expired off-screen after
-        // five seconds would be a safety regression, not a tutorial one.
-        if lethalWarningPreempts { return LethalWarning.card }
-        if lockdownPreempts { return "LOCKDOWN" }
-        if let extractionPreempts {
-            switch extractionPreempts {
-            case .lockedContact: return HUDLayout.lockedExtractionCopy
-            case .armed: return HUDLayout.phoenixStepsOpenCopy
-            }
-        }
-        // The card retires once it has had its maximum visual duration. The
-        // phase is untouched, so the completion condition stays authoritative.
-        if phaseVisibleTicks >= Self.maxCardTicks { return "" }
-        switch phase {
-        case .move: return "MOVE"
-        case .field: return "CAMERA FIELDS RAISE EXPOSURE"
-        case .contact: return "BREAK LINE OF SIGHT TO RECOVER"
-        case .cameraDamage: return HUDLayout.firstEncounterCameraCopy
-        case .upgrade: return "CHOOSE ONE COUNTERMEASURE"
-        case .complete: return ""
-        }
-    }
-
-    public mutating func noteDisplacement(_ units: Int) {
-        displacementUnits += max(0, units)
-        if phase == .move, displacementUnits >= 96 {
-            phase = .field
-        }
-    }
-
-    public mutating func noteCameraInViewport() {
-        guard phase == .field else { return }
-        fieldTicks += 1
-        if fieldTicks >= 60 { phase = .contact }
-    }
-
-    public mutating func noteContact(_ contacting: Bool) {
-        if phase == .field, contacting {
-            phase = .contact
-        }
-        if phase == .contact {
-            if contacting {
-                noContactTicks = 0
-            } else {
-                noContactTicks += 1
-                if noContactTicks >= 30 { phase = .cameraDamage }
-            }
-        }
-    }
-
-    public mutating func noteCameraTargetable() {
-        if phase == .contact || phase == .field {
-            phase = .cameraDamage
-        }
-        if phase == .cameraDamage {
-            cameraEligibleTicks += 1
-            if cameraEligibleTicks >= 300 { phase = .upgrade }
-        }
-    }
-
-    public mutating func noteCameraImpact() {
-        if phase == .cameraDamage { phase = .upgrade }
-    }
-
-    public mutating func noteMobAComplete() {
-        phase = .upgrade
-    }
-
-    public mutating func noteUpgradeSelected() {
-        if phase == .upgrade { phase = .complete }
-    }
-}
-
-/// The world camera (`arena-layout.md` "Camera and viewport framing").
-///
-/// D-094 (arena `-004`) tightened the framing from 896 × 414 to 704 × 326
-/// world units, so every actor draws about 27% larger. Presentation only:
-/// the simulation's own view tests use `RulesViewport`, which keeps the
-/// pre-D-094 box so no rule changes.
-public struct PresentationCamera: Equatable, Sendable {
-    public static let visibleWidth = 704
-    public static let visibleHeight = 326
-    public static let deadZoneWidth = 76
-    public static let deadZoneHeight = 50
-    public static let maxLookAhead = 76
-    /// Look-ahead actually applied along the heading; within `maxLookAhead`.
-    public static let lookAhead = 48
-
-    public var center: VecI
-
-    public static func follow(player: VecI, heading: VecQ8, bounds: ArenaManifest.Bounds) -> PresentationCamera {
-        PresentationCamera(
-            center: centre(
-                player: player,
-                heading: heading,
-                bounds: bounds,
-                width: visibleWidth,
-                height: visibleHeight
-            )
-        )
-    }
-
-    /// Follow arithmetic for a view of any size: look-ahead along the
-    /// heading's x sign, then clamped so the view stays inside the arena.
-    static func centre(player: VecI, heading: VecQ8, bounds: ArenaManifest.Bounds, width: Int, height: Int) -> VecI {
-        let look = heading != .zero ? min(maxLookAhead, lookAhead) : 0
-        let dirX = heading.x.raw >= 0 ? 1 : -1
-        var x = player.x + dirX * look
-        var y = player.y
-        let halfW = width / 2
-        let halfH = height / 2
-        x = min(max(x, bounds.minX + halfW), bounds.maxX - halfW)
-        y = min(max(y, bounds.minY + halfH), bounds.maxY - halfH)
-        return VecI(x: x, y: y)
-    }
-
-    /// True when `point` lies inside the view centred on `center`.
-    public static func contains(_ point: VecI, center: VecI) -> Bool {
-        abs(point.x - center.x) <= visibleWidth / 2 && abs(point.y - center.y) <= visibleHeight / 2
-    }
-}
-
-/// The view box the simulation's rules test against: spawn fairness
-/// (`arena.md` § 8, "outside the current viewport") and the T1 tutorial's
-/// "Camera in view" trigger.
-///
-/// D-094 is presentation only and states that the viewport change touches
-/// no rule. These two tests are authoritative (they reach the digest), so
-/// they keep the pre-D-094 896 × 414 box rather than following the camera.
-/// The 704 × 326 view always lies inside this box (same follow, smaller
-/// half-sizes, both clamped to the arena), so a socket outside it is also
-/// outside what the player sees: the offscreen-spawn guarantee only gets
-/// stricter.
-public enum RulesViewport {
-    public static let width = 896
-    public static let height = 414
-
-    public static func box(player: VecI, heading: VecQ8, bounds: ArenaManifest.Bounds) -> AABB {
-        AABB(
-            center: PresentationCamera.centre(player: player, heading: heading, bounds: bounds, width: width, height: height),
-            halfSize: VecI(x: width / 2, y: height / 2)
-        )
     }
 }

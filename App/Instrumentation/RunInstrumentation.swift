@@ -85,6 +85,12 @@ public final class FrameTimeCollector {
         )
     }
 
+    public func noteDiscontinuity() {
+        lock.lock()
+        lastTimestamp = nil
+        lock.unlock()
+    }
+
     public func reset() {
         lock.lock()
         frameTimesMs.removeAll(keepingCapacity: true)
@@ -150,7 +156,7 @@ public final class RunInstrumentation {
         if peakSimulationTelemetry == nil || sample.entities.totalLive > peakSimulationTelemetry!.entities.totalLive {
             peakSimulationTelemetry = sample
         }
-        if state.outcome != .playing {
+        if state.outcome.isTerminal {
             terminalTelemetry = sample
         }
     }

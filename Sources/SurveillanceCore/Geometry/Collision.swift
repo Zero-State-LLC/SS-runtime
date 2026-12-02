@@ -186,6 +186,42 @@ public enum Collision {
         let angle = Cordic.atan2Milli(y: dy, x: dx)
         return MilliDeg.absDelta(angle, headingMilli) <= halfFieldMilli
     }
+
+    /// Squared distance from whole-unit point `p` to `box`; 0 inside.
+    public static func pointBoxDistanceSquared(_ p: (Int64, Int64), box: AABB) -> Int64 {
+        let dx = max(Int64(box.minX) - p.0, 0, p.0 - Int64(box.maxX))
+        let dy = max(Int64(box.minY) - p.1, 0, p.1 - Int64(box.maxY))
+        return dx * dx + dy * dy
+    }
+
+    /// Squared distance from whole-unit segment `a -> b` to `box`, rounded up; 0 when they meet.
+    public static func segmentBoxDistanceSquared(_ a: (Int64, Int64), _ b: (Int64, Int64), box: AABB) -> Int64 {
+        if segmentIntersects(
+            VecI(x: Int(a.0), y: Int(a.1)).asQ8,
+            VecI(x: Int(b.0), y: Int(b.1)).asQ8,
+            box: box
+        ) {
+            return 0
+        }
+        func pointSegment(_ p: (Int64, Int64)) -> Int64 {
+            let dx = b.0 - a.0, dy = b.1 - a.1
+            let len2 = dx * dx + dy * dy
+            let ax = p.0 - a.0, ay = p.1 - a.1
+            if len2 == 0 { return ax * ax + ay * ay }
+            let dot = ax * dx + ay * dy
+            if dot <= 0 { return ax * ax + ay * ay }
+            if dot >= len2 { return (p.0 - b.0) * (p.0 - b.0) + (p.1 - b.1) * (p.1 - b.1) }
+            let cross = dx * ay - dy * ax
+            return (cross * cross + len2 - 1) / len2
+        }
+        let corners: [(Int64, Int64)] = [
+            (Int64(box.minX), Int64(box.minY)),
+            (Int64(box.maxX), Int64(box.minY)),
+            (Int64(box.minX), Int64(box.maxY)),
+            (Int64(box.maxX), Int64(box.maxY))
+        ]
+        return ([pointBoxDistanceSquared(a, box: box), pointBoxDistanceSquared(b, box: box)] + corners.map(pointSegment)).min()!
+    }
 }
 
 extension String {

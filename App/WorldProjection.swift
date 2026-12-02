@@ -41,3 +41,12 @@ enum WorldProjection {
         return 0.25 - (sum / 4600.0) * 0.45
     }
 }
+
+extension CGPoint {
+    init(q8: VecQ8) {
+        self.init(
+            x: CGFloat(q8.x.raw) / CGFloat(Q8.scale),
+            y: CGFloat(q8.y.raw) / CGFloat(Q8.scale)
+        )
+    }
+}

@@ -295,7 +295,7 @@ public struct AudioProjector: Equatable, Sendable {
     }
 
     public static func musicState(_ world: AudioWorldQuery) -> MusicState {
-        if world.outcome == .success || world.outcome == .failure || world.outcome == .invalid {
+        if world.outcome.isTerminal {
             return .terminal
         }
         if world.extractionArmed { return .extraction }

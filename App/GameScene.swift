@@ -3,388 +3,6 @@ import SurveillanceCore
 import UIKit
 import os
 
-final class GameSession {
-    private(set) var simulation: Simulation
-    /// Exact post-collision travel, presentation-only; whole-unit counters lose slow analog motion.
-    private var playerMovedLastStep: Bool?
-    private var cameraHUD = CameraHUDProjector()
-    private var heatCaption = HeatCaptionProjector()
-    /// D-083 heat caption, derived from the tick's events; nil when none shows.
-    private(set) var reinforcementCopy: String?
-    /// D-101 quiet-approach tag and captions, read from the authoritative latch.
-    private var quietApproach = QuietApproachProjector()
-    private(set) var quietFrame = QuietApproachProjector.Frame(tagVisible: true, caption: nil)
-    /// D-089 "first unaware enemy on screen" copy, derived from the snapshot.
-    private var awarenessHint = AwarenessHintProjector()
-    private(set) var awarenessHintCopy: String?
-    private var audioProjector = AudioProjector()
-    /// Hurt, stagger, and defeat clips driven by authoritative events.
-    private var reactions = (try? ReactionClipTracker.bundled()) ?? .empty
-    /// Last tick's audio projection, consumed by the device layer.
-    private(set) var audio = AudioProjection.silent
-    /// D-094 on-screen caption stack, fed from each tick's captioned cues.
-    private(set) var captionBoard = CaptionBoard()
-    var audioSettings: PresentationAudioSettings = .enabled
-    private(set) var cameraHUDProjection = CameraHUDProjection(
-        notchesVisible: false,
-        notchFilled: [false, false, false],
-        tamperVisible: false,
-        tamperCopy: ""
-    )
-    private(set) var terminalReceiptStored = false
-    /// D-088: the last step's authoritative events, for the VFX layer. Read
-    /// after the step; never fed back.
-    private(set) var lastEvents: [AuthoritativeEvent] = []
-    /// D-083 reinforcements granted to waves that started in the last tick.
-    private(set) var lastHeatReinforcements = 0
-    var moveX: Int16 = 0
-    var moveY: Int16 = 0
-    var dodgePressed = false
-    var pendingUpgradeChoice: UInt8?
-    /// `run-shell.md` § 10.2: every command that advanced this run, in tick
-    /// order, so a successful run can be stored and replayed as the ghost.
-    /// Written after each step; never read back into the simulation.
-    private(set) var commandLog: [PlayerCommand] = []
-    var damageDiagnosticsEnabled = false
-    var damageViewCenter: VecQ8?
-    private(set) var damageDiagnostics: [DamageDiagnostic] = []
-    private(set) var droppedDamageDiagnostics = 0
-    private(set) var latestDamageDiagnostics: [DamageDiagnostic] = []
-    /// True once a debug scenario has written authoritative state directly.
-    /// Such a run cannot be replayed from its commands, so it is never stored
-    /// as a best.
-    private(set) var scenarioSeeded = false
-    /// D-095 medals and D-097/D-098 feel. Fed after each step; never read by
-    /// the simulation.
-    private(set) var feel = FeelPassPresenter()
-    var use25DCameraSpaceFacing = false
-    private var playerSettleStartTick: UInt64?
-    private var playerSettleDirection: String?
-    private var cachedSnapshot: PresentationSnapshot?
-
-    /// `run-shell.md` § 14 (D-107): the authoritative state after the tick the
-    /// Captain activated, kept in memory for its seed only and never written
-    /// to disk. Rehearse Court resumes from it.
-    struct CourtSnapshot {
-        let seed: UInt64
-        let simulation: Simulation
-        let commandLog: [PlayerCommand]
-    }
-    private(set) var courtSnapshot: CourtSnapshot?
-    /// True once the Captain is active in the current run or rehearsal.
-    private(set) var courtReached = false
-    /// The tick the Court began in the current run or rehearsal.
-    private(set) var courtStartTick: UInt64?
-    /// § 14.3: a rehearsal is not a run. It is never archived, stored as a
-    /// best, or awarded medals.
-    private(set) var isRehearsal = false
-
-    init(simulation: Simulation) { self.simulation = simulation }
-
-    init(seed: UInt64 = 1) {
-        simulation = try! Simulation.make(seed: seed)
-    }
-
-#if DEBUG
-    // Opt-in coarse diagnostics only. No clocks or sample accumulation when disabled.
-    var benchmarkStepTimingEnabled = false
-    private(set) var benchmarkStepTimings: [String: Double] = [:]
-#endif
-
-    func step() {
-#if DEBUG
-        var stageStart = benchmarkStepTimingEnabled ? CFAbsoluteTimeGetCurrent() : 0
-        var stageTimes: [String: Double] = [:]
-        func markStage(_ name: String) {
-            guard benchmarkStepTimingEnabled else { return }
-            let now = CFAbsoluteTimeGetCurrent()
-            stageTimes[name] = now - stageStart
-            stageStart = now
-        }
-        defer { if benchmarkStepTimingEnabled { benchmarkStepTimings = stageTimes } }
-#endif
-        let tick = simulation.state.tick + 1
-        let diagnosticBefore = damageDiagnosticsEnabled ? simulation.state : nil
-        let enemiesBefore = simulation.state.enemies
-        let playerPositionBefore = simulation.state.player.position
-        feel.willStep(simulation.state)
-        let result: TickResult
-        var command: PlayerCommand?
-        if simulation.state.upgrade.pending {
-            if let choice = pendingUpgradeChoice {
-                command = PlayerCommand(
-                    tick: tick,
-                    moveX: 0,
-                    moveY: 0,
-                    dodgePressed: false,
-                    upgradeChoiceIndex: choice
-                )
-                pendingUpgradeChoice = nil
-            }
-        } else {
-            command = PlayerCommand(
-                tick: tick,
-                moveX: moveX,
-                moveY: moveY,
-                dodgePressed: dodgePressed
-            )
-        }
-#if DEBUG
-        markStage("commandAndFeelBefore")
-#endif
-        result = simulation.step(command: command)
-#if DEBUG
-        markStage("simulation")
-#endif
-        if simulation.state.tick == tick {
-            let movedNow = simulation.state.player.position != playerPositionBefore
-            let wasMoving = playerMovedLastStep == true
-            playerMovedLastStep = movedNow
-            let dir = use25DCameraSpaceFacing
-                ? ClipFrameLibrary.cameraSpaceDirection(forFacing: simulation.state.player.facing)
-                : ClipFrameLibrary.direction(forFacing: simulation.state.player.facing)
-            if wasMoving && !movedNow {
-                playerSettleStartTick = simulation.state.tick
-                playerSettleDirection = dir
-            } else if movedNow || simulation.state.player.dodgeActiveRemaining > 0 || simulation.state.outcome.isTerminal {
-                playerSettleStartTick = nil
-                playerSettleDirection = nil
-            }
-        }
-        lastEvents = result.events
-        latestDamageDiagnostics = diagnosticBefore.map {
-            DamageDiagnostic.capture(before: $0, after: simulation.state, events: result.events)
-        } ?? []
-        for index in latestDamageDiagnostics.indices {
-            latestDamageDiagnostics[index].viewCenterBefore = damageViewCenter.map(DamageDiagnostic.Point.init)
-        }
-        damageDiagnostics.append(contentsOf: latestDamageDiagnostics)
-        if damageDiagnostics.count > 512 {
-            let excess = damageDiagnostics.count - 512
-            droppedDamageDiagnostics += excess
-            damageDiagnostics.removeFirst(excess)
-        }
-        // Log only a command the simulation consumed: one that advanced the
-        // tick. A held upgrade gate and a finished run do not advance.
-        if let command, simulation.state.tick == tick {
-            commandLog.append(command)
-        }
-        // § 14.2: the Captain is installed on the tick `bossActivated` is
-        // emitted, so the first step with a boss runtime is that tick.
-        if !courtReached, simulation.state.bossRuntime != nil {
-            courtReached = true
-            courtStartTick = simulation.state.tick
-            if !isRehearsal {
-                courtSnapshot = CourtSnapshot(seed: simulation.state.seed, simulation: simulation, commandLog: commandLog)
-            }
-        }
-#if DEBUG
-        markStage("diagnosticsAndCommandLog")
-#endif
-        let reactionDirection = use25DCameraSpaceFacing
-            ? ClipFrameLibrary.cameraSpaceDirection(forFacing: simulation.state.player.facing)
-            : ClipFrameLibrary.direction(forFacing: simulation.state.player.facing)
-        reactions.ingest(result, previousEnemies: enemiesBefore, currentEnemies: simulation.state.enemies,
-                         playerDirection: reactionDirection)
-#if DEBUG
-        markStage("reactions")
-#endif
-        applyCameraHUD(result)
-        lastHeatReinforcements = HeatCaptionProjector.reinforcements(
-            events: result.events,
-            detection: simulation.state.exposure.detectionState,
-            heat: simulation.state.content.heat,
-            signalJammer: simulation.state.upgrade.signalJammer
-        )
-        reinforcementCopy = heatCaption.project(
-            tick: result.tick,
-            events: result.events,
-            detection: simulation.state.exposure.detectionState,
-            heat: simulation.state.content.heat,
-            signalJammer: simulation.state.upgrade.signalJammer
-        )
-        quietFrame = quietApproach.project(tick: result.tick, events: result.events, state: simulation.state)
-        feel.didStep(events: result.events, enemiesBefore: enemiesBefore, state: simulation.state)
-#if DEBUG
-        markStage("hudCaptionsQuietFeel")
-#endif
-        applyAudio(result)
-        audio = feel.decorate(audio)
-        captionBoard.ingest(tick: result.tick, cues: audio.captionCues)
-#if DEBUG
-        markStage("audioAndCaptionBoard")
-#endif
-        awarenessHintCopy = awarenessHint.project(simulation.state)
-#if DEBUG
-        markStage("awarenessSnapshotAndHint")
-#endif
-        cachedSnapshot = nil
-        persistTerminalReceiptIfNeeded()
-#if DEBUG
-        markStage("terminalReceipt")
-#endif
-    }
-
-    private func persistTerminalReceiptIfNeeded() {
-        guard !terminalReceiptStored, simulation.state.outcome.isTerminal else { return }
-        if (try? ReceiptStore.persistTerminalReceipt(for: simulation.state)) != nil {
-            terminalReceiptStored = true
-        }
-    }
-
-    func restartRun(seed: UInt64 = 1) {
-        simulation = try! Simulation.make(seed: seed)
-        commandLog = []
-        if courtSnapshot?.seed != seed { courtSnapshot = nil }
-        isRehearsal = false
-        courtReached = false
-        courtStartTick = nil
-        resetPresentation()
-    }
-
-    /// § 14.2: resume from the Court snapshot. False when there is none.
-    @discardableResult
-    func beginRehearsal() -> Bool {
-        guard let snapshot = courtSnapshot else { return false }
-        simulation = snapshot.simulation
-        commandLog = snapshot.commandLog
-        isRehearsal = true
-        courtReached = true
-        courtStartTick = simulation.state.tick
-        resetPresentation()
-        // § 14.3: never archived. The receipt guard reads this flag.
-        terminalReceiptStored = true
-        feel.observe(simulation.state)
-        return true
-    }
-
-    /// Everything a new run or a rehearsal starts without: presentation
-    /// projectors, diagnostics and held input. Authoritative state is set by
-    /// the caller.
-    private func resetPresentation() {
-        cachedSnapshot = nil
-        playerMovedLastStep = nil
-        playerSettleStartTick = nil
-        playerSettleDirection = nil
-        damageDiagnostics = []
-        latestDamageDiagnostics = []
-        droppedDamageDiagnostics = 0
-        lastEvents = []
-        scenarioSeeded = false
-        terminalReceiptStored = false
-        audioProjector.reset()
-        captionBoard.reset()
-        heatCaption.reset()
-        reinforcementCopy = nil
-        quietApproach.reset()
-        quietFrame = QuietApproachProjector.Frame(tagVisible: true, caption: nil)
-        awarenessHint.reset()
-        awarenessHintCopy = nil
-        feel.reset()
-        reactions.reset()
-        audio = AudioProjection.silent
-        pendingUpgradeChoice = nil
-        moveX = 0
-        moveY = 0
-        dodgePressed = false
-    }
-
-    /// audio-haptics-001: presentation projects authoritative events and never
-    /// feeds anything back into the simulation.
-    private func applyAudio(_ result: TickResult) {
-        audio = audioProjector.project(
-            tick: result.tick,
-            events: result.events,
-            world: AudioWorldQuery.from(simulation.state),
-            settings: audioSettings,
-            lethalWarning: simulation.state.tutorial.lethalWarningPreempts
-        )
-    }
-
-    private func applyCameraHUD(_ result: TickResult) {
-        let state = simulation.state
-        let selected = Targeting.select(
-            player: state.player,
-            enemies: state.enemies,
-            cameras: state.cameras,
-            solids: state.liveSolids,
-            unawarePatrolRange: state.content.patrol.sightUnits
-        )
-        var query = CameraHUDQuery.none
-        if let selected, let camera = state.cameras.first(where: { $0.entityId == selected.0 }) {
-            query = CameraHUDQuery(
-                targetIntegrity: camera.integrity,
-                damageable: camera.isDamageable,
-                targeted: true,
-                inRange: true,
-                damaged: camera.integrity < 3
-            )
-        }
-        cameraHUDProjection = cameraHUD.project(tick: result.tick, events: result.events, query: query)
-    }
-
-#if DEBUG
-    func seedScenario(_ scenario: String) -> Bool {
-        let seeded = simulation.debug_seedScenario(scenario)
-        if seeded {
-            cachedSnapshot = nil
-            scenarioSeeded = true
-            playerMovedLastStep = nil
-            feel.observe(simulation.state)
-        }
-        return seeded
-    }
-#endif
-
-    var snapshot: PresentationSnapshot {
-        if let cachedSnapshot,
-           cachedSnapshot.tick == simulation.state.tick,
-           cachedSnapshot.outcome == simulation.state.outcome,
-           cachedSnapshot.upgradePending == simulation.state.upgrade.pending,
-           cachedSnapshot.playerIntegrity == simulation.state.player.integrity,
-           cachedSnapshot.enemies.count == simulation.state.enemies.filter(\.alive).count,
-           cachedSnapshot.camerasDestroyed == simulation.state.destructions.count
-        {
-            return cachedSnapshot
-        }
-        var built = PresentationSnapshot(simulation.state)
-        if use25DCameraSpaceFacing {
-            let pDir = ClipFrameLibrary.cameraSpaceDirection(forFacing: simulation.state.player.facing)
-            built.playerDirection = pDir
-            built.player.direction = pDir
-            let velocityById = Dictionary(
-                uniqueKeysWithValues: simulation.state.enemies.filter(\.alive).map { ($0.id, $0.velocity) }
-            )
-            for idx in built.enemies.indices {
-                if let vel = velocityById[built.enemies[idx].id] {
-                    built.enemies[idx].direction = ClipFrameLibrary.cameraSpaceDirection(forFacing: vel)
-                }
-            }
-        }
-        if let moved = playerMovedLastStep,
-           built.playerClipId == "player_idle" || built.playerClipId == "player_move" {
-            built.playerClipId = moved ? "player_move" : "player_idle"
-        }
-        built.combatFeedback = simulation.combatFeedback
-        reactions.apply(to: &built)
-        // D-125: play `player_settle` for its authored 0.375s (23-tick) window
-        // on move -> idle transition in 2.5D play when no hurt reaction overrides it.
-        if use25DCameraSpaceFacing,
-           built.playerClipId == "player_idle",
-           built.playerReactionClipId == nil,
-           let settleStart = playerSettleStartTick,
-           built.tick >= settleStart,
-           built.tick - settleStart < 23
-        {
-            let dir = playerSettleDirection ?? built.playerDirection
-            built.playerReactionClipId = "player_settle"
-            built.playerReactionOccurrence = ClipOccurrence(direction: dir, startTick: settleStart)
-        }
-        cachedSnapshot = built
-        return built
-    }
-}
-
 final class GameScene: SKScene {
     let session: GameSession
     override init(size: CGSize) {
@@ -407,8 +25,20 @@ final class GameScene: SKScene {
     private let combatFeedbackRenderer = CombatFeedbackRenderer()
     private let instrumentation = RunInstrumentation()
     private let deviceRunTracker = DeviceRunTracker()
+    var consecutiveCompleteRuns: Int { deviceRunTracker.consecutiveCompleteRuns }
+    var currentInstrumentationEvidence: RunInstrumentation.Evidence { instrumentation.evidence() }
     private var terminalEvidenceStored = false
+    private var d021CeilingExported = false
+    nonisolated(unsafe) private var memoryWarningObserver: NSObjectProtocol?
+    nonisolated(unsafe) private var ghostLoadTask: Task<Void, Never>?
     private let renderer = WorldRenderer()
+
+    deinit {
+        if let observer = memoryWarningObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
+        ghostLoadTask?.cancel()
+    }
 #if DEBUG
     private var isLegacyBenchmarkMode = false
 
@@ -485,7 +115,7 @@ final class GameScene: SKScene {
     private var stepAccumulator: TimeInterval = 0
     private let qaEnabled = ProcessInfo.processInfo.arguments.contains("-SSQA")
     private var qaFrames = 0
-    private static let qaLog = Logger(subsystem: "com.zer0state.surveillancesurvivor", category: "device-qa")
+    nonisolated private static let qaLog = Logger(subsystem: "com.zer0state.surveillancesurvivor", category: "device-qa")
     private let hud = HUDRenderer()
     /// D-094 Lockdown tint: world layer only, under the HUD.
     private let lockdownTint = LockdownTintLayer()
@@ -497,6 +127,18 @@ final class GameScene: SKScene {
     var controlLayout: ControlLayout? { hud.controlLayout }
     /// player-controller-001 PC-008: pause creates no simulation ticks.
     private var runPaused = false
+    /// Tracks SwiftUI `scenePhase == .active` so an interruption during the D-098
+    /// intro automatically raises Pause when the intro finishes (`ADR-002`).
+    var sceneIsActive = true
+    private struct IdleDrawKey: Equatable {
+        var tick: UInt64
+        var outcome: RunOutcome
+        var upgradePending: Bool
+        var runCardPresent: Bool
+        var sizeWidth: Int
+        var sizeHeight: Int
+    }
+    private var idleDrawKey: IdleDrawKey?
     /// Raised when the player presses Pause; SwiftUI owns the surface itself.
     var onPauseRequested: (() -> Void)?
     private var settings: PresentationSettings = .defaults
@@ -580,13 +222,15 @@ final class GameScene: SKScene {
         hud.root.zPosition = 1000
         if hud.root.parent == nil { cameraNode.addChild(hud.root) }
         view.isMultipleTouchEnabled = true
-        NotificationCenter.default.addObserver(
-            forName: UIApplication.didReceiveMemoryWarningNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.instrumentation.noteMemoryWarning()
+        if memoryWarningObserver == nil {
+            memoryWarningObserver = NotificationCenter.default.addObserver(
+                forName: UIApplication.didReceiveMemoryWarningNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.instrumentation.noteMemoryWarning()
+                }
             }
         }
 #if DEBUG
@@ -628,6 +272,17 @@ final class GameScene: SKScene {
         soundEngine.preloadEffects()
         updateViewportAndHUD(for: view)
         redraw()
+    }
+
+    override func willMove(from view: SKView) {
+        if let observer = memoryWarningObserver {
+            NotificationCenter.default.removeObserver(observer)
+            memoryWarningObserver = nil
+        }
+        ghostLoadTask?.cancel()
+        ghostLoadTask = nil
+        soundEngine.tearDown()
+        super.willMove(from: view)
     }
 
     override func didChangeSize(_ oldSize: CGSize) {
@@ -672,6 +327,7 @@ final class GameScene: SKScene {
             sceneSize: cameraVisibleSize
         )
         self.projector = projector
+        idleDrawKey = nil
         renderer.outlineWidthUnits = 1 / projector.pointsPerSceneUnit
         hud.configure(
             projector: projector,
@@ -689,7 +345,9 @@ final class GameScene: SKScene {
     func apply(settings: PresentationSettings) {
         let wasGhostEnabled = self.settings.ghostEnabled
         self.settings = settings
+        idleDrawKey = nil
         session.audioSettings = settings.audio
+        session.receiptMetadata = settings.receiptMetadata
         soundEngine.settings = settings.audio
         vfx.settings = settings.vfx
         soundEngine.mix = AudioEngine.Mix(
@@ -708,6 +366,8 @@ final class GameScene: SKScene {
             if settings.ghostEnabled {
                 if !session.simulation.isTerminal { loadGhost() }
             } else {
+                ghostLoadTask?.cancel()
+                ghostLoadTask = nil
                 ghost = nil
                 ghostGeneration += 1
             }
@@ -725,6 +385,8 @@ final class GameScene: SKScene {
         runPaused = paused
         vfx.setRunPaused(paused)
         soundEngine.setSuspended(paused)
+        instrumentation.frameTimes.noteDiscontinuity()
+        idleDrawKey = nil
         lastDisplayTime = nil
         stepAccumulator = 0
         // Input must not survive a pause boundary.
@@ -740,10 +402,64 @@ final class GameScene: SKScene {
     }
 
     override func update(_ currentTime: TimeInterval) {
+        guard !runPaused else { return }
         let firstCallback = lastDisplayTime == nil
         let rawDelta = lastDisplayTime.map { max(0, currentTime - $0) } ?? (1.0 / 60.0)
         lastDisplayTime = currentTime
         displayDelta = min(rawDelta, 1.0 / 30.0)
+        // D-088 hit-stop: a frozen frame neither steps the simulation nor
+        // redraws the world. No tick, no command, so no digest change.
+        if vfx.consumeHitStopFrame() {
+            if sceneIsActive {
+                instrumentation.frameTimes.recordFrame(timestamp: currentTime)
+            }
+            cameraNode.position = vfx.frozenCameraPosition()
+            return
+        }
+        // D-098 intro beat: frames pass, ticks do not. No command is sampled
+        // and the simulation is not stepped until it finishes or is skipped.
+        if advanceIntroIfRunning() {
+            if sceneIsActive {
+                instrumentation.frameTimes.recordFrame(timestamp: currentTime)
+            }
+            return
+        }
+        // ADR-002: if the app left the foreground during the intro (where
+        // `pausesOnInterruption` is false per RS-028), pause on the exact frame
+        // the intro completes before tick 1 can advance.
+        if !sceneIsActive, session.simulation.state.outcome == .playing {
+            setPaused(true)
+            onPauseRequested?()
+            return
+        }
+
+#if DEBUG
+        let hasAutopilot = autopilot != nil
+#else
+        let hasAutopilot = false
+#endif
+        let atIdleGate = session.simulation.isTerminal
+            || (session.simulation.state.upgrade.pending && session.pendingUpgradeChoice == nil && !hasAutopilot)
+        if atIdleGate {
+            stepAccumulator = 0
+            instrumentation.frameTimes.noteDiscontinuity()
+            if session.simulation.isTerminal {
+                finishRunIfNeeded()
+                persistDeviceEvidenceIfNeeded()
+            }
+            if vfx.hasActiveEffectsOrShake {
+                idleDrawKey = nil
+                redraw()
+                return
+            }
+            let key = currentIdleDrawKey()
+            if idleDrawKey != key {
+                idleDrawKey = key
+                redraw()
+            }
+            return
+        }
+        idleDrawKey = nil
         instrumentation.frameTimes.recordFrame(timestamp: currentTime)
         if qaEnabled {
             qaFrames += 1
@@ -752,16 +468,6 @@ final class GameScene: SKScene {
                 Self.qaLog.notice("QA device=\(DeviceTelemetrySample.hardwareModel, privacy: .public) tick=\(self.currentTick, privacy: .public) n=\(summary.sampleCount, privacy: .public) p50=\(summary.p50Ms, privacy: .public) p95=\(summary.p95Ms, privacy: .public) p99=\(summary.p99Ms, privacy: .public) worst=\(summary.worstMs, privacy: .public)")
             }
         }
-        guard !runPaused else { return }
-        // D-088 hit-stop: a frozen frame neither steps the simulation nor
-        // redraws the world. No tick, no command, so no digest change.
-        if vfx.consumeHitStopFrame() {
-            cameraNode.position = vfx.frozenCameraPosition()
-            return
-        }
-        // D-098 intro beat: frames pass, ticks do not. No command is sampled
-        // and the simulation is not stepped until it finishes or is skipped.
-        if advanceIntroIfRunning() { return }
 
         let tickDuration: TimeInterval = 1.0 / 60.0
         let stepsToRun: Int
@@ -786,6 +492,10 @@ final class GameScene: SKScene {
             }
         }
         redraw()
+        if (session.simulation.isTerminal || session.simulation.state.upgrade.pending),
+           !vfx.hasActiveEffectsOrShake {
+            idleDrawKey = currentIdleDrawKey()
+        }
 #if DEBUG
         if session.simulation.state.tick % 600 == 0, session.simulation.state.tick != frameLogTick {
             frameLogTick = session.simulation.state.tick
@@ -795,6 +505,17 @@ final class GameScene: SKScene {
             )
         }
 #endif
+    }
+
+    private func currentIdleDrawKey() -> IdleDrawKey {
+        IdleDrawKey(
+            tick: session.simulation.state.tick,
+            outcome: session.simulation.state.outcome,
+            upgradePending: session.simulation.state.upgrade.pending,
+            runCardPresent: runCard != nil,
+            sizeWidth: Int(size.width.rounded()),
+            sizeHeight: Int(size.height.rounded())
+        )
     }
 
     private func stepAuthoritativeTick() {
@@ -925,20 +646,27 @@ final class GameScene: SKScene {
             consecutiveCompleteRuns: deviceRunTracker.consecutiveCompleteRuns,
             atlasMemoryBytes: atlasBytes > 0 ? UInt64(atlasBytes) : nil
         )
-        _ = try? ReleaseEvidenceStore.exportDeviceRunEvidence(deviceEvidence)
-        guard deviceRunTracker.consecutiveCompleteRuns >= 3 else { return }
+        do {
+            _ = try ReleaseEvidenceStore.exportDeviceRunEvidence(deviceEvidence)
+        } catch {
+            Self.qaLog.error("QA_DEVICE_EVIDENCE_EXPORT failed: \(String(describing: error), privacy: .public)")
+        }
+        guard deviceRunTracker.consecutiveCompleteRuns >= 3, !d021CeilingExported else { return }
+        d021CeilingExported = true
         // D-021 profiling simulates the peak-density scenarios, the replay
-        // matrix and complete runs. It runs off the main thread so the terminal
-        // surface stays responsive; it may still share the CPU with a run
-        // started immediately after.
+        // matrix and complete runs. It runs off the main thread once upon
+        // reaching the 3-run streak so the terminal surface stays responsive.
         Task.detached(priority: .utility) {
-            guard let simulationCeilings = try? D021CeilingEvaluator.profileAndMeasure(),
-                  let settled = deviceEvidence.settledD021Ceilings(from: simulationCeilings)
-            else { return }
-            _ = try? ReleaseEvidenceStore.exportReleaseCandidateWithBundledPlaytests(
-                deviceEvidence: [deviceEvidence],
-                d021DeviceProfiling: settled
-            )
+            do {
+                let simulationCeilings = try D021CeilingEvaluator.profileAndMeasure()
+                guard let settled = deviceEvidence.settledD021Ceilings(from: simulationCeilings) else { return }
+                _ = try ReleaseEvidenceStore.exportReleaseCandidateWithBundledPlaytests(
+                    deviceEvidence: [deviceEvidence],
+                    d021DeviceProfiling: settled
+                )
+            } catch {
+                Self.qaLog.error("QA_RC_EVIDENCE_EXPORT failed: \(String(describing: error), privacy: .public)")
+            }
         }
     }
 
@@ -1069,6 +797,8 @@ final class GameScene: SKScene {
     /// Loads today's best and verifies it off the main thread: a full replay
     /// is thousands of ticks. The ghost catches up to the live tick on attach.
     private func loadGhost() {
+        ghostLoadTask?.cancel()
+        ghostLoadTask = nil
         ghost = nil
         ghostGeneration += 1
         guard settings.ghostEnabled,
@@ -1077,8 +807,10 @@ final class GameScene: SKScene {
         else { return }
         let generation = ghostGeneration
         let seed = dailyRun.seed
-        Task.detached(priority: .utility) { [weak self] in
+        ghostLoadTask = Task.detached(priority: .utility) { [weak self] in
+            guard !Task.isCancelled else { return }
             let verified = GhostRun(record: record, liveIdentity: .current, liveSeed: seed)
+            guard !Task.isCancelled else { return }
             await self?.attachGhost(verified, generation: generation)
         }
     }
@@ -1098,6 +830,21 @@ final class GameScene: SKScene {
         redraw()
     }
 
+    /// `run-shell-001` TITLE from Pause: exits the Daily Run cleanly without
+    /// spawning background ghost verification while parked on `TitleView`.
+    func returnToTitle() {
+        ghostLoadTask?.cancel()
+        ghostLoadTask = nil
+        dailyRun = nil
+        flavour = nil
+        ghost = nil
+        ghostGeneration += 1
+        session.restartRun(seed: 1)
+        resetForNewSimulation()
+        terminalEvidenceStored = false
+        redraw()
+    }
+
     /// `run-shell.md` § 14 (D-107): resume from the Court snapshot. No intro,
     /// no ghost, input cleared. A rehearsal is not a run, so it is not counted
     /// as device-run evidence either.
@@ -1105,6 +852,8 @@ final class GameScene: SKScene {
     func rehearseCourt() -> Bool {
         guard session.beginRehearsal() else { return false }
         resetForNewSimulation()
+        ghostLoadTask?.cancel()
+        ghostLoadTask = nil
         ghost = nil
         ghostGeneration += 1
         terminalEvidenceStored = true
@@ -1114,6 +863,7 @@ final class GameScene: SKScene {
 
     /// Presentation state shared by Restart and Rehearse Court.
     private func resetForNewSimulation() {
+        idleDrawKey = nil
         spokenHUD.reset()
         runCard = nil
         hud.runCard = nil
@@ -1146,6 +896,7 @@ final class GameScene: SKScene {
               session.pendingUpgradeChoice == nil,
               upgradeSelection.submit(index) else { return false }
         clearGameplayInput()
+        idleDrawKey = nil
         session.pendingUpgradeChoice = index
         return true
     }
@@ -1270,10 +1021,7 @@ final class GameScene: SKScene {
         guard fade > 0 else { return nil }
         let position = ghost.exactPlayerPosition
         return WorldRenderer.Ghost(
-            position: CGPoint(
-                x: CGFloat(position.x.raw) / CGFloat(Q8.scale),
-                y: CGFloat(position.y.raw) / CGFloat(Q8.scale)
-            ),
+            position: CGPoint(q8: position),
             fade: CGFloat(fade)
         )
     }
@@ -1396,7 +1144,6 @@ final class GameScene: SKScene {
         hud.captions = session.captionBoard.visible(at: snap.tick, setting: settings.captions)
         hud.reinforcementCopy = session.reinforcementCopy
         hud.quietFrame = session.quietFrame
-        hud.awarenessHintCopy = session.awarenessHintCopy
         hud.render(snap, cameraHUD: session.cameraHUDProjection, paused: runPaused)
         announceForVoiceOver(snap)
     }

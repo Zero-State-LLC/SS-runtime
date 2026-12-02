@@ -89,6 +89,8 @@ public enum ReleaseCandidateEvidenceCollector {
         public var d013Settled: Bool
         public var d021DeviceProfiling: D021Ceilings?
 
+        /// Fail-closed: D-013 counts as settled only when a caller supplies it.
+        /// Visual Gate D-013 is also enforced independently in GateRegistry.visual.
         public init(
             playtestEvidence: [PlaytestEvidence] = [],
             deviceEvidence: [DeviceRunEvidence] = [],

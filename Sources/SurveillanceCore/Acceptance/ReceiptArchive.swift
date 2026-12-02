@@ -96,27 +96,29 @@ public struct ReceiptArchive {
 
     public func listEntries() throws -> [ReceiptArchiveEntry] {
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-        let urls = try fileManager.contentsOfDirectory(
+        let candidates = try fileManager.contentsOfDirectory(
             at: directory,
             includingPropertiesForKeys: [.creationDateKey],
             options: [.skipsHiddenFiles]
         )
         .filter { $0.pathExtension == "json" }
+        .map { url -> (url: URL, date: Date, name: String) in
+            let date = (try? url.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast
+            return (url, date, url.lastPathComponent)
+        }
         .sorted { lhs, rhs in
-            let leftDate = (try? lhs.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast
-            let rightDate = (try? rhs.resourceValues(forKeys: [.creationDateKey]).creationDate ?? .distantPast) ?? .distantPast
-            if leftDate != rightDate { return leftDate < rightDate }
-            return lhs.lastPathComponent < rhs.lastPathComponent
+            if lhs.date != rhs.date { return lhs.date < rhs.date }
+            return lhs.name.utf8.lexicographicallyPrecedes(rhs.name.utf8)
         }
 
-        return try urls.map { url in
-            let data = try Data(contentsOf: url)
+        return try candidates.map { item in
+            let data = try Data(contentsOf: item.url)
             guard let serialized = String(data: data, encoding: .utf8) else {
                 throw ReceiptArchiveError.invalidReceipt
             }
-            let digestPrefix = Self.digestPrefix(fromFilename: url.lastPathComponent)
+            let digestPrefix = Self.digestPrefix(fromFilename: item.name)
             return ReceiptArchiveEntry(
-                filename: url.lastPathComponent,
+                filename: item.name,
                 digestPrefix: digestPrefix,
                 serialized: serialized
             )
@@ -134,11 +136,18 @@ public struct ReceiptArchive {
     }
 
     public static func filename(for receipt: RunReceipt, at date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        formatter.dateFormat = "yyyyMMdd'T'HHmmss'Z'"
-        let stamp = formatter.string(from: date)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
+        let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
+        let stamp = String(
+            format: "%04d%02d%02dT%02d%02d%02dZ",
+            parts.year ?? 1970,
+            parts.month ?? 1,
+            parts.day ?? 1,
+            parts.hour ?? 0,
+            parts.minute ?? 0,
+            parts.second ?? 0
+        )
         let prefix = String(receipt.finalDigest.prefix(12))
         return "run-\(stamp)-\(prefix).json"
     }

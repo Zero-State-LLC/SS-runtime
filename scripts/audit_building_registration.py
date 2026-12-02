@@ -5,8 +5,15 @@ import math
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / 'Sources/SurveillanceCore/Resources/RuntimeAssets/env_solid_07_service_yard_b@1x.png'
-ARENA = ROOT / 'Sources/SurveillanceCore/Resources/contracts/civic-seam-arena-004.json'
+CONTRACTS = ROOT / 'Sources/SurveillanceCore/Resources/contracts'
+VERSIONS = json.loads((CONTRACTS / 'versions.json').read_text())
+RUNTIME_ASSETS = ROOT / 'Sources/SurveillanceCore/Resources/RuntimeAssets'
+SOURCE = (
+    RUNTIME_ASSETS / 'env_solid_07_service_yard_b@4x.png'
+    if (RUNTIME_ASSETS / 'env_solid_07_service_yard_b@4x.png').exists()
+    else RUNTIME_ASSETS / 'env_solid_07_service_yard_b@1x.png'
+)
+ARENA = CONTRACTS / f"{VERSIONS['arenaVersion']}.json"
 
 
 def projected(x, y):

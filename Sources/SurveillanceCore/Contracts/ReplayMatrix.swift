@@ -36,7 +36,15 @@ public enum ReplayMatrix {
             else {
                 throw ReplayMatrixError.invalidFixture
             }
-            let triple = raw["tripleRunRequired"] as? Bool ?? true
+            let triple: Bool
+            if let rawTriple = raw["tripleRunRequired"] {
+                guard let parsed = JSONScalar.bool(rawTriple) else {
+                    throw ReplayMatrixError.invalidFixture
+                }
+                triple = parsed
+            } else {
+                triple = true
+            }
             return ReplayMatrixEntry(
                 id: id,
                 fixture: fixture,

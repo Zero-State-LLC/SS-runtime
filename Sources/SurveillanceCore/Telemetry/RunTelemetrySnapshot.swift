@@ -73,7 +73,7 @@ public struct RunTelemetrySnapshot: Equatable, Sendable {
             networkBlackout: state.networkBlackout,
             extractionArmed: state.extraction.armed,
             bossDefeated: state.bossDefeated,
-            terminal: state.outcome != .playing
+            terminal: state.outcome.isTerminal
         )
     }
 

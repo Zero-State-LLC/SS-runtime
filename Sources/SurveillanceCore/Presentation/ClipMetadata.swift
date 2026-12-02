@@ -117,7 +117,10 @@ public struct ClipCatalog: Equatable, Sendable {
     ]
 
     public static func bundled() throws -> ClipCatalog {
-        try ClipCatalogLoader.decode(SpecBundle.contract(ContractVersions.clipMetadata))
+        try ClipCatalogLoader.decode(
+            SpecBundle.contract(ContractVersions.clipMetadata),
+            requireV2ExtensionClips: ContractVersions.clipMetadata == "clip-metadata-002"
+        )
     }
 
     public var clipsById: [String: ClipRecord] {
@@ -173,7 +176,7 @@ enum ClipCatalogLoader {
         "algorithmicModerate"
     ]
 
-    static func decode(_ data: Data) throws -> ClipCatalog {
+    static func decode(_ data: Data, requireV2ExtensionClips: Bool = false) throws -> ClipCatalog {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw ClipMetadataError.invalidJSON
         }
@@ -202,7 +205,10 @@ enum ClipCatalogLoader {
         }
 
         let byId = Dictionary(uniqueKeysWithValues: clips.map { ($0.clipId, $0) })
-        for required in ClipCatalog.requiredClipIds {
+        let requiredIds = (schema == "clip-metadata-002" && requireV2ExtensionClips)
+            ? ClipCatalog.v2ClipIds
+            : ClipCatalog.requiredClipIds
+        for required in requiredIds {
             guard byId[required] != nil else {
                 throw ClipMetadataError.missingRequiredClip(required)
             }
@@ -248,11 +254,11 @@ enum ClipCatalogLoader {
               Set(directions).count == directions.count,
               directions.allSatisfy({ ClipCatalog.fourDirections.contains($0) }),
               let frameIds = raw["frameIds"] as? [String], !frameIds.isEmpty,
-              let loop = boolValue(raw["loop"]),
+              let loop = JSONScalar.bool(raw["loop"]),
               let anchorObject = raw["anchor"] as? [String: Any],
               Set(anchorObject.keys) == ["x", "y"],
-              let anchorX = intValue(anchorObject["x"]),
-              let anchorY = intValue(anchorObject["y"]),
+              let anchorX = JSONScalar.int(anchorObject["x"]),
+              let anchorY = JSONScalar.int(anchorObject["y"]),
               let marker = raw["authoritativeEventMarker"] as? String, !marker.isEmpty,
               let cancelWindows = raw["cancelWindows"] as? [String],
               let blend = raw["blendOrTransition"] as? String, !blend.isEmpty,
@@ -276,15 +282,15 @@ enum ClipCatalogLoader {
         if schema == "clip-metadata-002" {
             guard let timing = raw["timing"] as? [String: Any],
                   Set(timing.keys) == ["unitsPerSecond", "frameUnits"],
-                  let timebase = intValue(timing["unitsPerSecond"]),
+                  let timebase = JSONScalar.int(timing["unitsPerSecond"]),
                   let rawUnits = timing["frameUnits"] as? [Any],
                   rawUnits.count == frameIds.count else { throw ClipMetadataError.invalidJSON }
-            let units = rawUnits.compactMap { intValue($0) }
+            let units = rawUnits.compactMap { JSONScalar.int($0) }
             guard units.count == rawUnits.count else { throw ClipMetadataError.invalidJSON }
             authoredTiming = try ClipTiming(unitsPerSecond: timebase, frameUnits: units)
             fps = nil
         } else {
-            guard let value = intValue(raw["framesPerSecond"]), value > 0 else { throw ClipMetadataError.invalidJSON }
+            guard let value = JSONScalar.int(raw["framesPerSecond"]), value > 0 else { throw ClipMetadataError.invalidJSON }
             fps = value
             authoredTiming = nil
         }
@@ -403,16 +409,5 @@ enum ClipCatalogLoader {
                 }
             }
         }
-    }
-
-    private static func boolValue(_ value: Any?) -> Bool? {
-        guard JSONScalar.isBool(value), let number = value as? NSNumber else { return nil }
-        return number.boolValue
-    }
-
-    private static func intValue(_ value: Any?) -> Int? {
-        guard !JSONScalar.isBool(value), let number = value as? NSNumber else { return nil }
-        // Parse the exact decimal representation: no truncation or overflow wrap.
-        return Int(number.stringValue)
     }
 }

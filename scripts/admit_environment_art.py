@@ -3,7 +3,7 @@
 
 Sibling of `admit_original_art.py`, with one important difference: the sizes are
 not free. A solid's art is drawn over its collision box, so it is verified
-against `civic-seam-arena-004` rather than against an authored sprite box —
+against the active arena manifest (`contracts/versions.json`) rather than against an authored sprite box —
 art that does not match its solid is refused rather than resampled, because
 silently stretching a building to fit is how a player ends up blocked by
 something that looks passable.
@@ -39,9 +39,18 @@ def sha256_of(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def active_contracts() -> tuple[str, str]:
+    versions = json.loads((CONTRACTS / "versions.json").read_text())
+    return (
+        versions["arenaVersion"],
+        versions["componentContracts"]["presentationAssets"],
+    )
+
+
 def expected_sizes() -> dict[str, tuple[int, int]]:
     """Authoritative sizes, derived rather than authored twice."""
-    arena = json.loads((CONTRACTS / "civic-seam-arena-004.json").read_text())
+    arena_version, _ = active_contracts()
+    arena = json.loads((CONTRACTS / f"{arena_version}.json").read_text())
     sizes: dict[str, tuple[int, int]] = {}
     for solid in arena["permanentSolids"]:
         half = solid["halfSize"]
@@ -60,11 +69,12 @@ def main() -> int:
     if not source.is_dir():
         return fail(f"not a directory: {source}")
 
-    presentation = json.loads((CONTRACTS / "presentation-assets-003.json").read_text())
+    arena_version, presentation_version = active_contracts()
+    presentation = json.loads((CONTRACTS / f"{presentation_version}.json").read_text())
     declared: list[str] = presentation.get("environmentAssetIds", [])
     if not declared:
         return fail(
-            "presentation-assets-003 declares no environmentAssetIds. "
+            f"{presentation_version} declares no environmentAssetIds. "
             "Without them the bundle filter cannot reach environment art."
         )
 
@@ -160,10 +170,10 @@ def main() -> int:
                                    "height": want[1] if want else height},
                     "colorSpace": "sRGB",
                     "alpha": "straight",
-                    "ownerContract": "presentation-assets-003",
+                    "ownerContract": presentation_version,
                     "notes": (
                         "Original environment art. Solid sizes are verified against "
-                        "civic-seam-arena-001 rather than resampled: art that does not "
+                        f"{arena_version} rather than resampled: art that does not "
                         "match its collision box is refused, because stretching a "
                         "building to fit is how a player is blocked by something that "
                         "looks passable."

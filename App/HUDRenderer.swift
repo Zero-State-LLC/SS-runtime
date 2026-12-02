@@ -28,6 +28,13 @@ final class HUDRenderer {
     private(set) var controlLayout: ControlLayout?
 
     private var lastExposurePatternKey: String?
+    private var lastExposureNotchHeight: CGFloat?
+    private var lastTamperFloorHeight: CGFloat?
+    private struct ExtractionRingKey: Equatable {
+        var radiusTenths: Int
+        var remaining: Int
+    }
+    private var lastExtractionRingKey: ExtractionRingKey?
     private var fittedTerminalMedalsValue: String?
 
     func configure(projector: HUDProjector, handedness: Handedness, hudScale: HUDScaleSetting) {
@@ -39,6 +46,9 @@ final class HUDRenderer {
         root.removeAllChildren()
         nodes = [:]
         lastExposurePatternKey = nil
+        lastExposureNotchHeight = nil
+        lastTamperFloorHeight = nil
+        lastExtractionRingKey = nil
         fittedTerminalMedalsValue = nil
     }
 
@@ -46,6 +56,9 @@ final class HUDRenderer {
         root.removeAllChildren()
         nodes = [:]
         lastExposurePatternKey = nil
+        lastExposureNotchHeight = nil
+        lastTamperFloorHeight = nil
+        lastExtractionRingKey = nil
         fittedTerminalMedalsValue = nil
     }
 
@@ -73,7 +86,7 @@ final class HUDRenderer {
 
     func render(_ snap: PresentationSnapshot, cameraHUD: CameraHUDProjection, paused: Bool) {
         guard let projector else { return }
-        seen = []
+        seen.removeAll(keepingCapacity: true)
 
         drawIntegrity(snap, projector)
         drawExposure(snap, projector)
@@ -145,13 +158,15 @@ final class HUDRenderer {
     }
 
     private func drawIntegrity(_ snap: PresentationSnapshot, _ projector: HUDProjector) {
+        let ratio = CGFloat(snap.playerIntegrity) / CGFloat(max(1, snap.playerMaxIntegrity))
+        let isCritical = snap.playerIntegrity * 4 <= snap.playerMaxIntegrity
         _ = meter(
             key: "integrity",
             element: .playerIntegrity,
             projector: projector,
-            ratio: CGFloat(snap.playerIntegrity) / CGFloat(max(1, snap.playerMaxIntegrity)),
+            ratio: ratio,
             // Critical at a quarter of full (25 of 100 before D-092).
-            fillColour: snap.playerIntegrity * 4 <= snap.playerMaxIntegrity ? HUDPalette.critical : HUDPalette.integrity,
+            fillColour: isCritical ? HUDPalette.critical : HUDPalette.integrity,
             assetId: RuntimeAssetRegistry.HUD.integrityFrame
         )
         label(
@@ -162,7 +177,7 @@ final class HUDRenderer {
                 y: projector.sceneCentre(of: rect(.playerIntegrity, projector)).y
             ),
             size: 9,
-            colour: HUDPalette.text
+            colour: (!isCritical && ratio > 0.55) ? HUDPalette.darkText : HUDPalette.text
         )
     }
 
@@ -181,6 +196,7 @@ final class HUDRenderer {
         let width = projector.sceneLength(points: mapped.width)
         let height = projector.sceneLength(points: mapped.height)
 
+        let rebuildNotches = lastExposureNotchHeight != height
         for threshold in [200, 450, 700, 1000] {
             let notch = node("exposure-notch-\(threshold)") { () -> SKShapeNode in
                 let shape = SKShapeNode()
@@ -188,15 +204,18 @@ final class HUDRenderer {
                 shape.lineWidth = 1 * Self.framingScale
                 return shape
             }
-            let path = CGMutablePath()
-            path.move(to: CGPoint(x: 0, y: -height / 2))
-            path.addLine(to: CGPoint(x: 0, y: height / 2))
-            notch.path = path
+            if rebuildNotches || notch.path == nil {
+                let path = CGMutablePath()
+                path.move(to: CGPoint(x: 0, y: -height / 2))
+                path.addLine(to: CGPoint(x: 0, y: height / 2))
+                notch.path = path
+            }
             notch.position = CGPoint(
                 x: centre.x - width / 2 + width * CGFloat(threshold) / 1000,
                 y: centre.y
             )
         }
+        lastExposureNotchHeight = height
         // D-110 Tamper floor: heavier than the threshold notches, with an
         // upward cap under the bar, so it reads by weight and shape.
         if let floor = HUDLayout.tamperFloor(camerasDestroyed: snap.camerasDestroyed) {
@@ -207,24 +226,27 @@ final class HUDRenderer {
                 shape.lineWidth = 3 * Self.framingScale
                 return shape
             }
-            let line = CGMutablePath()
-            line.move(to: CGPoint(x: 0, y: -height / 2 - 2 * Self.framingScale))
-            line.addLine(to: CGPoint(x: 0, y: height / 2 + 2 * Self.framingScale))
-            marker.path = line
-            marker.position = CGPoint(x: x, y: centre.y)
             let cap = node("exposure-floor-cap") { () -> SKShapeNode in
                 let shape = SKShapeNode()
                 shape.fillColor = HUDPalette.text
                 shape.strokeColor = .clear
                 return shape
             }
-            let size = 5 * Self.framingScale
-            let triangle = CGMutablePath()
-            triangle.move(to: CGPoint(x: 0, y: 0))
-            triangle.addLine(to: CGPoint(x: -size, y: -size))
-            triangle.addLine(to: CGPoint(x: size, y: -size))
-            triangle.closeSubpath()
-            cap.path = triangle
+            if lastTamperFloorHeight != height || marker.path == nil || cap.path == nil {
+                let line = CGMutablePath()
+                line.move(to: CGPoint(x: 0, y: -height / 2 - 2 * Self.framingScale))
+                line.addLine(to: CGPoint(x: 0, y: height / 2 + 2 * Self.framingScale))
+                marker.path = line
+                let size = 5 * Self.framingScale
+                let triangle = CGMutablePath()
+                triangle.move(to: CGPoint(x: 0, y: 0))
+                triangle.addLine(to: CGPoint(x: -size, y: -size))
+                triangle.addLine(to: CGPoint(x: size, y: -size))
+                triangle.closeSubpath()
+                cap.path = triangle
+                lastTamperFloorHeight = height
+            }
+            marker.position = CGPoint(x: x, y: centre.y)
             cap.position = CGPoint(x: x, y: centre.y - height / 2 - 2 * Self.framingScale)
         }
         // UI-008 non-colour carrier: the bar's fill *pattern* distinguishes the
@@ -389,17 +411,24 @@ final class HUDRenderer {
             return shape
         }
         // The ring uses exact tick progress; the number uses ceil(ticks / 60).
-        let total = max(1, CGFloat(300))
-        let progress = max(0, min(1, CGFloat(snap.extractionRemaining) / total))
-        let path = CGMutablePath()
-        path.addArc(
-            center: .zero,
-            radius: radius,
-            startAngle: .pi / 2,
-            endAngle: .pi / 2 - 2 * .pi * progress,
-            clockwise: true
+        let ringKey = ExtractionRingKey(
+            radiusTenths: Int((radius * 10).rounded()),
+            remaining: snap.extractionRemaining
         )
-        ring.path = path
+        if lastExtractionRingKey != ringKey || ring.path == nil {
+            let total = max(1, CGFloat(300))
+            let progress = max(0, min(1, CGFloat(snap.extractionRemaining) / total))
+            let path = CGMutablePath()
+            path.addArc(
+                center: .zero,
+                radius: radius,
+                startAngle: .pi / 2,
+                endAngle: .pi / 2 - 2 * .pi * progress,
+                clockwise: true
+            )
+            ring.path = path
+            lastExtractionRingKey = ringKey
+        }
         ring.position = centre
 
         label(
@@ -720,9 +749,6 @@ final class HUDRenderer {
     /// D-101 quiet-approach tag and caption from `QuietApproachProjector`.
     /// This only draws it.
     var quietFrame = QuietApproachProjector.Frame(tagVisible: false, caption: nil)
-    /// D-089 tutorial copy from `AwarenessHintProjector`, or nil. Since D-098
-    /// the hint reaches the screen through `tutorialLine`; kept for evidence.
-    var awarenessHintCopy: String?
     /// D-098: the combat objective copy, nil before its encounter activates.
     var objectiveCopy: String?
     /// D-098: the one tutorial line to draw this frame, or nil.
@@ -955,6 +981,7 @@ final class HUDRenderer {
 
 enum HUDPalette {
     static let text = SKColor(white: 0.95, alpha: 1)
+    static let darkText = SKColor(white: 0.08, alpha: 1)
     static let dim = SKColor(white: 0.68, alpha: 1)
     static let frame = SKColor(white: 0.80, alpha: 0.75)
     static let panel = SKColor(white: 0.16, alpha: 0.92)

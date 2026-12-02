@@ -13,6 +13,8 @@ final class SpriteLibrary {
     private let frames: ClipFrameLibrary
     /// Textures by delivered file name, loaded once.
     private var textures: [String: SKTexture] = [:]
+    /// O(1) reverse map from texture identity to delivered file name.
+    private var reverseTextureNames: [ObjectIdentifier: String] = [:]
     /// Cached animation actions by clip and direction.
     private var animations: [String: SKAction] = [:]
 
@@ -34,6 +36,10 @@ final class SpriteLibrary {
         guard !paths.isEmpty, paths == Set(benchmarkTextures.keys) else { return nil }
         self.init(frames: benchmarkFrames)
         textures = benchmarkTextures
+        reverseTextureNames = Dictionary(
+            benchmarkTextures.map { (ObjectIdentifier($0.value), $0.key) },
+            uniquingKeysWith: { first, second in min(first, second) }
+        )
     }
 
     /// All-or-nothing camera candidate injection; timing and frame order still
@@ -50,13 +56,16 @@ final class SpriteLibrary {
             for (path, texture) in zip(paths, supplied) { replacements[path] = texture }
         }
         textures.merge(replacements) { _, candidate in candidate }
+        for (path, texture) in replacements {
+            reverseTextureNames[ObjectIdentifier(texture)] = path
+        }
         animations.removeAll()
         return true
     }
 
     /// Observe the texture selected by SpriteKit; never infer it from tick phase.
     func deliveredPath(for texture: SKTexture) -> String? {
-        textures.keys.sorted().first { textures[$0] === texture }
+        reverseTextureNames[ObjectIdentifier(texture)]
     }
 #endif
 
@@ -140,7 +149,7 @@ final class SpriteLibrary {
     /// Untrimmed source `CGImage` from `RuntimeAssetBundle` for legacy outline
     /// generation when `SKTextureAtlas` subtextures trim transparent borders.
     func untrimmedSourceImage(for texture: SKTexture) -> CGImage? {
-        guard let name = textures.first(where: { $0.value === texture })?.key,
+        guard let name = reverseTextureNames[ObjectIdentifier(texture)],
               let url = RuntimeAssetBundle.url(forFile: name),
               let image = UIImage(contentsOfFile: url.path)
         else { return nil }
@@ -149,20 +158,9 @@ final class SpriteLibrary {
 
     private func texture(named name: String) -> SKTexture? {
         if let cached = textures[name] { return cached }
-        if let atlasTexture = AtlasCatalog.shared.texture(forDeliveredFile: name) {
-            atlasTexture.filteringMode = .linear
-            atlasTexture.usesMipmaps = true
-            textures[name] = atlasTexture
-            return atlasTexture
-        }
-        guard let url = RuntimeAssetBundle.url(forFile: name),
-              let image = UIImage(contentsOfFile: url.path)
-        else { return nil }
-        let texture = SKTexture(image: image)
-        // visual-language-002: linearWithMipmaps for 4x Retina painterly-inked art.
-        texture.filteringMode = .linear
-        texture.usesMipmaps = true
+        guard let texture = TextureResolver.loadLinearMipmapped(deliveredFile: name) else { return nil }
         textures[name] = texture
+        reverseTextureNames[ObjectIdentifier(texture)] = name
         return texture
     }
 }
@@ -177,10 +175,12 @@ final class AtlasCatalog {
     private var atlasByTextureName: [String: SKTextureAtlas] = [:]
     private(set) var estimatedResidentBytes: Int = 0
     private var indexed = false
+    private var preloaded = false
 
     func preloadIfNeeded() {
         ensureIndexed()
-        guard !atlases.isEmpty else { return }
+        guard !preloaded, !atlases.isEmpty else { return }
+        preloaded = true
         let list = Array(atlases.values)
         SKTextureAtlas.preloadTextureAtlases(list) {}
     }
@@ -196,6 +196,17 @@ final class AtlasCatalog {
         guard !indexed else { return }
         indexed = true
         let names = (try? VisualLanguage.bundled().atlases) ?? []
+        var pixelsByStem: [String: Int] = [:]
+        if let catalog = try? AssetCatalog.bundled() {
+            for entry in catalog.entries {
+                guard let runtimePath = entry.record.runtimePath,
+                      let dims = entry.record.dimensions,
+                      dims.width > 0, dims.height > 0
+                else { continue }
+                let fileName = (runtimePath as NSString).lastPathComponent
+                pixelsByStem[Self.atlasTextureStem(for: fileName)] = dims.width * dims.height
+            }
+        }
         var bytes = 0
         for rawName in names {
             let atlasName = rawName.replacingOccurrences(of: ".spriteatlas", with: "")
@@ -205,8 +216,9 @@ final class AtlasCatalog {
             for texName in atlas.textureNames {
                 let normalized = Self.atlasTextureStem(for: texName)
                 atlasByTextureName[normalized] = atlas
-                // Conservative ASTC 4x4 / RGBA estimate for telemetry reporting.
-                bytes += 256 * 256
+                let pixels = pixelsByStem[normalized] ?? (256 * 256)
+                // Compressed atlas + mipmap pyramid footprint (~1.33 B/px) from actual source dimensions.
+                bytes += (pixels * 4) / 3
             }
         }
         estimatedResidentBytes = bytes

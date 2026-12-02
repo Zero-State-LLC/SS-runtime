@@ -13,8 +13,10 @@ struct InterruptionTests {
         let view = SKView(frame: CGRect(x: 0, y: 0, width: 844, height: 390))
         view.isPaused = true // Only the explicitly driven frames advance.
         let scene = GameScene(size: view.bounds.size)
+        var settings = PresentationSettings.defaults
+        settings.audio = .init(effectsEnabled: false, hapticsEnabled: false, musicEnabled: false)
+        scene.apply(settings: settings)
         view.presentScene(scene)
-        scene.session.audioSettings = .init(effectsEnabled: false, hapticsEnabled: false, musicEnabled: false)
         return (scene, view)
     }
 
@@ -55,6 +57,25 @@ struct InterruptionTests {
         scene.beginDailyRun(try DailyRun(day: DailyRun.Day(utc: Date(timeIntervalSince1970: 1_790_000_000))))
         #expect(scene.intro != nil)
         #expect(!scene.pausesOnInterruption)
+    }
+
+    // ADR-002: if the app becomes inactive during the intro and has not returned
+    // to `.active` when the intro finishes, the scene raises Pause before tick 1.
+    @Test func interruptionDuringIntroPausesBeforeFirstAuthoritativeTick() throws {
+        let (scene, view) = makeScene()
+        defer { view.presentScene(nil) }
+        var pauseRequested = false
+        scene.onPauseRequested = { pauseRequested = true }
+        scene.beginDailyRun(try DailyRun(day: DailyRun.Day(utc: Date(timeIntervalSince1970: 1_790_000_000))))
+        scene.sceneIsActive = false
+        var frame: TimeInterval = 1
+        for _ in 0..<150 {
+            scene.update(frame)
+            frame += 1.0 / 60.0
+        }
+        #expect(scene.intro == nil)
+        #expect(pauseRequested)
+        #expect(scene.currentTick == 0, "no authoritative tick may execute while inactive")
     }
 
     // RS-029: interrupt-and-resume is invisible to the authoritative run.

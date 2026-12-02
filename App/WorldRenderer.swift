@@ -65,156 +65,24 @@ final class WorldRenderer {
     private let arenaPresentation = try? ArenaPresentation.bundled()
     private let visualLanguage = try? VisualLanguage.bundled()
     private var buildingSprites: [String: (sprite: SKSpriteNode, box: AABB, heightUnits: Int)] = [:]
-    private var reviewArt: BenchmarkReviewArt?
-    private var benchmarkCompleteCamera = false
 #if DEBUG || SS_RENDERER_TEST_SUPPORT
+    var reviewArt: BenchmarkReviewArt?
+    var benchmarkCompleteCamera = false
     // BP-007/008 candidate registration is installed before contrast resources.
     var benchmarkPlayerRegistration: (size: CGSize, anchor: CGPoint)?
     // Isolated BP-008 comparison; retain production shadow placement by default.
     var benchmarkPlayerShadowAtGroundRoot = false
-    struct BenchmarkPlayerSettleSequence {
-        let direction: String
-        let frames: [SKTexture]
-        let timing: ClipTiming
-    }
     var benchmarkPlayerSettleSequences: [ObjectIdentifier: BenchmarkPlayerSettleSequence] = [:]
     var benchmarkPlayerPresentationTime: TimeInterval?
-    private var benchmarkPlayerSettle: (sequence: BenchmarkPlayerSettleSequence, startTick: UInt64,
+    var benchmarkPlayerSettle: (sequence: BenchmarkPlayerSettleSequence, startTick: UInt64,
         startTime: TimeInterval?, lastTime: TimeInterval?)?
     var benchmarkPlayerSettleFrame: Int?
-
-    private func applyBenchmarkPlayerSettle(_ snap: PresentationSnapshot, reducedMotion: Bool,
-        drawn: Bool, previousClip: String?, previousTexture: SKTexture?) {
-        guard let sprite = nodes[.actors]?["sprite-player"] as? SKSpriteNode else {
-            benchmarkPlayerSettle = nil; benchmarkPlayerSettleFrame = nil; return
-        }
-        let wasSettling = benchmarkPlayerSettle != nil
-        guard drawn, snap.playerClipId == "player_idle", snap.playerReactionClipId == nil,
-              !reducedMotion, reviewArt?.playerPresentation != .staticComposition else {
-            benchmarkPlayerSettle = nil; benchmarkPlayerSettleFrame = nil
-            // The idle token may be unchanged when Reduced Motion is enabled.
-            // Restore its backed pose rather than leaving a partial settle behind.
-            if wasSettling, reviewArt?.playerPresentation != .staticComposition,
-               activeClips["player"] == "player_idle|\(snap.playerDirection)" {
-                sprite.removeAllActions()
-                sprite.texture = sprites.firstTexture(clipId: "player_idle", direction: snap.playerDirection)
-            }
-            return
-        }
-        if previousClip == "player_move|\(snap.playerDirection)", let previousTexture,
-           let sequence = benchmarkPlayerSettleSequences[ObjectIdentifier(previousTexture)],
-           sequence.direction == snap.playerDirection, sequence.frames.count > 1,
-           sequence.timing.frameUnits.count == sequence.frames.count,
-           sequence.frames.first === previousTexture {
-            benchmarkPlayerSettle = (sequence, snap.tick,
-                benchmarkPlayerPresentationTime, benchmarkPlayerPresentationTime)
-        }
-        guard let settle = benchmarkPlayerSettle else { benchmarkPlayerSettleFrame = nil; return }
-        let clockValid: Bool
-        if let start = settle.startTime, let now = benchmarkPlayerPresentationTime {
-            clockValid = start.isFinite && now.isFinite && now >= (settle.lastTime ?? start)
-        } else {
-            clockValid = settle.startTime == nil && benchmarkPlayerPresentationTime == nil
-        }
-        guard snap.tick >= settle.startTick, settle.sequence.direction == snap.playerDirection, clockValid else {
-            benchmarkPlayerSettle = nil; benchmarkPlayerSettleFrame = nil
-            // A rewound snapshot can retain the idle token. Drop the stale pose too.
-            sprite.removeAllActions()
-            sprite.texture = sprites.firstTexture(clipId: "player_idle", direction: snap.playerDirection)
-            return
-        }
-        let frame: Int
-        if let start = settle.startTime, let now = benchmarkPlayerPresentationTime {
-            let elapsedUnits = (now - start) * Double(settle.sequence.timing.unitsPerSecond)
-            var boundary = 0.0
-            var selected = 0
-            for index in 1..<settle.sequence.frames.count {
-                boundary += Double(settle.sequence.timing.frameUnits[index - 1])
-                if elapsedUnits >= boundary { selected = index } else { break }
-            }
-            frame = selected
-            benchmarkPlayerSettle?.lastTime = now
-        } else {
-            frame = settle.sequence.timing.frameIndex(atTickOffset: snap.tick - settle.startTick)
-        }
-        sprite.removeAllActions()
-        sprite.texture = settle.sequence.frames[frame]
-        benchmarkPlayerSettleFrame = frame
-        if frame == settle.sequence.frames.count - 1 { benchmarkPlayerSettle = nil }
-    }
-
-    var benchmarkOutlineMetrics: OutlineTextures.Metrics { outlines.metrics }
-    var benchmarkOutlineBytes: Int { outlines.retainedMaskBytes }
-    func resetBenchmarkOutlineMetrics() { outlines.resetMetrics() }
-    func prepareBenchmarkPlayerOutline(texture: SKTexture, image: CGImage, size: CGSize) -> SKTexture? {
-        outlines.outline(for: texture, faction: .player, logicalSize: size, sourceImage: image)?.texture
-    }
-    enum BenchmarkFieldContrast: String, CaseIterable {
-        case control, dark, paired
-    }
     var benchmarkFieldContrast: BenchmarkFieldContrast = .control
-
-    private func applyBenchmarkFieldContrast(_ shape: SKShapeNode) {
-        let childName = "benchmark-field-inner"
-        guard benchmarkFieldContrast != .control else {
-            shape.strokeColor = .clear
-            shape.childNode(withName: childName)?.removeFromParent()
-            return
-        }
-        // Authored comparison widths in logical world units, not field expansion.
-        shape.strokeColor = SKColor(white: 0.08, alpha: 1)
-        shape.lineWidth = benchmarkFieldContrast == .paired ? 3 : 1.5
-        guard benchmarkFieldContrast == .paired else {
-            shape.childNode(withName: childName)?.removeFromParent()
-            return
-        }
-        let inner: SKShapeNode
-        if let existing = shape.childNode(withName: childName) as? SKShapeNode { inner = existing }
-        else {
-            inner = SKShapeNode(); inner.name = childName
-            inner.fillColor = .clear; inner.strokeColor = SKColor(white: 0.95, alpha: 1)
-            inner.lineWidth = 1; inner.zPosition = 0.1
-            shape.addChild(inner)
-        }
-        inner.path = shape.path
-    }
-
-    struct PlayerPlaybackObservation {
-        let deliveredPath: String?
-        let clipToken: String?
-        let position: CGPoint
-        let size: CGSize
-        let anchor: CGPoint
-    }
-
-    /// Call after SpriteKit evaluates actions. Nil paths explicitly identify
-    /// textures outside the admitted library, including static review art.
-    func observePlayerPlayback() -> PlayerPlaybackObservation? {
-        guard let sprite = root.childNode(withName: "//sprite-player") as? SKSpriteNode,
-              let texture = sprite.texture else { return nil }
-        return PlayerPlaybackObservation(deliveredPath: sprites.deliveredPath(for: texture),
-            clipToken: activeClips["player"], position: sprite.position,
-            size: sprite.size, anchor: sprite.anchorPoint)
-    }
-
-    /// Shares the shipping integrity/action policy, unlike the static art fixture.
-    @discardableResult
-    func installBenchmarkCameraFrames(_ frames: [String: [SKTexture]]) -> Bool {
-        guard sprites.installBenchmarkCameraFrames(frames) else { return false }
-        reset()
-        benchmarkCompleteCamera = true
-        return true
-    }
-
-    func installBenchmarkArt(_ art: BenchmarkReviewArt) {
-        reset()
-        reviewArt = art
-    }
 #endif
 
     /// Admitted clip frames. Empty until assets are admitted, in which case
     /// every actor keeps its authored blockout.
-    private let sprites: SpriteLibrary
+    let sprites: SpriteLibrary
     private let environment = EnvironmentTextures()
     /// The arena does not move, so the ground is tiled once.
     private var groundBuilt = false
@@ -222,12 +90,21 @@ final class WorldRenderer {
     var fogBuilt = false
     /// Clip currently playing per actor key, so an animation is not restarted
     /// on every frame.
-    private var activeClips: [String: String] = [:]
+    var activeClips: [String: String] = [:]
     private var cameraPaths: [String: (CameraFieldGeometry.Key, CGPath)] = [:]
+    private var patrolConePaths: [EntityID: (outline: [VecI], fill: CGPath, dashed: CGPath)] = [:]
+    private struct TelegraphPathKey: Equatable {
+        var kind: TelegraphKind
+        var rangeUnits: Int
+        var headingMilli: Int
+        var halfAngleMilli: Int
+        var widthUnits: Int
+    }
+    private var telegraphPaths: [String: (TelegraphPathKey, CGPath)] = [:]
     private var layers: [Layer: SKNode] = [:]
     /// Live nodes by layer and stable key, so a key that disappears from the
     /// snapshot has its node removed rather than left on screen.
-    private var nodes: [Layer: [String: SKNode]] = [:]
+    var nodes: [Layer: [String: SKNode]] = [:]
     private var seen: [Layer: Set<String>] = [:]
     /// Static solids are rebuilt only when the live solid set actually changes
     /// (a gate opening or closing), not every tick.
@@ -237,7 +114,7 @@ final class WorldRenderer {
     /// D-099 daily fog density (`run-shell.md` § 10.3): 0.8, 1.0, or 1.2.
     var fogDensity: CGFloat = 1
     /// D-094 outline textures, generated once per source frame.
-    private let outlines = OutlineTextures()
+    let outlines = OutlineTextures()
     /// D-094 soft ground shadow, generated once and shared by every actor.
     private lazy var shadowTexture = Self.makeShadowTexture()
 
@@ -266,6 +143,8 @@ final class WorldRenderer {
         fogThinning.reset()
         activeClips = [:]
         cameraPaths = [:]
+        patrolConePaths = [:]
+        telegraphPaths = [:]
         decorationsBuilt = false
         fogBuilt = false
         // reset() empties every layer, ground included, so the build flag has to
@@ -292,6 +171,7 @@ final class WorldRenderer {
         reducedMotion: Bool = false
     ) -> Bool {
         let selectedDirection = occurrence?.direction ?? direction
+#if DEBUG || SS_RENDERER_TEST_SUPPORT
         if key == "player", let art = reviewArt, art.playerPresentation == .staticComposition {
             let sprite = node(layer, "sprite-\(key)") { SKSpriteNode() } as! SKSpriteNode
             sprite.texture = art.player
@@ -301,6 +181,7 @@ final class WorldRenderer {
             sprite.removeAllActions()
             return true
         }
+#endif
         guard sprites.isBacked(clipId: clipId, direction: selectedDirection) else { return false }
         let node = node(layer, "sprite-\(key)") { () -> SKSpriteNode in
             SKSpriteNode()
@@ -360,7 +241,7 @@ final class WorldRenderer {
     }
 
     private func beginLayer(_ layer: Layer) {
-        seen[layer] = []
+        seen[layer, default: []].removeAll(keepingCapacity: true)
     }
 
     /// Removes nodes whose key was not emitted this frame.
@@ -402,7 +283,12 @@ final class WorldRenderer {
         self.ghost = ghost
         renderGround(snap)
         renderDecorations(snap)
-        if reviewArt == nil { renderFog(snap, reducedMotion: reducedMotion) }
+#if DEBUG || SS_RENDERER_TEST_SUPPORT
+        let suppressFog = reviewArt != nil
+#else
+        let suppressFog = false
+#endif
+        if !suppressFog { renderFog(snap, reducedMotion: reducedMotion) }
         renderSolids(snap)
         updateBuildingOcclusion(snap)
         renderExtraction(snap)
@@ -434,10 +320,17 @@ final class WorldRenderer {
         let width = CGFloat(bounds.halfSize.x * 2)
         let height = CGFloat(bounds.halfSize.y * 2)
 
+#if DEBUG || SS_RENDERER_TEST_SUPPORT
+        let hasReviewArt = reviewArt != nil
+        let reviewPaving = reviewArt?.paving
+#else
+        let hasReviewArt = false
+        let reviewPaving: SKTexture? = nil
+#endif
         // `arena-presentation-001` exterior street skirt: extend continuous weathered
         // street paving 512 world units outside the playable block when 2.5D projected
         // so full-bleed corners never expose raw background void.
-        if is25DProjected, reviewArt == nil {
+        if is25DProjected, !hasReviewArt {
             let skirtMargin = CGFloat(arenaPresentation?.exteriorSkirt.marginUnits ?? 512)
             let skirtAsset = arenaPresentation?.exteriorSkirt.assetId ?? "env_ground_exterior_skirt"
             let skirtTexture = environment.texture(assetId: skirtAsset)
@@ -477,7 +370,7 @@ final class WorldRenderer {
             while x < minX + width {
                 let centre = CGPoint(x: x + tile / 2, y: y + tile / 2)
                 let assetId = groundAssetId(at: centre, zones: snap.zones)
-                if let texture = reviewArt?.paving ?? environment.texture(assetId: assetId) {
+                if let texture = reviewPaving ?? environment.texture(assetId: assetId) {
                     let node = SKSpriteNode(texture: texture, size: CGSize(width: tile, height: tile))
                     node.position = centre
                     // civic-seam-001 §5b: identical tiles read as an identical
@@ -492,7 +385,7 @@ final class WorldRenderer {
                     // Real paving changes at a kerb, so the zone boundary reads
                     // as a civic detail rather than as an artifact of
                     // rectangular zones.
-                    if reviewArt == nil {
+                    if !hasReviewArt {
                         addSurfaceTransition(
                             around: centre, assetId: assetId, tile: tile, snap: snap, layer: layer
                         )
@@ -502,6 +395,7 @@ final class WorldRenderer {
             }
             y += tile
         }
+#if DEBUG || SS_RENDERER_TEST_SUPPORT
         if let reviewArt {
             for (index, patch) in reviewArt.groundPatches.enumerated() where patch.tileUnits > 0 {
                 let bounds = patch.bounds
@@ -533,6 +427,7 @@ final class WorldRenderer {
                 layer.addChild(node)
             }
         }
+#endif
         groundBuilt = true
     }
 
@@ -703,6 +598,7 @@ final class WorldRenderer {
     /// this only has to draw what it is told.
     private func renderDecorations(_ snap: PresentationSnapshot) {
         guard !decorationsBuilt, let layer = layers[.decorations] else { return }
+#if DEBUG || SS_RENDERER_TEST_SUPPORT
         if let reviewArt {
             for (index, prop) in reviewArt.props.enumerated() {
                 let sprite = SKSpriteNode(texture: prop.texture, size: prop.size)
@@ -714,6 +610,7 @@ final class WorldRenderer {
             decorationsBuilt = true
             return
         }
+#endif
         let omitted = arenaPresentation?.omittedDecorationIds ?? []
         var drew = false
         for (index, decoration) in snap.decorations.enumerated() {
@@ -792,6 +689,7 @@ final class WorldRenderer {
                 continue
             }
 
+#if DEBUG || SS_RENDERER_TEST_SUPPORT
             if let reviewArt, id == reviewArt.buildingID {
                 let placement = reviewArt.building
                 let sprite = SKSpriteNode(texture: placement.texture, size: placement.size)
@@ -801,6 +699,7 @@ final class WorldRenderer {
                 layer?.addChild(sprite)
                 continue
             }
+#endif
             let size = CGSize(
                 width: CGFloat(solid.halfSize.x * 2),
                 height: CGFloat(solid.halfSize.y * 2)
@@ -821,10 +720,15 @@ final class WorldRenderer {
             foundation.zPosition = -0.1
             layer?.addChild(foundation)
             if let id, let texture = environment.solidTexture(solidId: id) {
+                let assetId = EnvironmentLibrary.solidAssetId(forSolidId: id)
+                let deliveredScale = max(1, Int(environment.deliveredScale(assetId: assetId).rounded()))
                 let reg = arenaPresentation?.solidsById[id]
                 let matches25DCatalog = reg.map {
-                    Int(texture.size().width.rounded()) == $0.deliveryDimensions.width
-                        && Int(texture.size().height.rounded()) == $0.deliveryDimensions.height
+                    let w = Int(texture.size().width.rounded())
+                    let h = Int(texture.size().height.rounded())
+                    return (w == $0.deliveryDimensions.width && h == $0.deliveryDimensions.height)
+                        || (w * deliveredScale == $0.deliveryDimensions.width && h * deliveredScale == $0.deliveryDimensions.height)
+                        || (w == $0.logicalCanvasUnits.width && h == $0.logicalCanvasUnits.height)
                 } ?? false
                 let node: SKSpriteNode
                 if is25DProjected, let reg, matches25DCatalog {
@@ -996,6 +900,7 @@ final class WorldRenderer {
     /// BP-004: lifetime belongs to the integrity transition, not its one-tick event.
     /// Repeated snapshots cannot cancel destruction or restart a hit response.
     private func playCamera(_ camera: PresentationSnapshot.CameraSprite, reducedMotion: Bool) -> Bool {
+#if DEBUG || SS_RENDERER_TEST_SUPPORT
         if reviewArt != nil {
             let contact = node(.cameraHousings, "benchmark-camera-contact-\(camera.id.raw)") {
                 let shape = SKShapeNode(ellipseOf: CGSize(width: 22, height: 7))
@@ -1014,6 +919,7 @@ final class WorldRenderer {
             sprite.removeAllActions()
             return true
         }
+#endif
         let persistent = CameraPresentation.persistentState(integrity: camera.integrity)
         let settledClip = CameraPresentation.clipId(for: persistent)
         let transitionClip = camera.integrity <= 0 ? "camera_destroy" : settledClip
@@ -1072,14 +978,28 @@ final class WorldRenderer {
             //
             // A destroyed Camera keeps its housing, matching T411 keeping the
             // mount footprint: the pole is still standing, the head is wrecked.
-            if reviewArt == nil, !benchmarkCompleteCamera, let family = camera.housingFamily,
+#if DEBUG || SS_RENDERER_TEST_SUPPORT
+            let suppressHousing = reviewArt != nil || benchmarkCompleteCamera
+#else
+            let suppressHousing = false
+#endif
+            if !suppressHousing, let family = camera.housingFamily,
                let texture = environment.cameraTexture(for: family)
             {
                 let housing = node(.cameraHousings, "housing-\(camera.id.raw)") {
                     SKSpriteNode(texture: texture, size: CGSize(width: 64, height: 96))
                 }
-                (housing as? SKSpriteNode)?.anchorPoint = sprites.anchorPoint(
-                    clipId: camera.clipId, boxHeight: 96, boxWidth: 64)
+                if let housingSprite = housing as? SKSpriteNode {
+                    housingSprite.texture = texture
+                    housingSprite.zRotation = is25DProjected ? -WorldProjection.groundRotationRadians : 0
+                    housingSprite.size = CGSize(width: 64, height: is25DProjected ? 192 : 96)
+                    housingSprite.anchorPoint = sprites.anchorPoint(
+                        clipId: camera.clipId, boxHeight: 96, boxWidth: 64)
+                    if is25DProjected {
+                        housingSprite.zPosition = WorldProjection.depthOffset(
+                            worldX: CGFloat(camera.x), worldY: CGFloat(camera.y))
+                    }
+                }
                 housing.position = position
             }
 
@@ -1202,6 +1122,10 @@ final class WorldRenderer {
     nonisolated static let patrolEdgeName = "patrol-cone-edge"
 
     private func renderPatrolCones(_ snap: PresentationSnapshot) {
+        let liveIds = Set(snap.patrolCones.map(\.id))
+        for id in patrolConePaths.keys where !liveIds.contains(id) {
+            patrolConePaths.removeValue(forKey: id)
+        }
         for cone in snap.patrolCones {
             let fillNode = node(.cameraFields, "patrol-cone-\(cone.id.raw)") {
                 let shape = SKShapeNode()
@@ -1213,14 +1137,22 @@ final class WorldRenderer {
                 shape.name = Self.patrolEdgeName
                 return shape
             }
-            let path = Geometry.polygonPath(cone.outline)
+            let cachedPaths: (fill: CGPath, dashed: CGPath)
+            if let existing = patrolConePaths[cone.id], existing.outline == cone.outline {
+                cachedPaths = (existing.fill, existing.dashed)
+            } else {
+                let fillPath = Geometry.polygonPath(cone.outline)
+                let dashedPath = fillPath.copy(dashingWithPhase: 0, lengths: Palette.patrolConeDash)
+                patrolConePaths[cone.id] = (cone.outline, fillPath, dashedPath)
+                cachedPaths = (fillPath, dashedPath)
+            }
             if let fill = fillNode as? SKShapeNode {
-                fill.path = path
+                if fill.path !== cachedPaths.fill { fill.path = cachedPaths.fill }
                 fill.fillColor = Palette.patrolCone
                 fill.strokeColor = .clear
             }
             if let edge = edgeNode as? SKShapeNode {
-                edge.path = path.copy(dashingWithPhase: 0, lengths: Palette.patrolConeDash)
+                if edge.path !== cachedPaths.dashed { edge.path = cachedPaths.dashed }
                 edge.fillColor = .clear
                 edge.strokeColor = Palette.patrolConeEdge
                 edge.lineWidth = 2
@@ -1232,22 +1164,42 @@ final class WorldRenderer {
     /// Reduced Flash setting can drop the fill without losing the warning.
     private func renderTelegraphs(_ snap: PresentationSnapshot) {
         beginLayer(.telegraphs)
+        let liveKeys = Set(snap.telegraphs.map(\.key))
+        for key in telegraphPaths.keys where !liveKeys.contains(key) {
+            telegraphPaths.removeValue(forKey: key)
+        }
         for telegraph in snap.telegraphs {
             let shapeNode = node(.telegraphs, telegraph.key) { SKShapeNode() }
             guard let shape = shapeNode as? SKShapeNode else { continue }
-            switch telegraph.kind {
-            case .cone, .emitterField:
-                shape.path = Geometry.conePath(
-                    range: telegraph.rangeUnits,
-                    headingMilli: telegraph.headingMilli,
-                    fieldAngleMilli: telegraph.halfAngleMilli * 2
-                )
-            case .lane:
-                shape.path = Geometry.lanePath(
-                    range: telegraph.rangeUnits,
-                    headingMilli: telegraph.headingMilli,
-                    width: telegraph.widthUnits
-                )
+            let pathKey = TelegraphPathKey(
+                kind: telegraph.kind,
+                rangeUnits: telegraph.rangeUnits,
+                headingMilli: telegraph.headingMilli,
+                halfAngleMilli: telegraph.halfAngleMilli,
+                widthUnits: telegraph.widthUnits
+            )
+            let path: CGPath
+            if let existing = telegraphPaths[telegraph.key], existing.0 == pathKey {
+                path = existing.1
+            } else {
+                switch telegraph.kind {
+                case .cone, .emitterField:
+                    path = Geometry.conePath(
+                        range: telegraph.rangeUnits,
+                        headingMilli: telegraph.headingMilli,
+                        fieldAngleMilli: telegraph.halfAngleMilli * 2
+                    )
+                case .lane:
+                    path = Geometry.lanePath(
+                        range: telegraph.rangeUnits,
+                        headingMilli: telegraph.headingMilli,
+                        width: telegraph.widthUnits
+                    )
+                }
+                telegraphPaths[telegraph.key] = (pathKey, path)
+            }
+            if shape.path !== path {
+                shape.path = path
             }
             shape.position = CGPoint(x: telegraph.x, y: telegraph.y)
             // Fill deepens as the resolve approaches; the outline is always
@@ -1396,7 +1348,7 @@ final class WorldRenderer {
             shape.alpha = Self.ghostAlpha * ghost.fade
         }
         beginLayer(.actorShadows)
-        outlineTargets = []
+        outlineTargets.removeAll(keepingCapacity: true)
         if !playerDrawn {
             let player = node(.actors, "player") {
                 let shape = SKShapeNode(path: Geometry.silhouettePath(snap.player.silhouette))

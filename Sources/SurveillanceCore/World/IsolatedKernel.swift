@@ -139,7 +139,7 @@ public enum IsolatedKernel {
     }
 
     public static func distanceUnits(_ a: VecQ8, _ b: VecQ8) -> Int {
-        Int(IntMath.isqrt(a.distanceSquared(to: b)) / Q8.scale)
+        a.distanceUnits(to: b)
     }
 
     public static func slideIntoVerticalWall() -> VecQ8 {
@@ -170,15 +170,16 @@ public enum IsolatedKernel {
         damage: Int,
         markers: [VecQ8]
     ) {
+        let content = CombatContent.bundled()
         var enemy = EnemyBody(
             id: EntityID(2),
             archetype: .improperSearchDaemon,
             position: VecI(x: 400, y: 256).asQ8,
             velocity: .zero,
-            integrity: 300,
-            radius: 26,
-            speedUnitsPerSecond: 108,
-            contactDps: 14,
+            integrity: content.eliteHP,
+            radius: content.eliteRadius,
+            speedUnitsPerSecond: content.eliteSpeed,
+            contactDps: content.eliteContactDps,
             state: .pursue,
             stateTicks: 120,
             spawnTick: 0,
@@ -195,7 +196,6 @@ public enum IsolatedKernel {
         var pulses: [Int] = []
         var states: [EnemyAIState] = []
         var totalDamage = 0
-        let content = CombatContent.bundled()
         for tick in 1...UInt64(ticks) {
             if playerMoves {
                 player.position = player.position.offset(units: 1, along: VecQ8(unitsX: 1, unitsY: 0))

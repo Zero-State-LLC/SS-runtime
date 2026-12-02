@@ -5,20 +5,15 @@ import SurveillanceCore
 enum ReleaseEvidenceStore {
     private static let subdirectory = "ReleaseEvidence"
 
-    static func directoryURL() throws -> URL {
-        let base = try FileManager.default.url(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask,
-            appropriateFor: nil,
-            create: true
-        )
-        return base.appendingPathComponent(subdirectory, isDirectory: true)
+    static func directoryURL(baseDirectory: URL? = nil) throws -> URL {
+        try AppStorage.subdirectoryURL(subdirectory, baseDirectory: baseDirectory)
     }
 
-    static func exportDeviceRunEvidence(_ evidence: DeviceRunEvidence) throws -> URL {
-        let directory = try directoryURL()
+    static func exportDeviceRunEvidence(_ evidence: DeviceRunEvidence, baseDirectory: URL? = nil) throws -> URL {
+        let directory = try directoryURL(baseDirectory: baseDirectory)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let filename = "device-run-\(evidence.deviceClass.replacingOccurrences(of: " ", with: "-").lowercased())-\(evidence.consecutiveCompleteRuns).json"
+        let deviceToken = AppStorage.sanitizedFilenameComponent(evidence.deviceClass)
+        let filename = "device-run-\(deviceToken)-\(evidence.consecutiveCompleteRuns).json"
         let url = directory.appendingPathComponent(filename)
         let payload = evidence.canonical().serialize()
         try payload.write(to: url, atomically: true, encoding: .utf8)
@@ -28,14 +23,17 @@ enum ReleaseEvidenceStore {
     static func exportReleaseCandidateEvidence(
         playtestEvidence: [PlaytestEvidence] = [],
         deviceEvidence: [DeviceRunEvidence] = [],
-        d021DeviceProfiling: D021Ceilings? = nil
+        d013Settled: Bool = true,
+        d021DeviceProfiling: D021Ceilings? = nil,
+        baseDirectory: URL? = nil
     ) throws -> URL {
-        let directory = try directoryURL()
+        let directory = try directoryURL(baseDirectory: baseDirectory)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let evidence = try ReleaseCandidateEvidenceCollector.collect(
             options: ReleaseCandidateEvidenceCollector.Options(
                 playtestEvidence: playtestEvidence,
                 deviceEvidence: deviceEvidence,
+                d013Settled: d013Settled,
                 d021DeviceProfiling: d021DeviceProfiling
             )
         )
@@ -45,35 +43,41 @@ enum ReleaseEvidenceStore {
         return url
     }
 
-    static func playtestDirectoryURL() throws -> URL {
-        let directory = try directoryURL().appendingPathComponent("PlaytestSessions", isDirectory: true)
+    static func playtestDirectoryURL(baseDirectory: URL? = nil) throws -> URL {
+        let directory = try directoryURL(baseDirectory: baseDirectory).appendingPathComponent("PlaytestSessions", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         return directory
     }
 
     static func exportReleaseCandidateWithBundledPlaytests(
         deviceEvidence: [DeviceRunEvidence] = [],
-        d021DeviceProfiling: D021Ceilings? = nil
+        d013Settled: Bool = true,
+        d021DeviceProfiling: D021Ceilings? = nil,
+        baseDirectory: URL? = nil
     ) throws -> URL {
-        let playtests = try PlaytestEvidenceLoader.loadAll(from: playtestDirectoryURL())
+        let playtests = try PlaytestEvidenceLoader.loadAll(from: playtestDirectoryURL(baseDirectory: baseDirectory))
         let options = ReleaseCandidateEvidenceCollector.Options(
             playtestEvidence: playtests,
             deviceEvidence: deviceEvidence,
+            d013Settled: d013Settled,
             d021DeviceProfiling: d021DeviceProfiling
         )
         let releaseCandidateURL = try exportReleaseCandidateEvidence(
             playtestEvidence: playtests,
             deviceEvidence: deviceEvidence,
-            d021DeviceProfiling: d021DeviceProfiling
+            d013Settled: d013Settled,
+            d021DeviceProfiling: d021DeviceProfiling,
+            baseDirectory: baseDirectory
         )
-        _ = try exportExpansionGateReport(options: options)
+        _ = try exportExpansionGateReport(options: options, baseDirectory: baseDirectory)
         return releaseCandidateURL
     }
 
     static func exportExpansionGateReport(
-        options: ReleaseCandidateEvidenceCollector.Options = ReleaseCandidateEvidenceCollector.Options()
+        options: ReleaseCandidateEvidenceCollector.Options = ReleaseCandidateEvidenceCollector.Options(),
+        baseDirectory: URL? = nil
     ) throws -> URL {
-        let directory = try directoryURL()
+        let directory = try directoryURL(baseDirectory: baseDirectory)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let report = try ExpansionGateReporter.evaluate(options: options)
         let filename = "expansion-gate-\(report.decision.rawValue.lowercased()).json"
