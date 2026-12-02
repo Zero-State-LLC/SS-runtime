@@ -46,6 +46,21 @@ struct WholeScenePlateExportTests {
         guard ready else { throw CaptureSetupError.notReady(name: name, tick: session.snapshot.tick) }
     }
 
+    private struct RouteRequirementError: Error, CustomStringConvertible {
+        let description: String
+    }
+
+    /// Plain-Swift requirement checks for the legal-route export. The Release toolchain
+    /// (Swift 6.1.2) crashes type-checking `#require` expansions in that function.
+    private func demand(_ condition: Bool, _ message: String) throws {
+        guard condition else { throw RouteRequirementError(description: message) }
+    }
+
+    private func unwrapRequired<T>(_ value: T?, _ name: String) throws -> T {
+        guard let value else { throw RouteRequirementError(description: "missing required value: \(name)") }
+        return value
+    }
+
     private func legalEncounterReady(_ session: GameSession) -> Bool {
         let snap = session.snapshot
         guard let encounter = session.simulation.state.encounters["M-A"] else { return false }
@@ -118,7 +133,7 @@ struct WholeScenePlateExportTests {
                 let before = session.snapshot
                 history.append(before)
                 if history.count > profile.perceptionDelayTicks + 1 { history.removeFirst() }
-                let delayedSnapshot = try #require(history.first)
+                let delayedSnapshot = try unwrapRequired(history.first, "delayedSnapshot")
                 let command = pilot.command(delayedSnapshot)
                 if before.upgradePending {
                     session.pendingUpgradeChoice = UpgradeID.ricochetPulse.selectionIndex
@@ -170,7 +185,7 @@ struct WholeScenePlateExportTests {
                     // V1 compares the original legal-route frame, not a later,
                     // more favorable boss pose. Keep this after existing selection.
                     if profile.name == "competent" && name == "boss-combat" {
-                        try #require(snap.tick == 12_795, "V1 evidence must retain the reviewed boss frame")
+                        try demand(snap.tick == 12_795, "V1 evidence must retain the reviewed boss frame")
                     }
                     plate["milestone"] = name
                     plate["objectiveNode"] = snap.objectiveNode.rawValue
@@ -190,15 +205,15 @@ struct WholeScenePlateExportTests {
                              name: "bounded legal route \(profile.name)", session: session)
             if profile.name == "firstRun" {
                 // Pin the existing daily failure, not just any terminal outcome.
-                try #require(session.snapshot.outcome == .failure)
-                try #require(session.snapshot.tick == 19_681)
-                try #require(captured.contains("failure"))
+                try demand(session.snapshot.outcome == .failure, "requirement failed: session.snapshot.outcome == .failure")
+                try demand(session.snapshot.tick == 19_681, "requirement failed: session.snapshot.tick == 19_681")
+                try demand(captured.contains("failure"), "requirement failed: captured.contains(\"failure\")")
             }
             let digest = session.simulation.state.digest()
             let envelope = ReplayEnvelope(identity: .current, seed: seed,
                                           commands: session.commandLog, expectedFinalDigest: digest)
             let replay = try Simulation.execute(envelope).get()
-            try #require(replay.digest == digest)
+            try demand(replay.digest == digest, "requirement failed: replay.digest == digest")
             let commands: [[String: Any]] = session.commandLog.map { command in
                 var row: [String: Any] = ["tick": command.tick, "moveX": command.moveX,
                                         "moveY": command.moveY, "dodgePressed": command.dodgePressed]
@@ -212,7 +227,7 @@ struct WholeScenePlateExportTests {
             ]
             let replayData = try JSONSerialization.data(withJSONObject: replayObject, options: [.sortedKeys])
             let loaded = try ReplayEnvelope.load(json: replayData).get()
-            try #require(loaded.commands == session.commandLog)
+            try demand(loaded.commands == session.commandLog, "requirement failed: loaded.commands == session.commandLog")
             let replayFile = "route-\(profile.name)-replay.json"
             try replayData.write(to: Self.outDir.appendingPathComponent(replayFile), options: .atomic)
             let missingMilestones = required.filter { !captured.contains($0) }
@@ -241,11 +256,11 @@ struct WholeScenePlateExportTests {
         try FileManager.default.createDirectory(at: Self.hostOutDir, withIntermediateDirectories: true)
         var publishedFiles = ["legal-route-manifest.json"]
         for run in runs {
-            let replayFile = try #require(run["replayFile"] as? String)
+            let replayFile = try unwrapRequired(run["replayFile"] as? String, "replayFile")
             publishedFiles.append(replayFile)
-            let runPlates = try #require(run["plates"] as? [[String: Any]])
+            let runPlates = try unwrapRequired(run["plates"] as? [[String: Any]], "runPlates")
             for plate in runPlates {
-                let plateFiles = try #require(plate["files"] as? [String])
+                let plateFiles = try unwrapRequired(plate["files"] as? [String], "plateFiles")
                 publishedFiles.append(contentsOf: plateFiles)
             }
         }
@@ -254,7 +269,7 @@ struct WholeScenePlateExportTests {
             let destination = Self.hostOutDir.appendingPathComponent(filename)
             try bytes.write(to: destination, options: .atomic)
             let published = try Data(contentsOf: destination)
-            try #require(published == bytes)
+            try demand(published == bytes, "requirement failed: published == bytes")
         }
     }
 
