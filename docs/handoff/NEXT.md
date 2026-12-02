@@ -2,6 +2,12 @@
 
 Updated: December 2, 2026 (UTC).
 
+## Passive physical evidence follow-through, December 2, 18:11 UTC
+
+Copied current phone Documents non-destructively, without relaunch, reinstall or gameplay input, to `../delivery/device-repair-20261202/post-repair-Documents-1811/`. The sole `SS-damage-QA-latest.json` is byte-identical to the pre-repair backup:1,057,104bytes, SHA-256 `3b9965d6a0128afe268992df7f315aff959467732f35bb410b2afd1b71e89c6b`. It contains18,326 commands and an upgrade index1 command at tick3114, but no timestamp/build identity that binds this unchanged export to the post-repair run. This does **not** prove a new physical selection, visual appearance, successful current run or absence of gameplay since install. No new post-repair diagnostic export was available. Raw replay/container data stays outside git.
+
+The remaining natural-run screen/tap gate cannot be substituted by this historical export or another simulator pass. Preserve the already installed app and current phone state rather than resetting or driving the user's phone to manufacture acceptance. Physical failure remains open under305.
+
 ## Final bounded regression evidence, December 2, 18:09 UTC
 
 Graphics repair is installed, not yet owner visually accepted. The18:05 ordinary signed Release recheck succeeds with1192 valid PNGs, strict signature verification and the same executable SHA-256 as the installed17:43 replacement. Exact source hashes and core901/133 result are in [the sanitized repair receipt](../review/device-qa/graphics-repair-2026-12-02.json).
