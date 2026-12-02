@@ -1,6 +1,19 @@
 # Convergence repair handoff
 
-Updated: December 1, 2026 (UTC).
+Updated: December 2, 2026 (UTC).
+
+## Current-main physical diagnostic preparation, December 2, 17:29 UTC
+
+**OBSERVED:** the old local feature branch diverged from its rewritten remote. It was not reset, rebased or pushed. A separate `../device` worktree on `chore/device-readiness-20261202` starts at merged runtime main `4d1c45ef128504676efceae8c5330c42b36bf434` (PR302, D-138 pre-TestFlight polish). Runtime authority is SS-specs `c5243d9b2ccd4709efbdf0d5ac48a61f1e8e1ad2`; current spec main is `27d12d9c`. The historical review gates below are not the current adoption ledger. Current SPEC_BASELINE records later D-135/D-136/D-137 owner sign-off and source/export qualification. No new art/audio adoption was performed here.
+
+**Device build/install/launch proven:** generated the ignored Xcode project and built Release for generic iOS with the locally verified signing team: `BUILD SUCCEEDED`. `codesign --verify --deep --strict` succeeded. Installed bundle `com.zer0state.surveillancesurvivor` on paired iPhone17Pro (`iPhone18,1`), iOS26.3.1, Developer Mode enabled. `devicectl` launch with `-SSQA` succeeded at17:29UTC, PID1469; a separate running-process query confirmed it. No debugger or renderer test compilation flag was enabled. Existing Documents were copied off before the in-place install; the app was not deleted. No human gameplay, screenshot inspection, telemetry threshold, interruption, success streak, iPhone12 baseline or release acceptance is claimed.
+
+Evidence stays outside git in `../delivery/device-20261202/`: `build.log`, `executable.sha256`, `install.json`, `launch.json`, `process.json`, `preinstall-copy.json`, `preinstall-Documents/`, `main-ci-failure.log` and `swift-test.log`. Signed bundles, personal signing data, container contents and raw process lists must not be committed. Operator work order: [December2 session checklist](../review/device-qa/session-2026-12-02.md). Start natural, sneaky and loud runs from the title; retain each terminal export before the latest file is overwritten. Three consecutive successes trigger diagnostic profiling/export, not release qualification. Baseline iPhone12 D-020/D-021 and T903/T904 human acceptance remain separate requirements.
+
+**CI is not green:** PR302 run46836180253 passed all five jobs before merge, but exact merged-main run46846296930 failed Debug with the unchanged180s `speed-half-normal live entry, reversal and clearance` expectation in `PropOcclusionMotionTests` (line414, then line176 route-incomplete error). Debug artifact15590278251 remains attached. Issue292, closed earlier on December2, was reopened with a `defect` label and exact recurrence evidence. No assertion, timeout, coverage or CI change, and no rerun. This recurrence does not prove a shipping performance defect or a root cause. Local architecture6/6 and runtime-audit7/7 passed. Full local `swift test` is still running and is not yet claimed passing.
+
+**Next:** finish the already-running core suite, retain its honest outcome, then hand off the installed app for the actual physical session. Do not substitute simulator/static review for human play or baseline-phone evidence. Do not change art/audio, merge or close acceptance issues from this preparation.
+
 
 ## Independent CODE-V1 review delivered, December 1, 00:27 UTC
 
