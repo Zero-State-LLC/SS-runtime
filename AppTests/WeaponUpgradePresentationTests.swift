@@ -1,6 +1,7 @@
 import SpriteKit
 import SwiftUI
 import Testing
+import Vision
 @testable import SSRuntime
 @testable import SurveillanceCore
 
@@ -89,6 +90,124 @@ struct WeaponUpgradePresentationTests {
         #expect(session.commandLog.last?.moveX == 0)
         scene.restartRun()
         #expect(!scene.upgradeSelection.isPresented && !scene.upgradeSelection.submitted)
+    }
+
+    /// Raster the production host, not a SpriteKit stand-in or model-only fixture.
+    /// Native touch/VoiceOver activation remains separate physical acceptance.
+    @Test func shippingOverlayRendersAllChoicesAfterMACompletionAndDismissesAfterChoice() async throws {
+        var sim = try Simulation.make(seed: 1)
+        sim.testing_primeEncounterForCompletion("M-A")
+        let scene = GameScene(size: CGSize(width: 844, height: 390), session: GameSession(simulation: sim))
+        let skView = SKView(frame: CGRect(origin: .zero, size: scene.size))
+        skView.isPaused = true
+        // SKView presentation can schedule callbacks after this async test yields.
+        // Hold through the production guard, not only the view's initial flag.
+        scene.setPaused(true)
+        skView.presentScene(scene)
+        scene.setPaused(true)
+        let heldTick = scene.currentTick
+        let host = UIHostingController(rootView: UpgradeOverlayHost(scene: scene))
+        let windowScene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: windowScene)
+        window.frame = skView.bounds
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer {
+            skView.presentScene(nil)
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+        try await Task.sleep(for: .milliseconds(300))
+        let before = try captureHostedRaster(host.view, name: "upgrade-before")
+        #expect(!before.joined(separator: " ").contains("Choose one upgrade"))
+        #expect(!scene.upgradeSelection.isPresented)
+        #expect(scene.currentTick == heldTick)
+
+        scene.setPaused(false)
+        scene.update(1)
+        scene.setPaused(true)
+        try #require(scene.upgradeSelection.isPresented)
+        try await Task.sleep(for: .milliseconds(300))
+        let top = try captureHostedRaster(host.view, name: "upgrade-top")
+        #expect(top.joined(separator: " ").contains("Choose one upgrade"))
+        let scroll = try #require(firstScrollView(in: host.view))
+        let maximumOffset = max(0, scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom)
+        var visibleText = top
+        for (index, offset) in [maximumOffset / 2, maximumOffset].enumerated() {
+            scroll.setContentOffset(CGPoint(x: 0, y: offset), animated: false)
+            try await Task.sleep(for: .milliseconds(300))
+            visibleText += try captureHostedRaster(host.view, name: "upgrade-scroll-\(index)")
+        }
+        let renderedCopy = visibleText.joined(separator: " ")
+        for card in UpgradePresentation.selectionCards() {
+            #expect(renderedCopy.contains(card.name))
+        }
+        print("UPGRADE_UI_RENDERED_CARDS: \(renderedCopy)")
+        // Action logic is already tested independently above. This call tests
+        // that its publication removes the actual rendered SwiftUI surface.
+        try #require(scene.chooseUpgrade(0))
+        scene.setPaused(false)
+        scene.update(2)
+        scene.setPaused(true)
+        try await Task.sleep(for: .milliseconds(300))
+        let after = try captureHostedRaster(host.view, name: "upgrade-after")
+        #expect(!after.joined(separator: " ").contains("Choose one upgrade"))
+        #expect(!scene.upgradeSelection.isPresented)
+        #expect(scene.session.simulation.state.upgrade.selected == .signalJammer)
+    }
+
+    /// A known visible SwiftUI control validates the raster/OCR detector.
+    /// Public UIKit AX traversal was falsified by this control, see issue #305.
+    @Test func rasterProbeRecognizesKnownVisibleSwiftUIButtonControl() async throws {
+        let host = UIHostingController(rootView:
+            Button("KNOWN VISIBLE BUTTON") {}
+                .accessibilityIdentifier("upgrade-positive-control")
+                .padding(40)
+                .background(Color.white)
+                .foregroundStyle(Color.black))
+        let windowScene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: windowScene)
+        window.frame = CGRect(x: 0, y: 0, width: 844, height: 390)
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+        try await Task.sleep(for: .milliseconds(300))
+        host.view.layoutIfNeeded()
+        let recognized = try captureHostedRaster(host.view, name: "known-button-control")
+        print("UPGRADE_UI_CONTROL_RASTER: \(recognized)")
+        #expect(recognized.joined(separator: " ").contains("KNOWN VISIBLE BUTTON"))
+    }
+
+    private func captureHostedRaster(_ view: UIView, name: String) throws -> [String] {
+        view.layoutIfNeeded()
+        let image = UIGraphicsImageRenderer(bounds: view.bounds).image { _ in
+            view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)
+        }
+        let png = try #require(image.pngData())
+        let cgImage = try #require(image.cgImage)
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        try VNImageRequestHandler(cgImage: cgImage).perform([request])
+        let text = request.results?.compactMap { $0.topCandidates(1).first?.string } ?? []
+        let roots = [FileManager.default.temporaryDirectory.appendingPathComponent("ss-upgrade-ui-probe"),
+                     URL(fileURLWithPath: "/tmp/ss-upgrade-ui-probe", isDirectory: true)]
+        for root in roots {
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            try png.write(to: root.appendingPathComponent("\(name).png"), options: .atomic)
+            try text.joined(separator: "\n").write(to: root.appendingPathComponent("\(name).txt"), atomically: true, encoding: .utf8)
+        }
+        return text
+    }
+
+    private func firstScrollView(in root: UIView) -> UIScrollView? {
+        if let scroll = root as? UIScrollView { return scroll }
+        for child in root.subviews {
+            if let scroll = firstScrollView(in: child) { return scroll }
+        }
+        return nil
     }
 
     @Test func accessibilityTextUsesScrollingSingleColumnAndNativeSurfaceHosts() {

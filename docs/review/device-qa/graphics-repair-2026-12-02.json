@@ -1,0 +1,32 @@
+{
+  "dateUTC": "2026-12-02",
+  "purpose": "Shipping graphics repair verification, not physical visual acceptance",
+  "baseMain": "4d1c45ef128504676efceae8c5330c42b36bf434",
+  "graphicsRepairCommit": "1757fcfe9c852da311ba918fcdd611a4e50a457c",
+  "productSourceDelta": "UpgradeOverlayHost private-to-internal test composition access only",
+  "productSourceSHA256": {
+    "App/GameContainerView.swift": "4be1ebcce6067032822adaee05453d68a327b2674602bb131f2a961ecb33dd03",
+    "project.yml": "59cf5c4bed715650c4ec0562bfbeab1e627fe08613e64710bdc5023a29f6e34f"
+  },
+  "device": {"model": "iPhone17Pro", "hardware": "iPhone18,1", "os": "iOS26.3.1"},
+  "configuration": "Release-iphoneos, ordinary signing, no renderer test compilation flag or testability override",
+  "bundleID": "com.zer0state.surveillancesurvivor",
+  "executableSHA256": "8f30f47b2390cd6dee9c4aacd2aeeb5c237574f644cc0fcb773dbe687ae20427",
+  "bundleBytesAtInstall": 68910915,
+  "validatedPNGCount": 1192,
+  "hashesAndDimensionsMatch": true,
+  "fullyDecodedPNGCount": 1192,
+  "fullyTransparentPNGCount": 0,
+  "strictDeepSignatureVerified": true,
+  "installedAndLaunchedUTC": "2026-12-02T17:43:00Z (minute precision)",
+  "runningPIDObserved": 1482,
+  "failedSessionDocumentsPreserved": true,
+  "incrementalShippingRecheckUTC": "2026-12-02T18:05:00Z (minute precision)",
+  "incrementalRecheckResult": "BUILD SUCCEEDED,1192 PNG validation passed, strict signature passed, executable byte-identical to installed replacement",
+  "coreTests": {"passed": 901, "suites": 133, "seconds": 672.263, "exitCode": 0},
+  "coreAndResourceDiffFromBase": "empty",
+  "countermeasurePhysicalAcceptance": "unverified, separate issue305",
+  "physicalVisualAcceptance": "unverified",
+  "evidenceDirectory": "../delivery/device-repair-20261202/",
+  "excluded": ["device identifiers", "signing identity", "container contents", "raw process lists", "binary bundles"]
+}
