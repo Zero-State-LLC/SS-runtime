@@ -118,7 +118,8 @@ struct WholeScenePlateExportTests {
                 let before = session.snapshot
                 history.append(before)
                 if history.count > profile.perceptionDelayTicks + 1 { history.removeFirst() }
-                let command = pilot.command(try #require(history.first))
+                let delayedSnapshot = try #require(history.first)
+                let command = pilot.command(delayedSnapshot)
                 if before.upgradePending {
                     session.pendingUpgradeChoice = UpgradeID.ricochetPulse.selectionIndex
                     session.moveX = 0
@@ -235,9 +236,12 @@ struct WholeScenePlateExportTests {
         try FileManager.default.createDirectory(at: Self.hostOutDir, withIntermediateDirectories: true)
         var publishedFiles = ["legal-route-manifest.json"]
         for run in runs {
-            publishedFiles.append(try #require(run["replayFile"] as? String))
-            for plate in try #require(run["plates"] as? [[String: Any]]) {
-                publishedFiles.append(contentsOf: try #require(plate["files"] as? [String]))
+            let replayFile = try #require(run["replayFile"] as? String)
+            publishedFiles.append(replayFile)
+            let runPlates = try #require(run["plates"] as? [[String: Any]])
+            for plate in runPlates {
+                let plateFiles = try #require(plate["files"] as? [String])
+                publishedFiles.append(contentsOf: plateFiles)
             }
         }
         for filename in publishedFiles {
