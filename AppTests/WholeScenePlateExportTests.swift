@@ -215,18 +215,23 @@ struct WholeScenePlateExportTests {
             try #require(loaded.commands == session.commandLog)
             let replayFile = "route-\(profile.name)-replay.json"
             try replayData.write(to: Self.outDir.appendingPathComponent(replayFile), options: .atomic)
-            runs.append(["profile": profile.name, "seed": seed, "upgrade": "ricochetPulse",
-                         "tick": session.snapshot.tick, "outcome": session.snapshot.outcome.rawValue,
-                         "digest": digest, "replayDigest": replay.digest, "replayFile": replayFile,
-                         "scenarioSeeded": session.scenarioSeeded, "plates": plates,
-                         "rejectedViewportCaptures": rejectedViewportCaptures,
-                         "missingMilestones": required.filter { !captured.contains($0) }])
+            let missingMilestones = required.filter { !captured.contains($0) }
+            let runRecord: [String: Any] = [
+                "profile": profile.name, "seed": seed, "upgrade": "ricochetPulse",
+                "tick": session.snapshot.tick, "outcome": session.snapshot.outcome.rawValue,
+                "digest": digest, "replayDigest": replay.digest, "replayFile": replayFile,
+                "scenarioSeeded": session.scenarioSeeded, "plates": plates,
+                "rejectedViewportCaptures": rejectedViewportCaptures,
+                "missingMilestones": missingMilestones
+            ]
+            runs.append(runRecord)
         }
+        let missingOverall = required.filter { !allCaptured.contains($0) }
         let manifest: [String: Any] = [
             "schemaVersion": "legal-route-plates-001", "specificationCommit": ContractVersions.specificationCommit,
             "status": "CAPTURED_AWAITING_VISIBILITY_AND_OWNER_REVIEW",
             "scope": "seed 1 competent/loud and pinned daily seed 9972847794717746389 firstRun, Ricochet Pulse; no physical performance or human playability claim",
-            "missingMilestones": required.filter { !allCaptured.contains($0) }, "runs": runs
+            "missingMilestones": missingOverall, "runs": runs
         ]
         let data = try JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys])
         try data.write(to: Self.outDir.appendingPathComponent("legal-route-manifest.json"), options: .atomic)
