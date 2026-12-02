@@ -52,18 +52,14 @@ targets:
     scheme:
       testTargets:
         - SSRuntimeTests
+    # RuntimeAssetBundle and outline generation require the delivered source
+    # PNGs. Do not strip them on the assumption that .spriteatlas directories
+    # compiled successfully: #304 exposed a shipping-only blank-world build.
     postBuildScripts:
-      - name: Strip Duplicate RuntimeAssets PNGs in Shipping Release
+      - name: Validate Delivered Shipping Graphics
         basedOnDependencyAnalysis: false
         script: |
-          if [ "${CONFIGURATION}" = "Release" ] && [ "${ENABLE_TESTABILITY:-NO}" != "YES" ]; then
-            app_res="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}"
-            for bundle_assets in "${app_res}"/*.bundle/RuntimeAssets; do
-              if [ -d "${bundle_assets}" ]; then
-                find "${bundle_assets}" -type f -name '*.png' -delete
-              fi
-            done
-          fi
+          python3 "${SRCROOT}/scripts/validate_shipping_assets.py" "${TARGET_BUILD_DIR}/${WRAPPER_NAME}"
 
   SSRuntimeTests:
     type: bundle.unit-test

@@ -1,0 +1,5 @@
+# Device observations and corrected assumptions
+
+- **OBSERVED, owner report December 2, 2026 at17:35:50UTC:** signed Release source `4d1c45ef128504676efceae8c5330c42b36bf434` on iPhone17Pro showed no graphic assets and no countermeasure choices. Build/install/launch, process liveness and901 core tests were insufficient proof of device usability. The earlier preparation receipt is not rendering acceptance.
+- **OBSERVED, December2 investigation:** the exact installed shipping bundle has zero delivered gameplay PNGs. Its compiled `Assets.car` has11 entries (launch/icon assets), no gameplay textures. `scripts/validate_shipping_assets.py` fails on all1192 expected admitted PNGs. The `project.yml` shipping-only deletion removed those PNGs while native test builds kept them. Do not remove source graphics on an unverified assumption of atlas coverage; `SpriteLibrary.untrimmedSourceImage` also consumes them for outlines.
+- Countermeasure-choice visibility is a separate reported defect until actual hosted UI evidence establishes its cause and repair. Do not infer it fixed from restored textures or core/model tests.

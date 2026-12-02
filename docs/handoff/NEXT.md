@@ -2,6 +2,10 @@
 
 Updated: December 2, 2026 (UTC).
 
+## Physical-device failure reported, December 2, 17:35 UTC
+
+**Owner-observed failure, not ready for acceptance:** the just-installed shipping Release shows no graphic assets and no countermeasure choices. The earlier successful build/install/launch and901 core tests below proved preparation only. Issue304 tracks both symptoms. The exact installed bundle fails `python3 -B scripts/validate_shipping_assets.py <app>` with1192 missing admitted PNGs; compiled Assets.car has launch/icon entries only, no gameplay textures. The shipping-only post-build deletion removed the fallback PNGs, while native test builds retained them. Repair under way: retain delivered source PNGs (also needed by outlines) and fail the actual app build on missing/hash/dimension-invalid graphics. Countermeasure UI is being investigated independently at the hosted SwiftUI seam, not assumed fixed by restored art. See FACTS.md. Do not repeat the older ready-for-human-session statement as current until a replacement build is verified and installed.
+
 ## Current-main physical diagnostic preparation, December 2, 17:29 UTC
 
 **OBSERVED:** the old local feature branch diverged from its rewritten remote. It was not reset, rebased or pushed. A separate `../device` worktree on `chore/device-readiness-20261202` starts at merged runtime main `4d1c45ef128504676efceae8c5330c42b36bf434` (PR302, D-138 pre-TestFlight polish). Runtime authority is SS-specs `c5243d9b2ccd4709efbdf0d5ac48a61f1e8e1ad2`; current spec main is `27d12d9c`. The historical review gates below are not the current adoption ledger. Current SPEC_BASELINE records later D-135/D-136/D-137 owner sign-off and source/export qualification. No new art/audio adoption was performed here.
