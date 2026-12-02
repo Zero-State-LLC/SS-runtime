@@ -639,7 +639,10 @@ final class WorldRenderer {
                 )
             )
             node.name = "environment-\(plane)-\(index)-\(decoration.assetId)"
-            node.position = CGPoint(x: decoration.center.x, y: decoration.center.y)
+            // D-138 / OD-C3: presentation-only clearance offset pulling `dec-11` vent grate
+            // away from `env_prop_parklet` without touching contracts or authoritative solids.
+            let yOffset = (decoration.id == "dec-11" && decoration.assetId == "env_prop_vent_grate") ? 48 : 0
+            node.position = CGPoint(x: decoration.center.x, y: decoration.center.y + yOffset)
             if is25DProjected && plane == .upright {
                 node.anchorPoint = CGPoint(x: 0.5, y: 0.125)
                 node.zRotation = -WorldProjection.groundRotationRadians

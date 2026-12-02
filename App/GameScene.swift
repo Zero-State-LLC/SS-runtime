@@ -88,6 +88,7 @@ final class GameScene: SKScene {
     /// Re-present the same authoritative snapshot for a paused visual comparison.
     func refreshBenchmarkPresentation(reducedMotion: Bool) {
         renderer.render(session.snapshot, reducedMotion: reducedMotion)
+        renderer.suppressCameraDamageBadgesUnderTopLeftHUD(cameraNode: cameraNode, viewportSize: size)
     }
 
     /// Install a complete review family once; use the same camera playback policy.
@@ -106,6 +107,13 @@ final class GameScene: SKScene {
         hud.render(snapshot, cameraHUD: session.cameraHUDProjection, paused: false)
     }
 #endif
+
+    /// Render a staged presentation-only snapshot for multi-tier comparison plates
+    /// without mutating authoritative simulation state.
+    func renderBenchmarkSnapshot(_ snapshot: PresentationSnapshot, reducedMotion: Bool = false) {
+        renderer.render(snapshot, reducedMotion: reducedMotion)
+        renderer.suppressCameraDamageBadgesUnderTopLeftHUD(cameraNode: cameraNode, viewportSize: size)
+    }
 
     /// D-088: effects, hit-stop, and shake. Presentation only.
     private let vfx = VFXRenderer()
@@ -1140,6 +1148,7 @@ final class GameScene: SKScene {
             reducedMotion: settings.vfx.reducedMotion,
             ghost: ghostPresentation(liveTick: snap.tick)
         )
+        renderer.suppressCameraDamageBadgesUnderTopLeftHUD(cameraNode: cameraNode, viewportSize: size)
         combatFeedbackRenderer.update(snap, events: session.lastEvents, settings: settings.vfx)
         vfx.render(snap)
         lockdownTint.update(snap, settings: settings.vfx)

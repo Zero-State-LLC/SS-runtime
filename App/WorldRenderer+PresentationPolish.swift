@@ -49,13 +49,19 @@ extension WorldRenderer {
             }
         }
         guard !targets.isEmpty else {
-            for (_, entry) in buildingSprites where abs(entry.sprite.alpha - 1.0) > 0.01 {
-                entry.sprite.alpha = 1.0
+            for (id, entry) in buildingSprites {
+                if abs(entry.sprite.alpha - 1.0) > 0.01 {
+                    entry.sprite.alpha = 1.0
+                }
+                if let foundation = layers[.solids]?.childNode(withName: "solid-footprint-\(id)"),
+                   abs(foundation.alpha - 1.0) > 0.01 {
+                    foundation.alpha = 1.0
+                }
             }
             return
         }
 
-        for (_, entry) in buildingSprites {
+        for (id, entry) in buildingSprites {
             let bDepth = solidsBaseZ + entry.sprite.zPosition
             let bBounds = spriteBoundsInScreen(entry.sprite, insetX: 0.06, insetY: 0.05)
             let occluded = targets.contains { actor in
@@ -64,6 +70,14 @@ extension WorldRenderer {
             let targetAlpha: CGFloat = occluded ? fadeAlpha : 1.0
             if abs(entry.sprite.alpha - targetAlpha) > 0.01 {
                 entry.sprite.alpha = targetAlpha
+            }
+            // D-138 / OD-C3: soften occluded foundation node alpha while leaving
+            // `foundation.fillColor` opaque for non-occluded footprint readability.
+            if let foundation = layers[.solids]?.childNode(withName: "solid-footprint-\(id)") {
+                let targetFoundationAlpha: CGFloat = occluded ? 0.55 : 1.0
+                if abs(foundation.alpha - targetFoundationAlpha) > 0.01 {
+                    foundation.alpha = targetFoundationAlpha
+                }
             }
         }
     }
@@ -313,5 +327,21 @@ extension WorldRenderer {
         curb.strokeColor = snap.detection == .lockdown
             ? SKColor(red: 0.94, green: 0.30, blue: 0.24, alpha: 0.85)
             : SKColor(red: 0.64, green: 0.63, blue: 0.60, alpha: 0.78)
+    }
+
+    /// D-138 / OD-C3: hide world-space camera damage badges (`camera-damage-*`)
+    /// when their projected position lands inside the top-left HUD Integrity/Exposure
+    /// bar safe rect so distant/edge camera pills never graze the HUD meter.
+    func suppressCameraDamageBadgesUnderTopLeftHUD(cameraNode: SKCameraNode, viewportSize: CGSize) {
+        guard let actorLayer = layers[.actors], let actorNodes = nodes[.actors],
+              viewportSize.width > 0, viewportSize.height > 0 else { return }
+        let halfW = viewportSize.width / 2
+        let halfH = viewportSize.height / 2
+        let hudMaxX = -halfW + 224
+        let hudMinY = halfH - 52
+        for (key, marker) in actorNodes where key.hasPrefix("camera-damage-") {
+            let ptInCamera = cameraNode.convert(marker.position, from: actorLayer)
+            marker.isHidden = ptInCamera.x <= hudMaxX && ptInCamera.y >= hudMinY
+        }
     }
 }
