@@ -7,7 +7,7 @@ D-135 / D-136 / D-137 candidate adoption: SS-specs D-135 / D-136 / D-137 at `b3b
 | Identity | Value |
 |---|---|
 | Specification repository | `Zero-State-LLC/SS-specs` |
-| Specification commit | `c5243d9b2ccd4709efbdf0d5ac48a61f1e8e1ad2` |
+| Specification commit | `9fb5a91ae204a4125d0db6c05cc9a12f349a7518` |
 | Ruleset | `ss-rules-015` |
 | Content | `civic-seam-content-010` |
 | Arena | `civic-seam-arena-005` |
