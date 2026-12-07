@@ -32,9 +32,9 @@ final class HUDRenderer {
     private var lastTamperFloorHeight: CGFloat?
     /// D-134 / V1 accepted compact upper-HUD band constants (CODE-V1 finding #1).
     enum CompactUpgradeBand {
-        static let referenceY: Double = 2
-        static let referenceHeight: Double = 18
-        static let pauseClearancePoints: Double = 12
+        static let referenceY = 2
+        static let referenceHeight = 18
+        static let pauseClearancePoints = 12
     }
 
     private struct ExtractionRingKey: Equatable {
