@@ -12,14 +12,14 @@ extension WorldRenderer {
         let y = -sprite.size.height * sprite.anchorPoint.y + sprite.size.height * insetY
         let w = sprite.size.width * (1 - 2 * insetX)
         let h = sprite.size.height * (1 - 2 * insetY)
-        let pts = [
-            CGPoint(x: x, y: y),
-            CGPoint(x: x + w, y: y),
-            CGPoint(x: x, y: y + h),
-            CGPoint(x: x + w, y: y + h)
-        ].map { WorldProjection.toScreen(root.convert($0, from: sprite)) }
-        guard let minX = pts.map(\.x).min(), let maxX = pts.map(\.x).max(),
-              let minY = pts.map(\.y).min(), let maxY = pts.map(\.y).max() else { return .zero }
+        let p0 = WorldProjection.toScreen(root.convert(CGPoint(x: x, y: y), from: sprite))
+        let p1 = WorldProjection.toScreen(root.convert(CGPoint(x: x + w, y: y), from: sprite))
+        let p2 = WorldProjection.toScreen(root.convert(CGPoint(x: x, y: y + h), from: sprite))
+        let p3 = WorldProjection.toScreen(root.convert(CGPoint(x: x + w, y: y + h), from: sprite))
+        let minX = min(min(p0.x, p1.x), min(p2.x, p3.x))
+        let maxX = max(max(p0.x, p1.x), max(p2.x, p3.x))
+        let minY = min(min(p0.y, p1.y), min(p2.y, p3.y))
+        let maxY = max(max(p0.y, p1.y), max(p2.y, p3.y))
         return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
     }
 

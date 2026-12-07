@@ -153,7 +153,11 @@ public final class RunInstrumentation {
 
     public func recordSimulation(_ state: WorldState) {
         let sample = RunTelemetrySnapshot(state)
-        if peakSimulationTelemetry == nil || sample.entities.totalLive > peakSimulationTelemetry!.entities.totalLive {
+        if let current = peakSimulationTelemetry {
+            if sample.entities.totalLive > current.entities.totalLive {
+                peakSimulationTelemetry = sample
+            }
+        } else {
             peakSimulationTelemetry = sample
         }
         if state.outcome.isTerminal {

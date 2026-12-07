@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "audio-audition-001",
+  "decisionId": "D-138",
+  "cues": {
+    "player_dodge": {
+      "purpose": "180 ms air-slip whoosh + grounded heel push matching the 12-tick Dodge (replaces sfx_san_francisco_hidden_sensor_fog.m4a).",
+      "variants": {
+        "subtle": {
+          "file": "player_dodge_subtle.wav",
+          "wavSha256": "91ce72fadb5ca3b14c39f52ef402388a7eb7a1d01bfdcdc876223500ff570ab7",
+          "durationMs": 180,
+          "peakDbfs": -3.8,
+          "description": "Restrained cloth-slip sweep with soft heel push and dark-civic warmth."
+        },
+        "crisp": {
+          "file": "player_dodge_crisp.wav",
+          "wavSha256": "36b01e3d6efea70ac0ad7c22fabfc9b7ffc9bf79a8563a11ca37cc9dd2cfcab0",
+          "durationMs": 180,
+          "peakDbfs": -3.0,
+          "description": "Balanced D-138 baseline: clean air-slip sweep + grounded heel push."
+        },
+        "punchy": {
+          "file": "player_dodge_punchy.wav",
+          "wavSha256": "ae7e0fae1a6ef9fb5a222421d4d65d81641e08237ac04e70d9871bbd6926af31",
+          "durationMs": 180,
+          "peakDbfs": -3.61,
+          "description": "Snappy kinetic dash with pronounced boot-snap transient and tighter sweep."
+        }
+      }
+    },
+    "extraction_tick": {
+      "purpose": "90 ms civic relay metronome repeating 1\u00d7/sec during 5 s Extraction (replaces sfx_interactable_activate.m4a).",
+      "variants": {
+        "subtle": {
+          "file": "extraction_tick_subtle.wav",
+          "wavSha256": "04864bf9f756ebd4a1c8259a718443329940756b24c113cbfe1368fe41ce979f",
+          "durationMs": 90,
+          "peakDbfs": -5.67,
+          "description": "Warm muted A5/E6 civic pulse with gentle relay tap."
+        },
+        "crisp": {
+          "file": "extraction_tick_crisp.wav",
+          "wavSha256": "aeb1dd873ef85de8a63651cec5fd1fc611889e7213801c8300d3fcc3ab3607c4",
+          "durationMs": 90,
+          "peakDbfs": -5.61,
+          "description": "Balanced D-138 baseline: C6/G6/C5 civic beacon + relay contact click."
+        },
+        "punchy": {
+          "file": "extraction_tick_punchy.wav",
+          "wavSha256": "7d3074b425b05123ff1c3bd23a85043c2768b201dcbad4bf47da9d8a2888d67f",
+          "durationMs": 90,
+          "peakDbfs": -4.13,
+          "description": "High-urgency D6/A6 transponder lock tone with crisp solenoid snap."
+        }
+      }
+    }
+  }
+}

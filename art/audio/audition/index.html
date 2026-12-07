@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>D-138 Procedural Audio Audition — Surveillance Survivor</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #14171c; color: #e8ecf2; max-width: 820px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.4rem; margin-bottom: 0.25rem; }
+    .sub { color: #9aa6b8; margin-bottom: 1.5rem; }
+    .card { background: #1d222b; border: 1px solid #2e3645; border-radius: 10px; padding: 1.25rem; margin-bottom: 1.25rem; }
+    .variant { background: #141820; border: 1px solid #2a3140; border-radius: 8px; padding: 0.85rem; margin-top: 0.75rem; }
+    .meta { font-size: 0.82rem; color: #8c98aa; margin: 0.25rem 0 0.5rem; }
+    audio { width: 100%; height: 34px; }
+    button { margin-top: 0.45rem; background: #2c4a73; color: #fff; border: 0; border-radius: 6px; padding: 0.4rem 0.75rem; cursor: pointer; }
+    button:hover { background: #3a6094; }
+  </style>
+</head>
+<body>
+  <h1>D-138 Procedural Audio A/B Audition</h1>
+  <p class="sub">100% project-original NumPy DSP candidates (44.1 kHz 16-bit mono). Pick one winner per cue for <code>.m4a</code> admission.</p>
+  <section class="card">
+              <h2>player_dodge</h2>
+              <p>180 ms air-slip whoosh + grounded heel push matching the 12-tick Dodge (replaces sfx_san_francisco_hidden_sensor_fog.m4a).</p>
+              <div class="variant">
+                  <strong>SUBTLE</strong> — Restrained cloth-slip sweep with soft heel push and dark-civic warmth.
+                  <div class="meta">180 ms · peak -3.8 dBFS · sha256 91ce72fadb5c</div>
+                  <audio controls preload="auto" src="player_dodge_subtle.wav"></audio>
+                  
+                </div><div class="variant">
+                  <strong>CRISP</strong> — Balanced D-138 baseline: clean air-slip sweep + grounded heel push.
+                  <div class="meta">180 ms · peak -3.0 dBFS · sha256 36b01e3d6efe</div>
+                  <audio controls preload="auto" src="player_dodge_crisp.wav"></audio>
+                  
+                </div><div class="variant">
+                  <strong>PUNCHY</strong> — Snappy kinetic dash with pronounced boot-snap transient and tighter sweep.
+                  <div class="meta">180 ms · peak -3.61 dBFS · sha256 ae7e0fae1a6e</div>
+                  <audio controls preload="auto" src="player_dodge_punchy.wav"></audio>
+                  
+                </div>
+            </section><section class="card">
+              <h2>extraction_tick</h2>
+              <p>90 ms civic relay metronome repeating 1×/sec during 5 s Extraction (replaces sfx_interactable_activate.m4a).</p>
+              <div class="variant">
+                  <strong>SUBTLE</strong> — Warm muted A5/E6 civic pulse with gentle relay tap.
+                  <div class="meta">90 ms · peak -5.67 dBFS · sha256 04864bf9f756</div>
+                  <audio controls preload="auto" src="extraction_tick_subtle.wav"></audio>
+                  <button onclick="playFiveTick('extraction_tick_subtle.wav')">Play 5× 1s Extraction Loop</button>
+                </div><div class="variant">
+                  <strong>CRISP</strong> — Balanced D-138 baseline: C6/G6/C5 civic beacon + relay contact click.
+                  <div class="meta">90 ms · peak -5.61 dBFS · sha256 aeb1dd873ef8</div>
+                  <audio controls preload="auto" src="extraction_tick_crisp.wav"></audio>
+                  <button onclick="playFiveTick('extraction_tick_crisp.wav')">Play 5× 1s Extraction Loop</button>
+                </div><div class="variant">
+                  <strong>PUNCHY</strong> — High-urgency D6/A6 transponder lock tone with crisp solenoid snap.
+                  <div class="meta">90 ms · peak -4.13 dBFS · sha256 7d3074b425b0</div>
+                  <audio controls preload="auto" src="extraction_tick_punchy.wav"></audio>
+                  <button onclick="playFiveTick('extraction_tick_punchy.wav')">Play 5× 1s Extraction Loop</button>
+                </div>
+            </section>
+  <script>
+    function playFiveTick(src) {
+      let count = 0;
+      const fire = () => {
+        const a = new Audio(src);
+        a.play();
+        count += 1;
+        if (count < 5) setTimeout(fire, 1000);
+      };
+      fire();
+    }
+  </script>
+</body>
+</html>

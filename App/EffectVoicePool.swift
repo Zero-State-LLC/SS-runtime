@@ -18,10 +18,14 @@ final class EffectVoicePool {
             return true
         }
         if voices.count == 8 {
-            let lowest = voices.map(\.priority).max()!
+            var victimIndex = 0
+            var lowest = voices[0].priority
+            for index in 1..<voices.count where voices[index].priority > lowest {
+                lowest = voices[index].priority
+                victimIndex = index
+            }
             guard priority <= lowest else { return false }
-            let oldest = voices.firstIndex { $0.priority == lowest }!
-            voices.remove(at: oldest).stop()
+            voices.remove(at: victimIndex).stop()
         }
         voices.append(Voice(priority: priority, isPlaying: isPlaying, stop: stop))
         return true
