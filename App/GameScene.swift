@@ -392,7 +392,10 @@ final class GameScene: SKScene {
     /// Pause. Only a run that is ticking: the title, the terminal surface, the
     /// intro and the upgrade selection advance no tick, so they stay as they are.
     var pausesOnInterruption: Bool {
-        !runPaused && intro == nil && session.simulation.state.outcome == .playing
+        !runPaused
+            && intro == nil
+            && session.simulation.state.outcome == .playing
+            && !session.simulation.state.upgrade.pending
     }
 
     func setPaused(_ paused: Bool) {

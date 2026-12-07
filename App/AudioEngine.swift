@@ -438,8 +438,14 @@ final class AudioEngine {
     }
 
     private func startAmbienceIfNeeded() {
-        guard ambience == nil,
-              let path = deliveredPaths["ambience_civic_seam"],
+        if let existing = ambience {
+            if !existing.isPlaying {
+                existing.play()
+            }
+            existing.setVolume(musicDropped ? 0 : ambienceVolume, fadeDuration: Self.musicCrossfadeSeconds)
+            return
+        }
+        guard let path = deliveredPaths["ambience_civic_seam"],
               let url = RuntimeAssetBundle.url(forFile: path),
               let player = try? AVAudioPlayer(contentsOf: url)
         else { return }

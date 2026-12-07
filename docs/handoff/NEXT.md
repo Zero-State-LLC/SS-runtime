@@ -1,8 +1,35 @@
 # Convergence repair handoff
 
-Updated: December 1, 2026 (UTC).
+Updated: December 6, 2026 (UTC).
 
-## Independent CODE-V1 review delivered, December 1, 00:27 UTC
+## Current `main` state — `STAGE_A_QUALIFIED` & Pre-TestFlight Polish Landed (December 6, 2026)
+
+Both repositories have converged on `main` under Decision **D-138** (`SS-specs@27d12d9`, `SS-runtime@4d1c45e`):
+
+- **Merged to `SS-runtime/main`:** `#265` (arch governance) → `#273` (Player source pipeline) → `#274` (Camera source pipeline) → `#275` (520-frame Standard Enemy squad) → `#276` (384-frame Elite & Boss pipeline) → `#301` (`D-135` OD-2/OD-3/OD-4 visual cohesion RC) → `#302` (`D-138` pre-TestFlight polish: 5 zero-digest presentation fixes + 2 procedural DSP audio candidates in `art/audio/candidates/`).
+- **Stage A Status:** **`STAGE_A_QUALIFIED`** (`D-128` / `D-138`). Ruleset remains `ss-rules-015`, content `civic-seam-content-010`, arena `civic-seam-arena-005`, receipt `run-receipt-002`, spec pin `c5243d9b` (identical contracts/fixtures to `SS-specs/main@27d12d9`).
+- **Local Python verification (2026-12-06):** `test_architecture_governance.py` (6/6), `test_building_registration_source_binding.py` (6/6), `test_package_legal_route.py` (12/12), `test_package_v1_hud_comparison.py` (31/31), `test_palette_conformance.py` (5/5), `test_prop_motion_qa.py` (7/7), `test_runtime_audit_guards.py` (7/7), `test_spec_parity_isolation.py` (2/2), `test_validate_legal_route.py` (33/33), `test_validate_prop_motion.py` (36/36), and `art/audio/test_d138_audio_candidates.py` (1/1) all PASS. Note: this Linux WSL2 sandbox has no host `swift` binary and no active Docker daemon, so Swift/Xcode verification requires macOS CI (`macos-15`) or Docker (`swift:6.2-noble`).
+
+### Remaining work to `EXPANSION_GATE_PASSED` (Production Release)
+
+1. **Owner-gated pre-TestFlight audio admission (`D-138`):** Owner listening sign-off on `art/audio/candidates/player_dodge_candidate.wav` (~180 ms) and `art/audio/candidates/extraction_tick_candidate.wav` (~90 ms), then encode `.m4a` and admit into `RuntimeAssets/`, `asset-catalog-001.json`, and `presentation-assets-004.json` to replace the two approximate substitutions.
+2. **Owner provenance sign-off (`T105`):** Fill in ElevenLabs commercial tier and active coverage dates in `SS-specs/docs/review/t105-audio-provenance-ledger.md`.
+3. **CI & Runtime hardening (`feat/pre-testflight-hardening-and-audio-audition`):**
+   - `#292` (`PropOcclusionMotionTests` offloaded PNG encoding + `CIContext` reuse) is verified **already merged on `main`** (folded into `#301`).
+   - Fixed `GameScene.pausesOnInterruption` to exclude `session.simulation.state.upgrade.pending` (preventing `PauseOverlayView` from stacking over `UpgradeSelectionView` on backgrounding, per `run-shell.md` §13.1 / `ADR-002`).
+   - Fixed `AudioEngine.startAmbienceIfNeeded()` so toggling Music off and back on restores ambience playback/volume instead of leaving it permanently muted at `0`.
+   - Eliminated 60 Hz per-frame allocations: cached `upgrade-badge-vector-icon` and `control-pause-icon` paths in `HUDRenderer.swift`, replaced 6 temporary array allocations per call in `WorldRenderer.spriteBoundsInScreen` with scalar min/max, and removed force-unwraps/allocations in `EffectVoicePool.admit`, `RunInstrumentation.recordSimulation`, and `HUDRenderer.label`.
+   - Extracted `HUDRenderer.CompactUpgradeBand` named constants (`y=2, height=18, pauseClearancePoints=12`, CODE-V1 finding #1).
+   - Generated 3-variant A/B procedural audio audition bundle (`subtle`, `crisp`, `punchy`) under `art/audio/audition/` with interactive `index.html`.
+4. **Stage B — Physical Device Qualification (`D-020` / `D-021`, `T406`, `T606`, `T905`, `T1050`):**
+   - Immediate: 3 consecutive `Release` runs + `T1050` phone/audio/lock interruptions + `arm64` replay parity on owner's physical **iPhone 16** (`Standard` class).
+   - Required for `D-021`: 3 consecutive `Release` runs on **iPhone 12 / 12 mini** (4 GB RAM, A14 performance floor).
+5. **Stage B — External 5-Participant TestFlight Playtest (`T305`, `T903`, `T904`, `G-001`–`G-007`):** Run combined wave using `SS-specs/docs/review/stage-b-testflight-playtest-intake.md` and ingest `playtest-evidence-001` JSON into `ExpansionGateEvaluator`.
+6. **Post-playtest `ss-rules-016` batch (`D-138`):** `xp-01..04` extraction sockets, Authority Court northern bypass barrier, 2.5D viewport/stick feel review (including optional floating-stick leashing), `PD-004` Swift constants → `combat-content-011`, and `run-receipt-003`.
+
+---
+
+## Historical: Independent CODE-V1 review delivered, December 1, 00:27 UTC
 
 P (`prabu-openclaw`) submitted review **6122993549**, state **COMMENTED**, `2026-12-01T00:27:06Z`, pinned to exact `1c093a82664f8ff02118d961f0c0cd5f1773f671` versus `39b5772b43297059dc6795d1d15ef253fb367ec9`. Verdict: **no blocking defect in the changed HUD/code/tooling delta**. He confirmed via the compare API that no camera, simulation, asset, contract or Resources path changed, that the caption floor still uses the original reference rect, and that the comparison publisher fails closed. He did not rerun the Xcode suite on his host.
 

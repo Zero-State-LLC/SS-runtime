@@ -30,11 +30,25 @@ final class HUDRenderer {
     private var lastExposurePatternKey: String?
     private var lastExposureNotchHeight: CGFloat?
     private var lastTamperFloorHeight: CGFloat?
+    /// D-134 / V1 accepted compact upper-HUD band constants (CODE-V1 finding #1).
+    enum CompactUpgradeBand {
+        static let referenceY = 2
+        static let referenceHeight = 18
+        static let pauseClearancePoints = 12
+    }
+
     private struct ExtractionRingKey: Equatable {
         var radiusTenths: Int
         var remaining: Int
     }
     private var lastExtractionRingKey: ExtractionRingKey?
+    private struct UpgradeBadgeIconKey: Equatable {
+        var upgrade: UpgradeID
+        var widthTenths: Int
+        var heightTenths: Int
+    }
+    private var lastUpgradeBadgeIconKey: UpgradeBadgeIconKey?
+    private var lastPauseIconPaused: Bool?
     private var fittedTerminalMedalsValue: String?
 
     func configure(projector: HUDProjector, handedness: Handedness, hudScale: HUDScaleSetting) {
@@ -49,6 +63,8 @@ final class HUDRenderer {
         lastExposureNotchHeight = nil
         lastTamperFloorHeight = nil
         lastExtractionRingKey = nil
+        lastUpgradeBadgeIconKey = nil
+        lastPauseIconPaused = nil
         fittedTerminalMedalsValue = nil
     }
 
@@ -59,6 +75,8 @@ final class HUDRenderer {
         lastExposureNotchHeight = nil
         lastTamperFloorHeight = nil
         lastExtractionRingKey = nil
+        lastUpgradeBadgeIconKey = nil
+        lastPauseIconPaused = nil
         fittedTerminalMedalsValue = nil
     }
 
@@ -125,11 +143,16 @@ final class HUDRenderer {
             // Keep the glyph's size and badge width, but reserve a shallow
             // upper-HUD band above the meters instead of covering world cues.
             let compact = projector.mapped(
-                HUDRect(x: reference.x, y: 2, width: reference.width, height: 18),
+                HUDRect(
+                    x: reference.x,
+                    y: CompactUpgradeBand.referenceY,
+                    width: reference.width,
+                    height: CompactUpgradeBand.referenceHeight
+                ),
                 hudScale: hudScale, informational: true
             )
             let pause = projector.mappedControl(HUDElement.pause.topLeftReferenceRect(handedness: handedness))
-            let clampedX = max(0, min(compact.x, pause.x - compact.width - 12))
+            let clampedX = max(0, min(compact.x, pause.x - compact.width - CompactUpgradeBand.pauseClearancePoints))
             return HUDRect(x: clampedX, y: compact.y, width: compact.width, height: compact.height)
         }
         if element == .bossIntegrity {
@@ -632,8 +655,16 @@ final class HUDRenderer {
         badge.position = centre
         let card = UpgradePresentation.card(for: upgrade)
         badge.accessibilityLabel = card.voiceOverLabel
-        badge.childNode(withName: "upgrade-badge-vector-icon")?.removeFromParent()
-        badge.addChild(makeUpgradeVectorIcon(upgrade, badgeSize: size))
+        let iconKey = UpgradeBadgeIconKey(
+            upgrade: upgrade,
+            widthTenths: Int((size.width * 10).rounded()),
+            heightTenths: Int((size.height * 10).rounded())
+        )
+        if lastUpgradeBadgeIconKey != iconKey || badge.childNode(withName: "upgrade-badge-vector-icon") == nil {
+            badge.childNode(withName: "upgrade-badge-vector-icon")?.removeFromParent()
+            badge.addChild(makeUpgradeVectorIcon(upgrade, badgeSize: size))
+            lastUpgradeBadgeIconKey = iconKey
+        }
         label(
             key: "upgrade-badge-glyph",
             text: upgradeGlyph(upgrade),
@@ -1105,29 +1136,32 @@ final class HUDRenderer {
             shape.zPosition = 0.35
             return shape
         }
-        let ps = Self.framingScale
-        let pausePath = CGMutablePath()
-        if paused {
-            pausePath.move(to: CGPoint(x: -3.2 * ps, y: 4.8 * ps))
-            pausePath.addLine(to: CGPoint(x: 4.6 * ps, y: 0))
-            pausePath.addLine(to: CGPoint(x: -3.2 * ps, y: -4.8 * ps))
-            pausePath.closeSubpath()
-        } else {
-            let barW = 2.6 * ps
-            let barH = 9.4 * ps
-            let barGap = 2.2 * ps
-            pausePath.addRoundedRect(
-                in: CGRect(x: -barGap / 2 - barW, y: -barH / 2, width: barW, height: barH),
-                cornerWidth: 0.9 * ps,
-                cornerHeight: 0.9 * ps
-            )
-            pausePath.addRoundedRect(
-                in: CGRect(x: barGap / 2, y: -barH / 2, width: barW, height: barH),
-                cornerWidth: 0.9 * ps,
-                cornerHeight: 0.9 * ps
-            )
+        if lastPauseIconPaused != paused || pauseIcon.path == nil {
+            let ps = Self.framingScale
+            let pausePath = CGMutablePath()
+            if paused {
+                pausePath.move(to: CGPoint(x: -3.2 * ps, y: 4.8 * ps))
+                pausePath.addLine(to: CGPoint(x: 4.6 * ps, y: 0))
+                pausePath.addLine(to: CGPoint(x: -3.2 * ps, y: -4.8 * ps))
+                pausePath.closeSubpath()
+            } else {
+                let barW = 2.6 * ps
+                let barH = 9.4 * ps
+                let barGap = 2.2 * ps
+                pausePath.addRoundedRect(
+                    in: CGRect(x: -barGap / 2 - barW, y: -barH / 2, width: barW, height: barH),
+                    cornerWidth: 0.9 * ps,
+                    cornerHeight: 0.9 * ps
+                )
+                pausePath.addRoundedRect(
+                    in: CGRect(x: barGap / 2, y: -barH / 2, width: barW, height: barH),
+                    cornerWidth: 0.9 * ps,
+                    cornerHeight: 0.9 * ps
+                )
+            }
+            pauseIcon.path = pausePath
+            lastPauseIconPaused = paused
         }
-        pauseIcon.path = pausePath
         pauseIcon.fillColor = HUDPalette.text
         pauseIcon.position = pause.centre
 
@@ -1435,10 +1469,11 @@ final class HUDRenderer {
         }
         node.fontColor = colour
         node.horizontalAlignmentMode = alignment
-        node.position = alignment == .left && leftEdge != nil
-            ? CGPoint(x: leftEdge!, y: position.y)
-            : position
-        node.horizontalAlignmentMode = alignment
+        if alignment == .left, let leftEdge {
+            node.position = CGPoint(x: leftEdge, y: position.y)
+        } else {
+            node.position = position
+        }
     }
 }
 
