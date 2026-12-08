@@ -16,6 +16,7 @@ import hashlib
 import json
 import math
 import shutil
+import struct
 import subprocess
 import wave
 from pathlib import Path
@@ -23,7 +24,9 @@ import numpy as np
 
 AUDIO_DIR = Path(__file__).resolve().parent
 CAND_DIR = AUDIO_DIR / "candidates"
+RUNTIME_ASSETS_DIR = AUDIO_DIR.parent.parent / "Sources" / "SurveillanceCore" / "Resources" / "RuntimeAssets"
 SAMPLE_RATE = 44100
+ALAC_FRAME_LENGTH = 4096
 
 
 def _cosine_fade(samples: np.ndarray, fade_in_ms: float, fade_out_ms: float) -> np.ndarray:
@@ -119,10 +122,154 @@ def write_wav_pcm16(path: Path, samples: np.ndarray) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _box(box_type: bytes, payload: bytes) -> bytes:
+    return struct.pack(">I4s", 8 + len(payload), box_type) + payload
+
+
+def _encode_alac_uncompressed_mono_packet(pcm_chunk: np.ndarray) -> bytes:
+    """Encode a mono 16-bit PCM chunk into an Apple ALAC uncompressed-escape packet."""
+    count = int(len(pcm_chunk))
+    has_size = 1 if count != ALAC_FRAME_LENGTH else 0
+    buf = bytearray()
+    acc = 0
+    bits = 0
+
+    def push(val: int, nbits: int) -> None:
+        nonlocal acc, bits
+        acc = (acc << nbits) | (val & ((1 << nbits) - 1))
+        bits += nbits
+        while bits >= 8:
+            bits -= 8
+            buf.append((acc >> bits) & 0xFF)
+            acc &= (1 << bits) - 1
+
+    push(0, 3)         # ID_SCE (mono)
+    push(0, 4)         # elementInstanceTag
+    push(0, 12)        # unused
+    push(has_size, 1)  # hasSize
+    push(0, 2)         # unusedBytes
+    push(1, 1)         # isNotCompressed = 1 (lossless verbatim PCM)
+    if has_size:
+        push(count, 32)
+    for sample in pcm_chunk.tolist():
+        push(int(sample) & 0xFFFF, 16)
+    push(7, 3)         # ID_END
+    if bits > 0:
+        buf.append((acc << (8 - bits)) & 0xFF)
+    return bytes(buf)
+
+
+def write_alac_m4a_pcm16(path: Path, samples: np.ndarray) -> str:
+    """Write a deterministic lossless Apple ALAC .m4a (44.1 kHz, 16-bit mono)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    pcm = np.round(np.clip(samples, -1.0, 1.0) * 32767.0).astype(">i2")
+    total_samples = int(len(pcm))
+
+    packets: list[bytes] = []
+    durations: list[int] = []
+    for offset in range(0, total_samples, ALAC_FRAME_LENGTH):
+        chunk = pcm[offset : offset + ALAC_FRAME_LENGTH]
+        packets.append(_encode_alac_uncompressed_mono_packet(chunk))
+        durations.append(int(len(chunk)))
+
+    max_frame_bytes = max(len(p) for p in packets)
+    avg_bitrate = int(round((sum(len(p) for p in packets) * 8.0 * SAMPLE_RATE) / total_samples))
+
+    ftyp = _box(b"ftyp", b"M4A \x00\x00\x00\x00M4A mp42isom")
+
+    # ALACSpecificConfig (24 bytes) wrapped in full box `alac` (36 bytes)
+    alac_cfg = struct.pack(
+        ">IBBBBBBHIII",
+        ALAC_FRAME_LENGTH,  # frameLength
+        0,                  # compatibleVersion
+        16,                 # bitDepth
+        40,                 # pb
+        10,                 # mb
+        14,                 # kb
+        1,                  # numChannels (mono)
+        255,                # maxRun
+        max_frame_bytes,    # maxFrameBytes
+        avg_bitrate,        # avgBitRate
+        SAMPLE_RATE,        # sampleRate
+    )
+    alac_inner = _box(b"alac", b"\x00\x00\x00\x00" + alac_cfg)
+    alac_entry = _box(
+        b"alac",
+        b"\x00" * 6
+        + struct.pack(">H", 1)                 # data_reference_index
+        + b"\x00" * 8
+        + struct.pack(">HH", 1, 16)            # channelcount=1, samplesize=16
+        + b"\x00" * 4
+        + struct.pack(">I", SAMPLE_RATE << 16) # 16.16 fixed-point sampleRate
+        + alac_inner,
+    )
+    stsd = _box(b"stsd", struct.pack(">II", 0, 1) + alac_entry)
+
+    # Run-length encode stts entries
+    stts_runs: list[tuple[int, int]] = []
+    for dur in durations:
+        if stts_runs and stts_runs[-1][1] == dur:
+            stts_runs[-1] = (stts_runs[-1][0] + 1, dur)
+        else:
+            stts_runs.append((1, dur))
+    stts = _box(
+        b"stts",
+        struct.pack(">II", 0, len(stts_runs))
+        + b"".join(struct.pack(">II", cnt, dur) for cnt, dur in stts_runs),
+    )
+    stsc = _box(b"stsc", struct.pack(">IIIII", 0, 1, 1, len(packets), 1))
+    stsz = _box(
+        b"stsz",
+        struct.pack(">III", 0, 0, len(packets))
+        + b"".join(struct.pack(">I", len(p)) for p in packets),
+    )
+
+    def build_moov(mdat_data_offset: int) -> bytes:
+        stco = _box(b"stco", struct.pack(">III", 0, 1, mdat_data_offset))
+        stbl = _box(b"stbl", stsd + stts + stsc + stsz + stco)
+        dref = _box(b"dref", struct.pack(">II", 0, 1) + _box(b"url ", struct.pack(">I", 1)))
+        dinf = _box(b"dinf", dref)
+        smhd = _box(b"smhd", b"\x00" * 8)
+        minf = _box(b"minf", smhd + dinf + stbl)
+        hdlr = _box(b"hdlr", b"\x00" * 8 + b"soun" + b"\x00" * 12 + b"SoundHandler\x00")
+        mdhd = _box(b"mdhd", struct.pack(">IIIIIHH", 0, 0, 0, SAMPLE_RATE, total_samples, 0x55C4, 0))
+        mdia = _box(b"mdia", mdhd + hdlr + minf)
+        duration_ms = int(round(total_samples * 1000.0 / SAMPLE_RATE))
+        matrix = struct.pack(">9I", 0x00010000, 0, 0, 0, 0x00010000, 0, 0, 0, 0x40000000)
+        tkhd = _box(
+            b"tkhd",
+            struct.pack(">IIIIII", 0x00000003, 0, 0, 1, 0, duration_ms)
+            + b"\x00" * 8
+            + struct.pack(">HHHH", 0, 0, 0x0100, 0)
+            + matrix
+            + struct.pack(">II", 0, 0),
+        )
+        trak = _box(b"trak", tkhd + mdia)
+        mvhd = _box(
+            b"mvhd",
+            struct.pack(">IIIII", 0, 0, 0, 1000, duration_ms)
+            + struct.pack(">IH", 0x00010000, 0x0100)
+            + b"\x00" * 10
+            + matrix
+            + b"\x00" * 24
+            + struct.pack(">I", 2),
+        )
+        return _box(b"moov", mvhd + trak)
+
+    placeholder_moov = build_moov(0)
+    mdat_data_offset = len(ftyp) + len(placeholder_moov) + 8
+    moov = build_moov(mdat_data_offset)
+    mdat = _box(b"mdat", b"".join(packets))
+    data = ftyp + moov + mdat
+    path.write_bytes(data)
+    return hashlib.sha256(data).hexdigest()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out-dir", type=Path, default=CAND_DIR)
     parser.add_argument("--aac", action="store_true", help="Also encode .m4a AAC via macOS afconvert or ffmpeg")
+    parser.add_argument("--admit", action="store_true", help="Write lossless ALAC .m4a masters into RuntimeAssets/ and mark provenance ADMITTED_D138")
     args = parser.parse_args()
 
     out_dir: Path = args.out_dir
@@ -152,7 +299,14 @@ def main() -> None:
                 else "sfx_interactable_activate.m4a"
             ),
         }
-        if args.aac:
+        if args.admit:
+            m4a_path = RUNTIME_ASSETS_DIR / f"{cue_id}.m4a"
+            m4a_sha = write_alac_m4a_pcm16(m4a_path, samples)
+            rec["admittedM4a"] = f"Sources/SurveillanceCore/Resources/RuntimeAssets/{m4a_path.name}"
+            rec["m4aSha256"] = m4a_sha
+            rec["codec"] = "alac"
+            print(f"Admitted {m4a_path.name} (ALAC lossless, {m4a_path.stat().st_size} bytes, sha256={m4a_sha})")
+        elif args.aac:
             m4a_path = out_dir / f"{cue_id}_candidate.m4a"
             if shutil.which("afconvert"):
                 subprocess.run(
@@ -177,12 +331,12 @@ def main() -> None:
             "decisionId": "D-138",
             "creator": "Zero State LLC (deterministic Python/NumPy procedural DSP synthesis)",
             "creationDate": "2026-12-01",
-            "tool": "Python + NumPy procedural DSP",
+            "tool": "Python + NumPy procedural DSP (lossless ALAC .m4a master)",
             "generatorScript": "art/audio/generate_d138_cues.py",
             "license": "Owned original work product, Zero State LLC (zero third-party audio dependency)",
             "commercialUseBasis": "100% project-original mathematical waveform synthesis",
             "prohibitedReferenceConfirmed": True,
-            "familyStatus": "CANDIDATE_AWAITING_OWNER_LISTENING_APPROVAL",
+            "familyStatus": "ADMITTED_D138" if args.admit else "CANDIDATE_AWAITING_OWNER_LISTENING_APPROVAL",
             "candidates": records,
         }
         (AUDIO_DIR / "provenance.json").write_text(json.dumps(prov, indent=2) + "\n", encoding="utf-8")

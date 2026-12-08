@@ -12,7 +12,7 @@ Both repositories have converged on `main` under Decision **D-138** (`SS-specs@2
 
 ### Remaining work to `EXPANSION_GATE_PASSED` (Production Release)
 
-1. **Owner-gated pre-TestFlight audio admission (`D-138`):** Owner listening sign-off on `art/audio/candidates/player_dodge_candidate.wav` (~180 ms) and `art/audio/candidates/extraction_tick_candidate.wav` (~90 ms), then encode `.m4a` and admit into `RuntimeAssets/`, `asset-catalog-001.json`, and `presentation-assets-004.json` to replace the two approximate substitutions.
+1. ~~**Owner-gated pre-TestFlight audio admission (`D-138`)**~~ — **COMPLETE (2026-12-06):** owner approved procedural DSP audio; lossless ALAC `.m4a` masters (`player_dodge.m4a`, `extraction_tick.m4a`) admitted into `RuntimeAssets/` and `SS-specs@9fb5a91`, retiring `sfx_san_francisco_hidden_sensor_fog.m4a` and `sfx_interactable_activate.m4a` (zero approximate cues remaining).
 2. **Owner provenance sign-off (`T105`):** Fill in ElevenLabs commercial tier and active coverage dates in `SS-specs/docs/review/t105-audio-provenance-ledger.md`.
 3. **CI & Runtime hardening (`feat/pre-testflight-hardening-and-audio-audition`):**
    - `#292` (`PropOcclusionMotionTests` offloaded PNG encoding + `CIContext` reuse) is verified **already merged on `main`** (folded into `#301`).

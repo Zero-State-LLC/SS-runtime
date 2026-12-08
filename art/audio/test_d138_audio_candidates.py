@@ -28,7 +28,7 @@ class D138AudioCandidateTests(unittest.TestCase):
         prov = json.loads((AUDIO_DIR / "provenance.json").read_text(encoding="utf-8"))
         self.assertEqual(prov["decisionId"], "D-138")
         self.assertTrue(prov["prohibitedReferenceConfirmed"])
-        self.assertEqual(prov["familyStatus"], "CANDIDATE_AWAITING_OWNER_LISTENING_APPROVAL")
+        self.assertEqual(prov["familyStatus"], "ADMITTED_D138")
 
         with tempfile.TemporaryDirectory() as td:
             out = Path(td)
@@ -46,6 +46,13 @@ class D138AudioCandidateTests(unittest.TestCase):
                     self.assertTrue(disk_wav.is_file(), f"Missing {disk_wav}")
                     self.assertEqual(sha, hashlib.sha256(disk_wav.read_bytes()).hexdigest())
                     self.assertEqual(sha, prov["candidates"][cue_id]["wavSha256"])
+
+                    tmp_m4a = out / f"{cue_id}.m4a"
+                    m4a_sha = gen.write_alac_m4a_pcm16(tmp_m4a, s1)
+                    disk_m4a = gen.RUNTIME_ASSETS_DIR / f"{cue_id}.m4a"
+                    self.assertTrue(disk_m4a.is_file(), f"Missing {disk_m4a}")
+                    self.assertEqual(m4a_sha, hashlib.sha256(disk_m4a.read_bytes()).hexdigest())
+                    self.assertEqual(m4a_sha, prov["candidates"][cue_id]["m4aSha256"])
 
                     with wave.open(str(disk_wav), "rb") as wf:
                         self.assertEqual(wf.getnchannels(), 1)

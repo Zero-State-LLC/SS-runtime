@@ -3,12 +3,12 @@
   "decisionId": "D-138",
   "creator": "Zero State LLC (deterministic Python/NumPy procedural DSP synthesis)",
   "creationDate": "2026-12-01",
-  "tool": "Python + NumPy procedural DSP",
+  "tool": "Python + NumPy procedural DSP (lossless ALAC .m4a master)",
   "generatorScript": "art/audio/generate_d138_cues.py",
   "license": "Owned original work product, Zero State LLC (zero third-party audio dependency)",
   "commercialUseBasis": "100% project-original mathematical waveform synthesis",
   "prohibitedReferenceConfirmed": true,
-  "familyStatus": "CANDIDATE_AWAITING_OWNER_LISTENING_APPROVAL",
+  "familyStatus": "ADMITTED_D138",
   "candidates": {
     "player_dodge": {
       "candidateWav": "art/audio/candidates/player_dodge_candidate.wav",
@@ -18,7 +18,10 @@
       "bitDepth": 16,
       "durationMs": 180,
       "peakDbfs": -3.0,
-      "replacesApproximateCue": "sfx_san_francisco_hidden_sensor_fog.m4a"
+      "replacesApproximateCue": "sfx_san_francisco_hidden_sensor_fog.m4a",
+      "admittedM4a": "Sources/SurveillanceCore/Resources/RuntimeAssets/player_dodge.m4a",
+      "m4aSha256": "9fd95a1f4c8eb567b416601c1c621ba5e871bf02c1643dd2f8bf29dc6c40a59e",
+      "codec": "alac"
     },
     "extraction_tick": {
       "candidateWav": "art/audio/candidates/extraction_tick_candidate.wav",
@@ -28,7 +31,10 @@
       "bitDepth": 16,
       "durationMs": 90,
       "peakDbfs": -5.61,
-      "replacesApproximateCue": "sfx_interactable_activate.m4a"
+      "replacesApproximateCue": "sfx_interactable_activate.m4a",
+      "admittedM4a": "Sources/SurveillanceCore/Resources/RuntimeAssets/extraction_tick.m4a",
+      "m4aSha256": "066f2b1e172a7a520a489abda224151ac76f6fece596dea16cd42d575e411fdb",
+      "codec": "alac"
     }
   }
 }

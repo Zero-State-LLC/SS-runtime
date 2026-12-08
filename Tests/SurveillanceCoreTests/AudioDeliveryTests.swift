@@ -94,6 +94,8 @@ struct AudioDeliveryTests {
             "boss_telegraph_safetyRationale",
             "boss_telegraph_narrowTailoring",
             "boss_telegraph_independentReview",
+            "extraction_tick",
+            "player_dodge",
             "player_lethal_warning"
         ])
         #expect(!catalog.entries.contains { $0.admissionDecision == .plannedOriginal && eventIds.contains($0.record.assetId) })
@@ -107,6 +109,8 @@ struct AudioDeliveryTests {
         #expect(playable["boss_telegraph_narrowTailoring"] == "mech_autocannon.m4a")
         #expect(playable["boss_telegraph_independentReview"] == "agi_attack_burst.m4a")
         #expect(playable["boss_telegraph_safetyRationale"] == "trace_warning.m4a")
+        #expect(playable["player_dodge"] == "player_dodge.m4a")
+        #expect(playable["extraction_tick"] == "extraction_tick.m4a")
     }
 
     /// Every boss cue ID `AudioProjector` can build — `boss_phase_<phase>` and
@@ -352,14 +356,15 @@ struct ApproximateCueTests {
         return try AssetCatalog.bundled().entries.filter { ids.contains($0.record.assetId) }
     }
 
-    /// Exactly two cues are approximate, and they are the two the spec names.
+    /// D-138 replaced both legacy approximate substitutions (`extraction_tick`,
+    /// `player_dodge`) with project-original ALAC masters; zero approximate cues remain.
     @Test func exactlyTheNamedCuesAreApproximate() throws {
         let approximate = try audioEntries()
             .filter { ($0.record.notes ?? "").contains("APPROXIMATE") }
             .map(\.record.assetId)
             .sorted()
 
-        #expect(approximate == ["extraction_tick", "player_dodge"])
+        #expect(approximate.isEmpty)
     }
 
     /// An approximate record has to say what is imperfect and that it should be
